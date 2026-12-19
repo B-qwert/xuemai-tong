@@ -364,7 +364,7 @@ Hit@5 只看"是否进入前 5"，故不受影响。
 | 项 | 命令 | 结果 |
 | --- | --- | --- |
 | 锁定安装 | `uv sync --locked --extra dev --extra ai` | ✅ 退出码 0 |
-| 完整测试 | `uv run --no-sync pytest` | ✅ **452 passed, 12 skipped** |
+| 完整测试 | `uv run --no-sync pytest` | ✅ **453 passed, 12 skipped** |
 | Ruff lint | `uv run ruff check .` | ✅ All checks passed |
 | Ruff format | `uv run ruff format --check .` | ✅ 53 files formatted |
 | 契约校验 | `uv run python ../scripts/validate_contracts.py` | ✅ **7/7** |
@@ -372,15 +372,76 @@ Hit@5 只看"是否进入前 5"，故不受影响。
 | 敏感扫描 | 自建扫描 | ✅ **179 文件，0 命中** |
 | Git 排除规则 | `git check-ignore` | ✅ 全部正确 |
 
-**测试增长**：阶段 5.5 的 382 → **452**（新增 **70** 项）
+**测试增长**：阶段 5.5 的 382 → **453**（新增 **71** 项）
 
 | 新增文件 | 项数 |
 | --- | --- |
-| `test_budget_enforcement.py` | 43 |
+| `test_budget_enforcement.py` | 44 |
 | `test_agent_safety.py` | 27 |
 
 **跳过项说明**：12 项为 `tests/integration/` 的 Ollama 集成测试，
 需 `XUEMAI_TEST_OLLAMA=1`。**跳过不计为通过。**
+
+### 8.1 GitHub Actions 结果（★ 真实 CI 验证）
+
+PR #1 创建后自动触发 CI，结果如下：
+
+| 运行 | 结论 | 说明 |
+| --- | --- | --- |
+| Backend CI #2 | ❌ **failure** | **发现真实并发缺陷**（见 §8.2） |
+| Frontend CI #2 | ✅ success | — |
+| Backend CI #3 | ✅ **success** | 修复后全部 14 步通过 |
+| Frontend CI #3 | ✅ success | — |
+
+Backend CI #3 的 14 个步骤全部通过：
+
+| # | 步骤 | 结果 |
+| --- | --- | --- |
+| 1~4 | 环境准备（检出、uv、Python 3.12） | ✅ |
+| 5 | `uv sync --locked --extra dev --extra ai` | ✅ |
+| 6 | 校验 AI 依赖确实可用 | ✅ |
+| 7 | 校验未安装 embedding-local | ✅ |
+| 8 | 校验 Ollama 集成测试默认跳过 | ✅ |
+| 9 | 校验锁定文件使用官方源 | ✅ |
+| 10 | Ruff lint | ✅ |
+| 11 | Ruff format | ✅ |
+| 12 | 运行测试 | ✅ |
+| 13 | 校验测试未被整体跳过（收集 **465** 项） | ✅ |
+| 14 | OpenAPI 契约（**7/7**） | ✅ |
+
+### 8.2 CI 发现的真实缺陷（★ 重要）
+
+**Backend CI #2 失败**，错误为：
+
+```
+sqlite3.IntegrityError: UNIQUE constraint failed: budget_meta.key
+-> BudgetStateError: 初始化预算状态库失败：IntegrityError
+FAILED tests/unit/test_budget_enforcement.py::TestCrossProcessAtomicity
+       ::test_multiprocess_never_exceeds_limit
+```
+
+**根因**：`_ensure_schema()` 采用"先 `SELECT` 判空、再 `INSERT`"的两步写法。
+多个进程**同时首次**打开同一个状态库时，都会看到空表，随后都尝试 `INSERT`，
+后到者必然触发 `UNIQUE` 约束冲突。
+
+**为什么本地没发现**：本地单进程测试的竞态窗口极小；
+CI 的 4 进程并发测试才把它暴露出来。
+
+**修复**：
+
+1. 改用 `INSERT OR IGNORE`——单条原子幂等语句，天然免疫该竞态
+2. 整个初始化包在 `BEGIN IMMEDIATE` 事务内，避免与并发 `reserve()` 交错
+3. 无论本次是否由自己写入，都统一 `SELECT` 回来做版本校验
+4. 补一条"从未有记录"的防御性检查
+
+**验证**：
+
+- 压力测试：**15 轮 × 8 进程**并发初始化，全部成功
+- 新增回归测试 `test_concurrent_first_init_no_unique_violation`
+- Backend CI #3 通过
+
+**★ 这条缺陷说明 CI 的跨进程测试是有效的，不是形式化的绿灯。**
+也说明"本地全绿"不等于"生产正确"。
 
 ---
 
@@ -413,6 +474,10 @@ Hit@5 只看"是否进入前 5"，故不受影响。
 | 4 | `test: add AI verification and regression tests` | 全部新增测试、验证脚本、实验结果 |
 | 5 | `chore(deps): restore npm lockfile integrity and update CI` | `package-lock.json`、CI 配置 |
 | 6 | `docs: record AI verification and review fixes` | AI 记录、AGENTS.md、README 更新 |
+| 7 | `fix(ci): correct test collection count command` | 修正 CI 测试收集计数命令 |
+| 8 | `fix(budget): make schema init safe under concurrent first use` | 修复 CI 发现的并发初始化竞态 |
+
+**★ 提交 7、8 是在 PR 创建后由 CI 反馈驱动产生的**，不是预先计划的。
 
 ---
 
@@ -430,6 +495,11 @@ Hit@5 只看"是否进入前 5"，故不受影响。
 | 8 | SQLite 网络盘未验证 | 🟢 低 | 单机场景，未针对 NFS/SMB 验证 |
 | 9 | 健康检查不校验密钥本身 | 🟢 低 | 换 Key 但模型不变时无法识别 |
 | 10 | `v_ai_04` 保留自有 HTTP 实现 | 🟢 低 | 因需流式；额度判定已接入 SQLite |
+
+> **★ 已修复的缺陷（由 CI 发现，2026-12-19）**：
+> `_ensure_schema()` 的并发首次初始化竞态（`UNIQUE constraint failed`）。
+> 该缺陷在本地单进程测试中不可见，由 GitHub Actions 的跨进程测试暴露。
+> 修复后经 15 轮 × 8 进程压力测试验证，并新增回归测试。
 
 ### 11.1 预算控制的实际能力（如实说明）
 
