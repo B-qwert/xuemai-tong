@@ -69,7 +69,43 @@ jobs:
         # --locked：断言 uv.lock 与 pyproject.toml 保持一致，不一致则失败
         # 与 --frozen 的区别：--frozen 只读取锁文件、不检查其是否已过期；
         # --locked 会校验锁文件仍与项目配置匹配，更严格，故优先使用。
-        run: uv sync --locked --extra dev
+        #
+        # ★ 阶段五最终修复四：必须带 --extra ai。
+        #   后端测试包含 AI 组件（chromadb / langchain-core / langgraph /
+        #   langchain-openai），这些依赖位于 `ai` 分组。若只装 `dev`，
+        #   `tests/unit/test_retrieval.py`、`test_minimal_agent.py` 等会因
+        #   ImportError 而失败或跳过，CI 失去意义。
+        #
+        # ★ 明确**不**安装 `embedding-local`（torch / transformers /
+        #   sentence-transformers，约 2~3 GB），CI 不需要也不下载模型。
+        run: uv sync --locked --extra dev --extra ai
+
+      - name: 校验 AI 依赖确实可用
+        # 防止 --extra ai 被误删后 CI 静默降级（测试被 skip 而不报错）
+        run: |
+          uv run python -c "import chromadb, langgraph, langchain_core; print('✓ AI 依赖可用')"
+
+      - name: 校验未安装 embedding-local 备用依赖
+        # 明确断言 CI 不引入 torch / transformers / sentence-transformers
+        run: |
+          if uv run python -c "import torch" 2>/dev/null; then
+            echo "::error::CI 不应安装 torch（embedding-local 备用方案，约 2~3 GB）"
+            exit 1
+          fi
+          if uv run python -c "import sentence_transformers" 2>/dev/null; then
+            echo "::error::CI 不应安装 sentence-transformers"
+            exit 1
+          fi
+          echo "✓ 未安装 embedding-local 备用依赖"
+
+      - name: 校验 Ollama 集成测试默认跳过
+        # 按原约定：需显式设置 XUEMAI_TEST_OLLAMA=1 才运行
+        run: |
+          if [ -n "${XUEMAI_TEST_OLLAMA:-}" ]; then
+            echo "::error::CI 环境不得设置 XUEMAI_TEST_OLLAMA"
+            exit 1
+          fi
+          echo "✓ Ollama 集成测试将按约定跳过"
 
       - name: 校验锁定文件使用官方源
         # 防止有人把镜像源写进 uv.lock（会导致境外/CI 环境安装失败）
@@ -88,7 +124,27 @@ jobs:
         run: uv run ruff format --check .
 
       - name: 运行测试
-        run: uv run pytest -q --tb=short
+        # ★ 使用 --no-sync：确保 uv run 不会重新解析/改动已安装的依赖环境。
+        #   （uv run 默认会做一次同步检查，--no-sync 明确禁止该行为）
+        # ★ 不使用 --cov 等会触发额外依赖的参数
+        env:
+          # 明确断言：CI 不设置真实密钥
+          DEEPSEEK_API_KEY: ''
+          # 明确断言：不启用 Ollama 集成测试
+          XUEMAI_TEST_OLLAMA: ''
+        run: uv run --no-sync pytest -q --tb=short
+
+      - name: 校验测试未被整体跳过
+        # 防止"依赖缺失导致全部 skip 却显示绿色"
+        run: |
+          COUNT=$(uv run --no-sync pytest --collect-only -q 2>/dev/null \
+            | tail -3 | grep -oE '^[0-9]+ tests? collected' | grep -oE '^[0-9]+' || echo 0)
+          echo "收集到的测试数: ${COUNT}"
+          if [ "${COUNT:-0}" -lt 100 ]; then
+            echo "::error::收集到的测试数过少（${COUNT}），可能因依赖缺失被跳过"
+            exit 1
+          fi
+          echo "✓ 测试收集正常"
 
       - name: 校验 OpenAPI 契约
         working-directory: .
