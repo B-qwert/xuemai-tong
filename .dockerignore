@@ -1,0 +1,88 @@
+# ============================================================
+# 学脉通 —— Docker 构建上下文排除规则
+# ============================================================
+# 作用：减小构建上下文、防止密钥与隐私数据进入镜像层。
+# 后续 backend/ 与 frontend/ 各自应有独立的 .dockerignore。
+# ============================================================
+
+# 密钥与环境变量
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+secrets/
+credentials/
+
+# Git
+.git/
+.gitignore
+.gitattributes
+.github/
+
+# 文档与设计（镜像不需要）
+docs/
+*.md
+!README.md
+
+# 模型权重（通过 volume 挂载，不进镜像）
+models/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.ckpt
+.cache/
+huggingface/
+
+# 用户资料与运行时数据
+storage/
+backend/storage/
+backend/data/
+data/
+chroma/
+*.db
+*.sqlite
+*.sqlite3
+uploads/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# Node
+node_modules/
+frontend/node_modules/
+frontend/dist/
+dist/
+.vite/
+.eslintcache
+
+# 日志与临时文件
+logs/
+*.log
+tmp/
+temp/
+*.tmp
+
+# 测试与评估产物
+evaluation/results/raw/
+playwright-report/
+test-results/
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

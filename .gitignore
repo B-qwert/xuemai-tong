@@ -1,0 +1,228 @@
+# ============================================================
+# 学脉通 —— 工程 .gitignore
+# ============================================================
+# 设计原则：
+#   1. **运行时数据目录必须锚定具体路径**（如 /backend/data/），
+#      绝不用无前导斜杠的裸目录名（如 data/），否则会误排除
+#      backend/app/models/ 这类业务源码目录。
+#   2. 扩展名类规则（*.db / *.pt）可全局生效，因为业务源码不会用这些后缀。
+#   3. 允许跟踪：.env.example / pyproject.toml / uv.lock /
+#      package.json / package-lock.json / 脱敏样例 / 审核后的 AI 记录
+#
+# ★ 2026-12-19 修复：原 `models/` 规则误排除了 backend/app/models/（ORM 模型），
+#   已改为 /backend/storage/models/ 等锚定路径。见 stage-04-review-fix-summary.md。
+# ============================================================
+
+# ------------------------------------------------------------
+# 密钥与环境变量（最高优先级）
+# ------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.template
+*.key
+*.pem
+*.p12
+*.pfx
+secrets/
+credentials/
+credentials.json
+
+# ------------------------------------------------------------
+# Python
+# ------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# 虚拟环境（可出现在任意层级，扩展名/目录名唯一）
+.venv/
+venv/
+ENV/
+env/
+
+# 测试与类型检查缓存
+.pytest_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.cover
+.hypothesis/
+
+# ------------------------------------------------------------
+# Node / 前端
+# ------------------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm
+.eslintcache
+.stylelintcache
+*.local
+*.tsbuildinfo
+
+# 前端构建与测试产物（锚定到 frontend/）
+/frontend/dist/
+/frontend/dist-ssr/
+/frontend/.vite/
+/frontend/coverage/
+/playwright-report/
+/test-results/
+/blob-report/
+/.playwright/
+
+# ------------------------------------------------------------
+# 数据库与向量库（扩展名全局生效；目录锚定）
+# ------------------------------------------------------------
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.chroma
+
+# 运行时数据目录（★ 必须锚定，不得用裸 `data/`）
+/backend/data/
+/backend/logs/
+/backend/storage/
+/evaluation/results/raw/
+/evaluation/results/logs/
+
+# ------------------------------------------------------------
+# 用户上传资料与文件存储（锚定）
+# ------------------------------------------------------------
+/backend/storage/documents/
+/backend/storage/uploads/
+/backend/storage/models/
+*.upload
+
+# ------------------------------------------------------------
+# 模型权重与缓存（扩展名全局生效；目录锚定）
+# ------------------------------------------------------------
+*.safetensors
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.ckpt
+*.bin
+
+# 模型目录锚定到运行时存储，避免误排除 backend/app/models/
+/backend/storage/models/
+/models/
+/.cache/huggingface/
+/.cache/torch/
+/.cache/sentence_transformers/
+
+# ------------------------------------------------------------
+# 日志
+# ------------------------------------------------------------
+*.log
+!/docs/**/*.log.example
+
+# ------------------------------------------------------------
+# IDE / 编辑器私人配置
+# ------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.example.json
+.idea/
+*.iml
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ------------------------------------------------------------
+# 临时文件
+# ------------------------------------------------------------
+tmp/
+temp/
+*.tmp
+*.bak
+*.orig
+*.rej
+*.zip
+*.7z
+*.rar
+!/sample-data/**/*.zip
+
+# ------------------------------------------------------------
+# AI 对话原始记录（未脱敏的禁止提交）
+# ------------------------------------------------------------
+# docs/ai-records/ 下经审核的总结文档必须提交，
+# 但原始导出（含可能未脱敏内容）不提交。
+/docs/ai-records/raw/
+/docs/ai-records/*.raw.md
+/docs/ai-records/**/transcript-*.txt
+*.transcript.txt
+
+# ------------------------------------------------------------
+# 真实资料（禁止提交）
+# ------------------------------------------------------------
+/sample-data/private/
+
+# ------------------------------------------------------------
+# 比赛与交付产物
+# ------------------------------------------------------------
+/docs/competition/**/*.mp4
+/docs/competition/**/*.mov
+/demo/*.mp4
+
+# ------------------------------------------------------------
+# 操作系统
+# ------------------------------------------------------------
+$RECYCLE.BIN/
+*.stackdump
+
+# ============================================================
+# 反向保护：明确允许跟踪的业务源码目录
+# ============================================================
+# 这些目录必须可提交。若上方规则意外匹配，以下规则强制放行。
+!backend/app/
+!backend/app/models/
+!backend/app/services/
+!backend/app/parsers/
+!backend/app/rag/
+!backend/app/agent/
+!backend/app/knowledge_graph/
+!backend/app/api/
+!backend/app/core/
+!backend/app/schemas/
+!backend/app/llm/
+!backend/app/utils/
+!backend/tests/
+!frontend/src/
+!frontend/tests/
+!docs/
+!scripts/
+!sample-data/public/
+!evaluation/datasets/
+!evaluation/scripts/

@@ -1,0 +1,39 @@
+# ============================================================
+# 学脉通 —— 编辑器统一配置
+# ============================================================
+root = true
+
+# 默认：UTF-8、LF、行尾空行、去尾随空格
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Python
+[*.py]
+indent_size = 4
+max_line_length = 100
+
+# JavaScript / TypeScript / JSON / YAML（前端与配置）
+[*.{js,jsx,ts,tsx,json,jsonc,yaml,yml}]
+indent_size = 2
+
+# Markdown 保留行尾空格（换行语义）
+[*.md]
+trim_trailing_whitespace = false
+indent_size = 2
+
+# 数据与锁定文件
+[*.{lock,toml}]
+indent_size = 2
+
+# Windows 批处理
+[*.{bat,cmd}]
+end_of_line = crlf
+
+# PowerShell
+[*.ps1]
+indent_size = 4
