@@ -17,7 +17,7 @@
 | 一句话目标 | 把学生跨学期的课程资料变成可溯源、可串联、可追问的个人知识脉络 |
 | 仓库 | https://github.com/B-qwert/xuemai-tong |
 | 团队 | 3 人（队长 / 队员 B / 队员 C） |
-| 当前阶段 | 阶段四：工程初始化（业务功能尚未开发） |
+| 当前阶段 | **阶段五：AI 技术可行性验证已完成**（业务功能尚未开发） |
 
 **禁止**：擅自修改项目名称、缩写、定位描述。
 
@@ -51,7 +51,98 @@
 - **默认**通过 **Ollama**（`http://127.0.0.1:11434`）调用 `qwen3-embedding:0.6b`。
 - 必须通过 **`EmbeddingProvider` 抽象**调用，**禁止**在业务代码中直接 `import ollama` 或写死 HTTP 请求。
 - Sentence Transformers 为**备选实现**，仅在 Ollama 无法满足时启用。
-- **向量维度**以阶段五实测为准，**禁止**在代码中硬编码 1024。
+- **向量维度**以阶段五实测为准（**实测值 1024**），**禁止**在代码中硬编码 1024。
+  实现必须从真实返回结果读取维度，见 `app/rag/embedding/ollama_provider.py`。
+
+### 2.3 阶段五实测结论（2026-12-19）
+
+| 项 | 实测值 | 备注 |
+| --- | --- | --- |
+| 模型标签 | `qwen3-embedding:0.6b` | Q8_0 量化，609.5 MB |
+| **向量维度** | **1024** | 由真实返回确定 |
+| 归一化 | 是（L2 范数 ≈ 1.0） | |
+| 推理设备 | GPU（100% GPU） | 显存约 1285 MiB |
+| 预热后单批耗时 | 205~356 ms | 批量 1/4/8/16 条 |
+| 冷启动 | 约 6.3 s | 含模型加载 |
+| 服务监听 | **仅 `127.0.0.1`** | 容器内无法直接访问 |
+
+**依赖分组（★ 强制）**：
+
+| 组 | 内容 | 安装时机 |
+| --- | --- | --- |
+| `ai` | chromadb、langchain-core、langgraph、langchain-openai | 阶段五起默认 |
+| `embedding-local` | **torch、transformers、sentence-transformers** | **仅当 Ollama 失败且队长批准** |
+
+**禁止**在未确认 Ollama 方案失败前安装 `embedding-local`（约 2~3 GB）。
+
+### 2.4 DeepSeek 调用约定（★ 阶段五新增）
+
+| 规则 | 说明 |
+| --- | --- |
+| 模型名 | `deepseek-flash`（`deepseek-chat` 已不可用） |
+| thinking 模式 | **默认关闭**（`DEEPSEEK_THINKING_ENABLED=false`） |
+| 原因 | 默认 effort=high 会消耗大量 reasoning token，挤占工具调用输出预算 |
+| 健康检查 | **禁止**调用付费 API，只读本地验证记录 |
+| 错误重试 | 401/403/402 **不重试**；429/5xx 最多重试 1 次 |
+
+### 2.5 调用预算（★ 阶段 5.5 新增，强制）
+
+**禁止**在任何模块内自建计数器。所有 LLM / 工具调用**必须**经过
+`app/core/budget.py` 的预算对象：
+
+| 预算类型 | 用途 | 关键约束 |
+| --- | --- | --- |
+| `TaskBudget` | 单次智能体任务 | LLM ≤ 3、工具 ≤ 6、重试 ≤ 1、时长 ≤ 90s |
+| `BatchBudget` | 技术验证批次（JSON 版） | 跨脚本共享；落盘持久化，重启不重置 |
+| **`SqliteBatchBudget`** | **技术验证批次（推荐）** | **SQLite 原子计数，跨进程不可超发** |
+| `ZeroBudget` | 禁止真实调用的场景 | 任何调用都抛 `CallNotAuthorizedError` |
+
+**强制规则**：
+
+1. **先预留后调用**：额度在请求发出**之前**扣除，失败请求同样计入。
+2. **异常类型不得混用**：网络错误抛 `UpstreamCallError`，
+   预算耗尽抛 `BudgetExceededError`，超时抛 `TaskTimeoutError`。
+3. **并发安全**：计数在锁内完成，并发调用不能绕过。
+4. **时间限制是协作式的**：同步 HTTP 调用无法被强制中断。
+   `check_time()` 只能拒绝**新**调用，**不得**宣称已实现硬超时。
+5. **测试零真实调用**：默认 `pytest` 必须使用 Mock（`httpx.MockTransport`），
+   不得消耗真实 API 预算。
+
+### 2.5.1 真实请求唯一入口（★ 阶段五最终新增，强制）
+
+**所有真实 DeepSeek 请求必须经过 `app/llm/deepseek_client.py`。**
+
+```python
+from app.llm.deepseek_client import DeepSeekClient
+
+client = DeepSeekClient(budget=TaskBudget(), batch_budget=batch)
+result = client.chat("purpose", messages)
+```
+
+| 规则 | 说明 |
+| --- | --- |
+| **禁止**直接 `import httpx` 调 DeepSeek | 唯一例外：`v_ai_04` 需流式，但额度判定必须用 SQLite 预留 |
+| **默认禁止付费** | 不传任何预算时默认 `ZeroBudget` |
+| **付费脚本必须设门禁** | 需 `XUEMAI_ALLOW_PAID_VERIFICATION=1` 才运行 |
+| **状态异常必须拒绝** | `BudgetStateError` → 不发起请求，**禁止**静默放行 |
+| **跨进程一致性** | 用 `SqliteBatchBudget`，禁止用内存计数做全局额度 |
+| **不引入额外服务** | 禁止 Redis / Celery / 消息队列 |
+
+### 2.6 检索与引用（★ 阶段 5.5 修复，强制）
+
+| 规则 | 说明 |
+| --- | --- |
+| BM25 无匹配 | **必须**返回空列表；不得返回零分文档 |
+| BM25 零分/负分 | 真实匹配**必须保留**；**禁止**用 `score > 0` 过滤 |
+| RRF `k` | 合法范围 [1, 1000]；非法返回空列表 |
+| RRF 分数语义 | **不是概率、不是置信度**，禁止展示为百分比（INV-4） |
+| 引用校验 | 非法证据 ID **不得**出现在用户可见正文 |
+| 全部引用非法 | **必须**拒绝该回答，不得只删标记后照常返回 |
+| **部分引用非法** | **必须**安全降级（`fallback_mixed_citations`），**不得**标记 `completed` |
+| **有证据但无引用** | **必须**降级（`fallback_uncited_answer`），**不得**标记 `completed` |
+| **直接回答** | 模型绕过检索时，**必须丢弃该回答并强制安全检索**，不得把参数化知识当答案返回 |
+| **引用合法性 ≠ 语义支持** | 引用 ID 合法**不等于**内容受证据支持；未核验时必须标记 `semantic_support="not_checked"` |
+| 空回答 | **不得**标记为 `completed` |
 
 ---
 
@@ -160,6 +251,21 @@ npm run lint
 npm run typecheck
 npm run test:run
 ```
+
+### 8.1.1 测试分层（★ 阶段五新增）
+
+| 目录 / marker | 依赖 | 默认运行 | 启用方式 |
+| --- | --- | --- | --- |
+| `tests/unit/` | 无 | ✅ 是 | — |
+| `tests/api/` | 无（TestClient） | ✅ 是 | — |
+| `tests/integration/` | 本地 Ollama | ❌ **跳过** | `$env:XUEMAI_TEST_OLLAMA = "1"` |
+| `@pytest.mark.paid` | 真实 DeepSeek API | ❌ **禁止默认运行** | 手动显式启用 |
+
+**强制规则**：
+
+- 默认 `pytest` 与 GitHub Actions **不得**要求 API Key、Ollama、模型权重或 GPU。
+- **跳过的测试不计为通过**，汇报时必须分别列出 passed / skipped / failed。
+- 集成测试必须写明跳过原因（`skipif` 的 `reason` 参数）。
 
 ### 8.2 覆盖率目标
 
