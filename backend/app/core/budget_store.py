@@ -171,6 +171,14 @@ class SqliteBatchBudget:
     def _ensure_schema(self) -> None:
         """创建表并校验 schema 版本。
 
+        ★ 并发安全：多个进程可能**同时**首次初始化同一个状态库。
+          若采用"先 SELECT 判空再 INSERT"的写法，两个进程会同时看到空表，
+          后者必然触发 `UNIQUE constraint failed: budget_meta.key`。
+          因此改用 `INSERT OR IGNORE`（原子幂等），再统一读取校验。
+
+        ★ 事务：整个初始化在 `BEGIN IMMEDIATE` 内完成，避免与并发的
+          `reserve()` 交错导致的锁升级死锁。
+
         Raises:
             BudgetStateError: 建表失败或版本不符。
         """
@@ -179,26 +187,39 @@ class SqliteBatchBudget:
                 conn.execute(_CREATE_TABLE)
                 conn.execute(_CREATE_META)
                 conn.execute(_CREATE_INDEX)
-                row = conn.execute(
-                    "SELECT value FROM budget_meta WHERE key = 'schema_version'"
-                ).fetchone()
-                if row is None:
+
+                # ★ 幂等写入：已存在则忽略，不存在则插入，二者都是单条原子语句。
+                conn.execute("BEGIN IMMEDIATE")
+                try:
                     conn.execute(
-                        "INSERT INTO budget_meta (key, value) VALUES ('schema_version', ?)",
+                        "INSERT OR IGNORE INTO budget_meta (key, value) "
+                        "VALUES ('schema_version', ?)",
                         (str(SCHEMA_VERSION),),
                     )
-                else:
-                    try:
-                        found = int(row[0])
-                    except (TypeError, ValueError) as exc:
-                        msg = "预算状态库 schema_version 不可解析"
-                        raise BudgetStateError(msg) from exc
-                    if found != SCHEMA_VERSION:
-                        msg = (
-                            f"预算状态库 schema 版本不符（期望 {SCHEMA_VERSION}，"
-                            f"实际 {found}），拒绝使用"
-                        )
-                        raise BudgetStateError(msg)
+                    row = conn.execute(
+                        "SELECT value FROM budget_meta WHERE key = 'schema_version'"
+                    ).fetchone()
+                    conn.execute("COMMIT")
+                except BaseException:
+                    with contextlib.suppress(sqlite3.Error):
+                        conn.execute("ROLLBACK")
+                    raise
+
+                # 读取校验（无论本次是否由自己写入，都必须校验）
+                if row is None:
+                    msg = "预算状态库缺少 schema_version 记录"
+                    raise BudgetStateError(msg)
+                try:
+                    found = int(row[0])
+                except (TypeError, ValueError) as exc:
+                    msg = "预算状态库 schema_version 不可解析"
+                    raise BudgetStateError(msg) from exc
+                if found != SCHEMA_VERSION:
+                    msg = (
+                        f"预算状态库 schema 版本不符（期望 {SCHEMA_VERSION}，"
+                        f"实际 {found}），拒绝使用"
+                    )
+                    raise BudgetStateError(msg)
         except BudgetStateError:
             raise
         except (sqlite3.Error, OSError) as exc:

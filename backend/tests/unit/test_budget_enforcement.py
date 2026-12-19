@@ -216,8 +216,58 @@ def _worker_reserve(args: tuple[str, int, str]) -> tuple[int, int]:
     return ok, fail
 
 
+def _worker_init_and_reserve(args: tuple[str, int, str]) -> tuple[bool, str]:
+    """子进程工作函数：并发初始化状态库并预留一次。
+
+    Args:
+        args: `(db_path, max_calls, batch_id)`。
+
+    Returns:
+        `(是否成功, 错误信息)`。
+    """
+    db_path, max_calls, batch_id = args
+    try:
+        budget = SqliteBatchBudget(
+            batch_id=batch_id,
+            max_calls=max_calls,
+            state_file=Path(db_path),
+        )
+        budget.reserve(purpose="init-race")
+        return True, ""
+    except BudgetStateError as exc:
+        return False, f"BudgetStateError: {exc}"
+    except Exception as exc:
+        return False, f"{type(exc).__name__}: {exc}"
+
+
 class TestCrossProcessAtomicity:
     """★ 跨进程竞争：额度绝不能被超发。"""
+
+    def test_concurrent_first_init_no_unique_violation(self, tmp_path: Path) -> None:
+        """★ 回归：多进程**同时首次**初始化同一状态库不得失败。
+
+        历史缺陷：`_ensure_schema()` 采用"先 SELECT 判空再 INSERT"，
+        多个进程同时初始化时都会看到空表，后者触发
+        `sqlite3.IntegrityError: UNIQUE constraint failed: budget_meta.key`，
+        进而被包装成 `BudgetStateError`，导致 GitHub Actions 失败。
+
+        该缺陷在本地单进程测试中无法暴露（竞态窗口极小），
+        由 CI 的 4 进程并发测试首次发现。
+
+        修复：改用 `INSERT OR IGNORE`（单条原子语句）+ `BEGIN IMMEDIATE`。
+        """
+        db = str(tmp_path / "init_race.sqlite3")
+        args = [(db, 100, "init-race") for _ in range(8)]
+
+        with mp.get_context("spawn").Pool(8) as pool:
+            results = pool.map(_worker_init_and_reserve, args)
+
+        failures = [(ok, err) for ok, err in results if not ok]
+        assert not failures, f"★ 并发初始化失败: {failures[:3]}"
+
+        # 每个进程各预留 1 次
+        b = SqliteBatchBudget(batch_id="init-race", max_calls=100, state_file=Path(db))
+        assert b.used() == 8
 
     def test_multiprocess_never_exceeds_limit(self, tmp_path: Path) -> None:
         """★ 4 个进程各抢 5 次，总额度 10 → 恰好成功 10 次。"""
