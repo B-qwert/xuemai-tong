@@ -1,0 +1,100 @@
+name: Backend CI
+
+# 后端持续集成。
+#
+# 设计约束：
+# - 不依赖任何真实密钥（测试使用空 Key 的降级路径）
+# - 不下载任何模型权重
+# - 不调用付费 API
+# - 不访问私有资料
+#
+# 触发条件：仅在后端或契约文件变更时运行，节省额度。
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'backend/**'
+      - 'docs/contracts/**'
+      - 'scripts/validate_contracts.py'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'backend/**'
+      - 'docs/contracts/**'
+      - 'scripts/validate_contracts.py'
+      - '.github/workflows/backend-ci.yml'
+  workflow_dispatch:
+
+# 同一分支的新提交会取消旧运行
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python 3.12 · Ruff · pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      # 明确置空：验证"未配置密钥时服务仍可启动"的降级路径
+      DEEPSEEK_API_KEY: ''
+      APP_ENV: ci
+      PYTHONIOENCODING: utf-8
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: '0.14.0'
+          enable-cache: true
+          cache-dependency-glob: 'backend/uv.lock'
+
+      - name: 安装 Python 3.12
+        run: uv python install 3.12
+
+      - name: 按锁定文件安装依赖
+        # --locked：断言 uv.lock 与 pyproject.toml 保持一致，不一致则失败
+        # 与 --frozen 的区别：--frozen 只读取锁文件、不检查其是否已过期；
+        # --locked 会校验锁文件仍与项目配置匹配，更严格，故优先使用。
+        run: uv sync --locked --extra dev
+
+      - name: 校验锁定文件使用官方源
+        # 防止有人把镜像源写进 uv.lock（会导致境外/CI 环境安装失败）
+        run: |
+          if grep -qE 'tuna\.tsinghua|aliyun|npmmirror|mirrors\.' uv.lock; then
+            echo "::error::uv.lock 包含镜像源地址，必须用官方源重新生成"
+            echo "修复方式：UV_DEFAULT_INDEX=https://pypi.org/simple uv lock --refresh"
+            exit 1
+          fi
+          echo "✓ uv.lock 使用官方源"
+
+      - name: 代码检查（Ruff lint）
+        run: uv run ruff check . --output-format=github
+
+      - name: 代码格式检查（Ruff format）
+        run: uv run ruff format --check .
+
+      - name: 运行测试
+        run: uv run pytest -q --tb=short
+
+      - name: 校验 OpenAPI 契约
+        working-directory: .
+        run: |
+          cd backend
+          uv run python ../scripts/validate_contracts.py
+
+  # 说明：本工作流不生成覆盖率徽章，也不上传覆盖率到第三方服务。
+  # 覆盖率需在本地运行 `uv run pytest --cov=app` 后人工查看。
