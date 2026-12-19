@@ -20,9 +20,12 @@ router = APIRouter(tags=["system"])
     description=(
         "返回数据库、向量库、向量模型、LLM 四个组件的状态。"
         "任一异常时 `status` 为 `degraded`，HTTP 仍为 200。\n\n"
-        "**注意**：本接口如实反映当前就绪度。阶段四尚未安装 AI 依赖、"
-        "未初始化数据库表，因此 `vector_store` / `embedding_model` 为 degraded，"
-        "未配置密钥时 `llm` 为 error。这是正确状态，不是故障。"
+        "**注意**：本接口如实反映当前就绪度，不谎报。\n\n"
+        "- `database`：可连接为 ok；`initialized` 依据必要表及关键列是否齐全\n"
+        "- `vector_store`：只读探活，不创建集合；集合不存在时为 degraded\n"
+        "- `embedding_model`：区分服务不可达 / 模型缺失 / 已实测出向量\n"
+        "- `llm`：区分未配置 / 已配置未验证 / 已验证成功 / 已验证失败\n\n"
+        "本接口**不会**调用付费 API，也不会执行 Embedding 推理。"
     ),
 )
 def get_health() -> HealthResponse:

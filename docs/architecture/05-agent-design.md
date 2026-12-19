@@ -1034,7 +1034,246 @@ data: {"status": "degraded", "degraded_reason": "llm_timeout"}
 
 ---
 
-## 13. 相关文档
+## 13. 阶段五实测结论（2026-12-19）
+
+> ★ 本节记录**真实运行结果**。
+
+### 13.1 DeepSeek 工具调用兼容性（对应 §8）
+
+| 项 | 结果 |
+| --- | --- |
+| 模型 | `deepseek-flash`（`deepseek-chat` 已不可用） |
+| 单工具调用 | ✅ 模型正确选择 `search_knowledge` |
+| 参数解析 | ✅ `{"query": "梯度下降", "top_k": 5}` |
+| 结果回传 | ✅ 基于工具结果生成回答 |
+| 流式输出 | ✅ 7 个增量块，首 token 约 1.4~1.8 s |
+
+### 13.2 ★ thinking 模式问题（重要）
+
+**现象**：跨课程关联查询未调用工具，返回空 content，`finish_reason=tool_calls` 但 `tool_calls` 为空。
+
+**根因**：`deepseek-flash` **默认开启 thinking 模式，effort=high**，
+`reasoning_content` 消耗 137 token，耗尽 `max_tokens=200` 的预算。
+
+**解决**：请求体传 `{"thinking": {"type": "disabled"}}`，由 `DEEPSEEK_THINKING_ENABLED` 控制。
+
+**效果**：同一问题输出 token 从 178 降到 40，工具调用恢复正常。
+
+> **实现约束**：所有 DeepSeek 调用**默认必须关闭 thinking**，
+> 除非明确需要深度推理且已评估成本。
+
+### 13.3 动态工具选择实测
+
+| 案例 | 类型 | 期望工具 | 实际工具 | 匹配 |
+| --- | --- | --- | --- | --- |
+| T1 | 普通概念查询 | `search_knowledge` | `search_knowledge` | ✅ |
+| T2 | 跨课程关联 | `trace_knowledge` | `trace_knowledge` / `search_knowledge` | ⚠️ 不稳定 |
+| T3 | 来源定位 | `locate_source` | `locate_source` | ✅ |
+
+**关于 T2 不稳定性（如实记录）**：
+
+- 独立重复测试 4 次，均选 `trace_knowledge`（4/4 一致）
+- 但在智能体完整流程中有时选 `search_knowledge`
+- 差异来自系统提示词版本不同（独立测试用详细版，智能体用简略版）
+- **未调参凑 3/3**，如实记录为"工具选择存在不稳定"
+
+**待优化**：强化智能体的工具选择提示词，或增加规则兜底。
+
+### 13.4 预算与降级
+
+| 约束 | 实测 |
+| --- | --- |
+| 单次任务 LLM ≤ 3 次 | ✅ 实际 2 次 |
+| 单次任务工具 ≤ 6 次 | ✅ 实际 1 次 |
+| 最大执行时间 90 s | ✅ 远低于限制 |
+| 失败调用计入预算 | ✅ 已实现 |
+| 无限循环 | ✅ 有预算硬上限阻断 |
+
+**降级路径**（`fallback` 节点）已实现：未知工具、工具异常、证据不足均会走降级并给出明确状态。
+
+### 13.5 执行轨迹
+
+已验证轨迹事件：`tool_selected`（含 `by="model"` 标记）、`tool_started`、
+`tool_completed`、`evidence_evaluated`、`answer_generated`、`fallback_triggered`。
+
+**未记录**模型内部思维链（按设计要求）。
+
+### 13.6 未验证项
+
+| 项 | 原因 |
+| --- | --- |
+| SSE 事件流 | 需接入正式 API 路由 |
+| `trace_knowledge` 真实图谱 | 仅有预设合成关系 |
+| 多轮工具调用 | 当前每次任务只调 1 个工具 |
+| 智能体异常降级的完整 Mock 测试 | 部分场景未覆盖 |
+
+> 详细记录见 [`docs/ai-records/stage-05-ai-verification-summary.md`](../ai-records/stage-05-ai-verification-summary.md)。
+
+---
+
+## 14. 阶段 5.5 控制流与引用校验修复（2026-12-19）
+
+> ★ 人工源码审核发现 4 类缺陷，已修复并新增 67 项 Mock 测试。
+
+### 14.1 控制流缺陷（F-01）
+
+**缺陷**：`node_route_or_plan` 中 `return` 语句缩进错误。
+
+原代码结构：
+
+```python
+if tool_calls:
+    tc = tool_calls[0]
+    fn = tc.get("function", {})
+    try:
+        args = json.loads(fn.get("arguments", "{}"))
+    except json.JSONDecodeError:
+        args = {}
+return {                      # ← 缩进错误：这个 return 在 if 之外
+    "selected_tool": fn.get("name", ""),   # ← 无工具调用时 fn 未定义
+    "tool_args": args,                     # ← args 未定义
+    ...
+}
+# 以下分支全部不可达（死代码）
+content = msg.get("content") or ""
+if not content.strip():
+    return {... "status": "empty_response" ...}
+return {... "status": "answered_without_tool" ...}
+```
+
+**后果**：
+
+| 场景 | 原行为 |
+| --- | --- |
+| 模型返回工具调用 | 正常 |
+| 模型**不**返回工具调用 | `UnboundLocalError: fn` |
+| 模型返回空 content | 崩溃，而非进入降级 |
+| 模型直接回答 | 崩溃，而非正常返回 |
+
+**修复**：重构为显式三分支，每条路径都有完整返回结构。
+
+### 14.2 工具参数校验（F-02）
+
+原实现 `except json.JSONDecodeError: args = {}` 把**非法 JSON 静默变成空字典**，
+随后仍被当作有效工具调用执行。
+
+新增 `validate_tool_call()`，校验链：
+
+| 检查项 | 失败错误码 |
+| --- | --- |
+| 工具名非空 | `missing_tool_name` |
+| 工具名在已知集合内 | `unknown_tool` |
+| 参数是合法 JSON | `args_invalid_json` |
+| 参数是 JSON **对象**（非数组/字符串） | `args_not_object` |
+| 必填参数存在且为非空字符串 | `missing_required_arg` |
+| `top_k` 是整数（非 bool） | `invalid_top_k_type` |
+| `top_k` 在 [1, 20] 内 | `invalid_top_k_range` |
+
+**失败后行为**：设置 `status="invalid_tool_call"`，路由到 `fallback` 节点，
+向用户返回"资料不足"提示，**不执行**该工具。
+
+### 14.3 引用校验（F-03）
+
+**缺陷**：原代码计算了 `valid_citations` 与 `invalid`，但 `final_answer`
+仍直接返回**原始 content**，导致不存在的证据编号出现在用户可见正文。
+
+**修复**：`sanitize_citations()` 净化正文。
+
+| 情形 | 处理 |
+| --- | --- |
+| 全部引用合法 | 原样返回 |
+| 部分引用非法 | 非法标记替换为 `[引用已移除]`，记录到 `invalid_citations` |
+| **全部引用非法** | 拒绝该回答，返回"未找到足够依据" |
+| 有证据但无引用 | 保留正文，但 `evidence_supported=False` |
+| 无证据却生成回答 | 由上游 `fallback` 拦截 |
+
+**★ 关键设计**：非法引用**不静默删除**，而是替换为显式标记
+`[引用已移除]`，保留"此处曾有引用"的痕迹，避免用户误以为无引用即无依据。
+
+**新增字段**：`evidence_supported: bool` 明确区分
+"引用了合法证据"与"内容确实受证据支持"。
+
+### 14.4 直接回答不得绕过证据约束
+
+**缺陷**：模型可能不调用任何工具，直接凭参数知识回答，
+原实现将其标记为 `answered_without_tool` 并当作正常结果返回。
+
+**修复**：改为 `answered_without_evidence`，并：
+
+1. 在回答前插入显式警告：
+   > ⚠️ 以下回答**未经个人资料检索验证**，可能不是基于你的课程资料，请勿当作资料原文引用。
+2. 设置 `citations=[]`、`evidence_supported=False`
+3. 轨迹记录 `note="模型未调用检索工具，回答未经证据支持"`
+
+**能力边界**：本阶段**未**实现"强制模型必须调用工具"的硬约束
+（那需要修改提示词策略或加规则路由）。当前是**如实标注**而非**阻止**。
+正式开发中的规则辅助路由将解决此问题。
+
+### 14.5 统一预算机制（F-04）
+
+原实现的预算问题：
+
+| 问题 | 原状 | 现状 |
+| --- | --- | --- |
+| `MAX_SECONDS` 仅定义未使用 | ❌ | ✅ `TaskBudget.check_time()` 每次调用前检查 |
+| `MAX_RETRIES` 与实际行为不符 | ❌ 未实现重试 | ✅ `retry` 计数器独立管理 |
+| 失败请求未计入 | ❌ | ✅ **先预留后请求**，失败也消耗额度 |
+| HTTP 错误归类为预算超限 | ❌ 抛 `BudgetExceededError` | ✅ 抛 `UpstreamCallError`，语义分离 |
+| 单次超时未受任务约束 | ❌ | ✅ `clamp_timeout()` 钳制到剩余时间 |
+| 多脚本独立计数 | ❌ | ✅ `BatchBudget` 支持共享 + 落盘 |
+
+**★ 时间限制的能力边界（如实说明）**：
+
+同步 HTTP 调用**无法**被强制中断。因此：
+
+- `check_time()` 在**调用前**检查已耗时 → 超时则拒绝新调用
+- `clamp_timeout()` 把单次请求超时限制在剩余时间内
+- **但**已经在进行中的请求不会被"到点杀死"
+
+这是**协作式超时**（cooperative timeout），**不是硬超时**。
+代码与文档均如实标注，未宣称已实现绝对硬超时。
+
+### 14.6 异常降级与全分支可达性（F-06）
+
+状态图所有分支均验证可终止：
+
+| 状态 | 出口 |
+| --- | --- |
+| `completed` | END |
+| `answered_without_evidence` | END |
+| `empty_response` | END |
+| `invalid_response` | END |
+| `invalid_tool_call` | → fallback → END |
+| `timeout` / `llm_error` / `budget_exceeded` | END |
+| `unknown_tool` / `tool_error` / `tool_budget_exceeded` | → fallback → END |
+| `evidence_insufficient` | → fallback → END |
+
+**防御性路由**：若 `route_or_plan` 后既无 `selected_tool` 也未标记终态，
+强制走 `fallback`，避免空转。
+
+### 14.7 轨迹语义修正
+
+| 字段 | 语义 |
+| --- | --- |
+| `seq` | **全局单调递增**事件序号（1 起），非节点内序号 |
+| `elapsed_ms` | 相对**任务开始**的毫秒数，非相邻事件间隔 |
+
+新增测试断言：`seq` 严格递增且无重复、`elapsed_ms` 非负、
+轨迹中不含密钥形态字符串。
+
+### 14.8 未实现项（如实记录）
+
+| 项 | 原因 |
+| --- | --- |
+| 规则辅助路由 | 队长决策为正式开发阶段实现 |
+| 强制工具调用约束 | 需提示词策略或规则路由配合 |
+| 真实知识图谱查询 | `trace_knowledge` 仍基于预设合成表 |
+| 多轮工具调用 | 当前每次任务只调 1 个工具 |
+| 完整语义事实核验 | 超出"技术验证原型"范围 |
+
+---
+
+## 15. 相关文档
 
 - [02 系统架构 §9](./02-system-architecture.md#9-api-密钥与数据安全架构)（超时、重试、费用控制）
 - [04 RAG 设计](./04-rag-design.md)（检索工具底层）

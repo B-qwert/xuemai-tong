@@ -40,6 +40,9 @@ class DatabaseStatus(ComponentStatus):
     # 附加诊断信息（契约未禁止额外字段，但保持最小）
     tables: int | None = Field(default=None, description="已创建的表数量")
     initialized: bool = Field(default=False, description="表结构是否已创建")
+    # ★ 阶段五 H-01 新增（可选，向后兼容）
+    expected_tables: int | None = Field(default=None, description="必要表数量（判定基准）")
+    missing_tables: list[str] = Field(default_factory=list, description="缺失的必要表名")
 
 
 class VectorStoreStatus(ComponentStatus):
@@ -47,6 +50,10 @@ class VectorStoreStatus(ComponentStatus):
 
     status: ComponentState = ComponentState.DEGRADED
     count: int | None = Field(default=None, description="向量总数")
+    # ★ 阶段五 H-02 新增（可选）
+    collection_exists: bool | None = Field(
+        default=None, description="业务集合是否已创建（只读探测，不创建）"
+    )
 
 
 class EmbeddingModelStatus(ComponentStatus):
@@ -57,6 +64,13 @@ class EmbeddingModelStatus(ComponentStatus):
     model: str | None = Field(default=None, description="模型标识")
     dim: int | None = Field(default=None, description="向量维度（待实测确认）")
     provider: str | None = Field(default=None, description="embedding 提供方")
+    # ★ 阶段五 H-03 / H-04 新增（可选）
+    service_reachable: bool | None = Field(default=None, description="Ollama 服务是否可达")
+    model_present: bool | None = Field(default=None, description="目标模型是否存在于本地")
+    verified: bool | None = Field(default=None, description="是否已通过真实推理验证（非仅探活）")
+    verified_at: str | None = Field(default=None, description="最近验证时间")
+    error: str | None = Field(default=None, description="错误标识，不含敏感内容")
+    note: str | None = Field(default=None, description="状态补充说明")
 
 
 class LLMStatus(ComponentStatus):
@@ -65,6 +79,11 @@ class LLMStatus(ComponentStatus):
     status: ComponentState = ComponentState.ERROR
     configured: bool = Field(default=False, description="是否已配置 API Key")
     error: str | None = Field(default=None, description="错误描述，不含密钥内容")
+    # ★ 阶段五 H-05 新增（可选）
+    verified: bool | None = Field(default=None, description="是否已通过真实调用验证")
+    model: str | None = Field(default=None, description="使用的模型标识")
+    last_verified_at: str | None = Field(default=None, description="最近验证时间")
+    note: str | None = Field(default=None, description="状态补充说明")
 
 
 class HealthComponents(BaseModel):

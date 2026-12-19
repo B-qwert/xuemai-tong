@@ -28,16 +28,38 @@ dependencies = [
     "httpx>=0.27,<1.0",
 ]
 
-# 阶段五 AI 依赖：本阶段不安装，避免 uv sync 自动下载重型包。
-# 启用方式：uv sync --extra ai
+# ============================================================
+# 可选依赖分组（★ 阶段五拆分）
+# ============================================================
+# 原 `ai` 组把 PyTorch 与 ChromaDB/LangGraph 混在一起，导致只想用
+# Ollama 时也被迫下载 2~3 GB 的 torch。现拆为三组：
+#
+#   ai              —— 默认 AI 组，走 Ollama + DeepSeek，不含 torch
+#   embedding-local —— 本地备用 Embedding（PyTorch 系），本阶段不安装
+#   auth            —— P1 认证，本阶段不安装
+#
+# 启用方式：
+#   uv sync --extra dev --extra ai                            # 阶段五默认
+#   uv sync --extra dev --extra ai --extra embedding-local    # 仅当 Ollama 失败
 [project.optional-dependencies]
+
+# ---------- 默认 AI 组：向量库 + 智能体 + 模型适配 ----------
+# 不含 torch / transformers / sentence-transformers。
+# Embedding 通过 Ollama HTTP API 完成，无需本地推理框架。
 ai = [
-    "torch>=2.4,<3.0",
-    "transformers>=4.45,<5.0",
-    "sentence-transformers>=3.2,<4.0",
     "chromadb>=0.5,<1.0",
     "langchain-core>=0.3,<0.4",
     "langgraph>=0.2,<0.3",
+    "langchain-openai>=0.2,<0.4",
+]
+
+# ---------- 本地备用 Embedding 组（★ 本阶段不安装） ----------
+# 仅当 Ollama 方案被证实不可用时才启用。
+# 启用前必须由队长确认，因为会下载约 2~3 GB 依赖 + 模型权重。
+embedding-local = [
+    "torch>=2.4,<3.0",
+    "transformers>=4.45,<5.0",
+    "sentence-transformers>=3.2,<4.0",
 ]
 
 # P1 认证：本阶段不安装。
@@ -124,6 +146,8 @@ markers = [
     "api: API 测试",
     "slow: 慢测试",
     "ai: 需要 AI 依赖或模型的测试（阶段五）",
+    "integration: 需要外部服务（Ollama / DeepSeek）的集成测试，默认跳过",
+    "paid: 会产生真实 API 费用的测试，默认跳过",
 ]
 
 [tool.coverage.run]

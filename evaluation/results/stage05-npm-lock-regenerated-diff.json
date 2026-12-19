@@ -1,0 +1,93 @@
+{
+  "original": {
+    "packages": 564,
+    "integrity": 60
+  },
+  "regenerated": {
+    "packages": 564,
+    "integrity": 564
+  },
+  "only_original": [
+    {
+      "path": "node_modules/@ant-design/icons/node_modules/@ant-design/colors",
+      "version": "8.0.1"
+    },
+    {
+      "path": "node_modules/@ant-design/icons/node_modules/@ant-design/fast-color",
+      "version": "3.0.1"
+    },
+    {
+      "path": "node_modules/@rc-component/util/node_modules/react-is",
+      "version": "19.3.1"
+    },
+    {
+      "path": "node_modules/eslint/node_modules/@eslint/js",
+      "version": "9.39.4"
+    }
+  ],
+  "only_regenerated": [
+    {
+      "path": "node_modules/@rc-component/color-picker/node_modules/@ant-design/fast-color",
+      "version": "2.0.6"
+    },
+    {
+      "path": "node_modules/antd/node_modules/@ant-design/colors",
+      "version": "7.2.1"
+    },
+    {
+      "path": "node_modules/antd/node_modules/@ant-design/fast-color",
+      "version": "2.0.6"
+    },
+    {
+      "path": "node_modules/pretty-format/node_modules/react-is",
+      "version": "17.0.2"
+    }
+  ],
+  "version_changed": [
+    {
+      "path": "node_modules/@ant-design/colors",
+      "from": "7.2.1",
+      "to": "8.0.1"
+    },
+    {
+      "path": "node_modules/@ant-design/fast-color",
+      "from": "2.0.6",
+      "to": "3.0.1"
+    },
+    {
+      "path": "node_modules/@testing-library/jest-dom",
+      "from": "6.10.0",
+      "to": "6.9.1"
+    },
+    {
+      "path": "node_modules/eslint",
+      "from": "9.39.4",
+      "to": "9.39.5"
+    },
+    {
+      "path": "node_modules/glob",
+      "from": "10.4.5",
+      "to": "10.5.0"
+    },
+    {
+      "path": "node_modules/react-is",
+      "from": "17.0.2",
+      "to": "19.3.1"
+    }
+  ],
+  "dev_changed": [
+    {
+      "path": "node_modules/react-is",
+      "from": true,
+      "to": null
+    }
+  ],
+  "peer_changed": [
+    {
+      "path": "node_modules/react-is",
+      "from": true,
+      "to": null
+    }
+  ],
+  "safe_to_replace": false
+}
