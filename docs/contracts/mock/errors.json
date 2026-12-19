@@ -1,0 +1,186 @@
+{
+  "_comment": "Mock 数据：各类错误响应样例。用于前端错误态开发。",
+  "validation_error": {
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "请求参数校验失败",
+      "details": {
+        "field": "end_date",
+        "reason": "end_date 必须晚于或等于 start_date"
+      },
+      "request_id": "req_01HQ0000000000000000001"
+    }
+  },
+  "semester_not_found": {
+    "error": {
+      "code": "SEMESTER_NOT_FOUND",
+      "message": "学期不存在",
+      "details": { "semester_id": "sem_not_exist" },
+      "request_id": "req_01HQ0000000000000000002"
+    }
+  },
+  "semester_name_exists": {
+    "error": {
+      "code": "SEMESTER_NAME_EXISTS",
+      "message": "同学年下已存在同名学期",
+      "details": { "name": "2024-2025学年第一学期" },
+      "request_id": "req_01HQ0000000000000000003"
+    }
+  },
+  "semester_has_courses": {
+    "error": {
+      "code": "SEMESTER_HAS_COURSES",
+      "message": "该学期下仍有课程，请先删除课程",
+      "details": { "course_count": 6 },
+      "request_id": "req_01HQ0000000000000000004"
+    }
+  },
+  "course_not_found": {
+    "error": {
+      "code": "COURSE_NOT_FOUND",
+      "message": "课程不存在",
+      "details": { "course_id": "crs_not_exist" },
+      "request_id": "req_01HQ0000000000000000005"
+    }
+  },
+  "course_name_exists": {
+    "error": {
+      "code": "COURSE_NAME_EXISTS",
+      "message": "该学期下已存在同名课程",
+      "details": { "name": "数据结构", "semester_id": "sem_01HQ0000000000000000001" },
+      "request_id": "req_01HQ0000000000000000006"
+    }
+  },
+  "course_has_documents": {
+    "error": {
+      "code": "COURSE_HAS_DOCUMENTS",
+      "message": "该课程下仍有文档，请先删除文档",
+      "details": { "document_count": 12 },
+      "request_id": "req_01HQ0000000000000000007"
+    }
+  },
+  "document_not_found": {
+    "error": {
+      "code": "DOCUMENT_NOT_FOUND",
+      "message": "文档不存在",
+      "details": { "document_id": "doc_not_exist" },
+      "request_id": "req_01HQ0000000000000000008"
+    }
+  },
+  "file_too_large": {
+    "error": {
+      "code": "FILE_TOO_LARGE",
+      "message": "文件大小超过限制（最大 50 MB）",
+      "details": { "max_mb": 50, "received_mb": 62.4 },
+      "request_id": "req_01HQ0000000000000000009"
+    }
+  },
+  "unsupported_format": {
+    "error": {
+      "code": "UNSUPPORTED_FORMAT",
+      "message": "仅支持 pdf、docx、md、txt 格式",
+      "details": { "received_ext": "exe" },
+      "request_id": "req_01HQ0000000000000000010"
+    }
+  },
+  "duplicate_file": {
+    "error": {
+      "code": "DUPLICATE_FILE",
+      "message": "该文件内容已存在于文档库中",
+      "details": {
+        "existing_document_id": "doc_01HQ0000000000000000001",
+        "existing_version_id": "ver_01HQ0000000000000000001"
+      },
+      "request_id": "req_01HQ0000000000000000011"
+    }
+  },
+  "parse_no_text_layer": {
+    "error": {
+      "code": "PARSE_NO_TEXT_LAYER",
+      "message": "该 PDF 无文本层，疑似扫描件（暂不支持 OCR）",
+      "details": { "version_id": "ver_01HQ0000000000000000071" },
+      "request_id": "req_01HQ0000000000000000012"
+    }
+  },
+  "single_version": {
+    "error": {
+      "code": "SINGLE_VERSION",
+      "message": "该文档仅有一个版本，无法比较",
+      "details": { "document_id": "doc_01HQ0000000000000000010" },
+      "request_id": "req_01HQ0000000000000000013"
+    }
+  },
+  "session_not_found": {
+    "error": {
+      "code": "SESSION_NOT_FOUND",
+      "message": "会话不存在",
+      "details": { "session_id": "ses_not_exist" },
+      "request_id": "req_01HQ0000000000000000014"
+    }
+  },
+  "citation_not_found": {
+    "error": {
+      "code": "CITATION_NOT_FOUND",
+      "message": "引用不存在",
+      "details": { "citation_id": "cit_not_exist" },
+      "request_id": "req_01HQ0000000000000000015"
+    }
+  },
+  "concept_not_found": {
+    "error": {
+      "code": "CONCEPT_NOT_FOUND",
+      "message": "概念不存在",
+      "details": { "concept_id": "cpt_not_exist" },
+      "request_id": "req_01HQ0000000000000000016"
+    }
+  },
+  "task_not_found": {
+    "error": {
+      "code": "TASK_NOT_FOUND",
+      "message": "任务不存在",
+      "details": { "task_id": "task_not_exist" },
+      "request_id": "req_01HQ0000000000000000017"
+    }
+  },
+  "run_not_found": {
+    "error": {
+      "code": "RUN_NOT_FOUND",
+      "message": "执行记录不存在",
+      "details": { "run_id": "run_not_exist" },
+      "request_id": "req_01HQ0000000000000000018"
+    }
+  },
+  "embedding_model_unavailable": {
+    "error": {
+      "code": "EMBEDDING_MODEL_UNAVAILABLE",
+      "message": "本地向量模型尚未加载完成，请稍后重试",
+      "details": { "model": "Qwen3-Embedding-0.6B" },
+      "request_id": "req_01HQ0000000000000000019"
+    }
+  },
+  "vector_store_error": {
+    "error": {
+      "code": "VECTOR_STORE_ERROR",
+      "message": "向量库暂时不可用",
+      "details": null,
+      "request_id": "req_01HQ0000000000000000020"
+    }
+  },
+  "internal_error": {
+    "error": {
+      "code": "INTERNAL_ERROR",
+      "message": "服务内部错误，请稍后重试",
+      "details": null,
+      "request_id": "req_01HQ0000000000000000021"
+    }
+  },
+  "llm_unavailable_sse": {
+    "_comment": "SSE 流中的错误事件（HTTP 状态仍为 200）",
+    "event": "error",
+    "data": {
+      "code": "LLM_UNAVAILABLE",
+      "message": "AI 生成服务不可用，已降级为检索结果",
+      "recoverable": true
+    }
+  }
+}

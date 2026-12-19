@@ -1,0 +1,339 @@
+{
+  "_comment": "Mock 数据：SSE 事件序列。用于前端流式渲染调试与回放。delay_ms 为回放间隔（毫秒）。",
+  "scenario": "cross_semester_trace",
+  "description": "跨学期概念溯源问答的完整事件序列",
+  "events": [
+    {
+      "delay_ms": 200,
+      "event": "agent_start",
+      "data": {
+        "run_id": "run_01HQ0000000000000000001",
+        "session_id": "ses_01HQ0000000000000000001",
+        "user_message_id": "msg_01HQ0000000000000000001",
+        "degraded_mode": false
+      }
+    },
+    {
+      "delay_ms": 900,
+      "event": "plan_ready",
+      "data": {
+        "intent": "trace",
+        "confidence": 0.88,
+        "plan": [
+          {
+            "step": 1,
+            "tool": "trace_knowledge",
+            "args_summary": "概念: 梯度下降"
+          }
+        ]
+      }
+    },
+    {
+      "delay_ms": 100,
+      "event": "tool_start",
+      "data": {
+        "step": 1,
+        "tool": "trace_knowledge",
+        "args_summary": "概念: 梯度下降"
+      }
+    },
+    {
+      "delay_ms": 620,
+      "event": "tool_result",
+      "data": {
+        "step": 1,
+        "tool": "trace_knowledge",
+        "ok": true,
+        "summary": "找到 2 个学期、3 门课程的 10 次出现",
+        "latency_ms": 620,
+        "count": 10
+      }
+    },
+    {
+      "delay_ms": 50,
+      "event": "retrieval_result",
+      "data": {
+        "total": 8,
+        "top_k": 8,
+        "filters": {
+          "semester_ids": null,
+          "course_ids": null
+        }
+      }
+    },
+    {
+      "delay_ms": 50,
+      "event": "graph_update",
+      "data": {
+        "highlight_ids": [
+          "cpt_9f3a2b1c",
+          "doc_01HQ0000000000000000010",
+          "doc_01HQ0000000000000000025"
+        ],
+        "mode": "highlight"
+      }
+    },
+    {
+      "delay_ms": 300,
+      "event": "citation",
+      "data": {
+        "citation_index": 1,
+        "citation_id": "cit_01HQ0000000000000000001",
+        "document_title": "最优化方法讲义",
+        "semester_name": "2024-2025学年第一学期",
+        "course_name": "最优化方法",
+        "page_no": 18,
+        "quote": "梯度下降法是最基础的一阶迭代优化方法，其更新规则为 θ := θ - α∇J(θ)，其中 α 为学习率。",
+        "relevance": "high"
+      }
+    },
+    {
+      "delay_ms": 120,
+      "event": "answer_delta",
+      "data": {
+        "delta": "根据你的资料，"
+      }
+    },
+    {
+      "delay_ms": 120,
+      "event": "answer_delta",
+      "data": {
+        "delta": "梯度下降最早出现在 2024-2025 学年第一学期的"
+      }
+    },
+    {
+      "delay_ms": 120,
+      "event": "answer_delta",
+      "data": {
+        "delta": "《最优化方法》课程中[1]。"
+      }
+    },
+    {
+      "delay_ms": 200,
+      "event": "citation",
+      "data": {
+        "citation_index": 2,
+        "citation_id": "cit_01HQ0000000000000000002",
+        "document_title": "机器学习课件",
+        "semester_name": "2025-2026学年第一学期",
+        "course_name": "机器学习",
+        "page_no": 42,
+        "quote": "梯度下降是一种一阶优化算法，通过沿负梯度方向迭代更新参数。学习率决定了每次更新的步长。",
+        "relevance": "high"
+      }
+    },
+    {
+      "delay_ms": 120,
+      "event": "answer_delta",
+      "data": {
+        "delta": "到了 2025-2026 学年第一学期，你在《机器学习》课程中再次接触到它[2]，"
+      }
+    },
+    {
+      "delay_ms": 120,
+      "event": "answer_delta",
+      "data": {
+        "delta": "这次侧重学习率的工程选择策略。"
+      }
+    },
+    {
+      "delay_ms": 120,
+      "event": "answer_delta",
+      "data": {
+        "delta": "\n\n从时间线看，这是一个典型的「先学原理、后用工具」的跨学期知识复用。"
+      }
+    },
+    {
+      "delay_ms": 300,
+      "event": "done",
+      "data": {
+        "run_id": "run_01HQ0000000000000000001",
+        "message_id": "msg_01HQ0000000000000000002",
+        "status": "succeeded",
+        "total_latency_ms": 8420,
+        "total_tokens": 3120,
+        "tool_call_count": 1,
+        "degraded": false,
+        "degraded_reason": null
+      }
+    }
+  ],
+  "scenario_degraded": {
+    "description": "LLM 不可用时的降级事件序列",
+    "events": [
+      {
+        "delay_ms": 200,
+        "event": "agent_start",
+        "data": {
+          "run_id": "run_01HQ0000000000000000002",
+          "session_id": "ses_01HQ0000000000000000001",
+          "user_message_id": "msg_01HQ0000000000000000004",
+          "degraded_mode": true
+        }
+      },
+      {
+        "delay_ms": 300,
+        "event": "tool_start",
+        "data": {
+          "step": 1,
+          "tool": "search_knowledge",
+          "args_summary": "查询: 梯度下降 学习率"
+        }
+      },
+      {
+        "delay_ms": 400,
+        "event": "tool_result",
+        "data": {
+          "step": 1,
+          "tool": "search_knowledge",
+          "ok": true,
+          "summary": "召回 2 条片段",
+          "latency_ms": 400,
+          "count": 2
+        }
+      },
+      {
+        "delay_ms": 100,
+        "event": "error",
+        "data": {
+          "code": "LLM_UNAVAILABLE",
+          "message": "AI 生成服务不可用，已降级为检索结果",
+          "recoverable": true
+        }
+      },
+      {
+        "delay_ms": 100,
+        "event": "citation",
+        "data": {
+          "citation_index": 1,
+          "citation_id": "cit_01HQ0000000000000000001",
+          "document_title": "最优化方法讲义",
+          "semester_name": "2024-2025学年第一学期",
+          "course_name": "最优化方法",
+          "page_no": 18,
+          "quote": "梯度下降法是最基础的一阶迭代优化方法，其更新规则为 θ := θ - α∇J(θ)，其中 α 为学习率。",
+          "relevance": "high"
+        }
+      },
+      {
+        "delay_ms": 200,
+        "event": "answer_delta",
+        "data": {
+          "delta": "> ⚠️ AI 生成服务当前不可用。以下为检索到的原始资料片段。\n\n**1.** 《最优化方法讲义》· P18\n> 梯度下降法是最基础的一阶迭代优化方法..."
+        }
+      },
+      {
+        "delay_ms": 200,
+        "event": "done",
+        "data": {
+          "run_id": "run_01HQ0000000000000000002",
+          "message_id": "msg_01HQ0000000000000000003",
+          "status": "degraded",
+          "total_latency_ms": 640,
+          "total_tokens": 0,
+          "tool_call_count": 1,
+          "degraded": true,
+          "degraded_reason": "llm_timeout"
+        }
+      }
+    ]
+  },
+  "scenario_multi_tool": {
+    "description": "多工具调用（应用分析）事件序列，用于调试轨迹面板",
+    "events": [
+      {
+        "delay_ms": 200,
+        "event": "agent_start",
+        "data": {
+          "run_id": "run_01HQ0000000000000000003",
+          "session_id": "ses_01HQ0000000000000000002",
+          "user_message_id": "msg_01HQ0000000000000000005",
+          "degraded_mode": false
+        }
+      },
+      {
+        "delay_ms": 800,
+        "event": "plan_ready",
+        "data": {
+          "intent": "apply",
+          "confidence": 0.82,
+          "plan": [
+            {
+              "step": 1,
+              "tool": "search_knowledge",
+              "args_summary": "查询: 最短路径 Dijkstra"
+            },
+            {
+              "step": 2,
+              "tool": "analyze_application",
+              "args_summary": "主题: 数据结构课设"
+            }
+          ]
+        }
+      },
+      {
+        "delay_ms": 100,
+        "event": "tool_start",
+        "data": {
+          "step": 1,
+          "tool": "search_knowledge",
+          "args_summary": "查询: 最短路径 Dijkstra"
+        }
+      },
+      {
+        "delay_ms": 420,
+        "event": "tool_result",
+        "data": {
+          "step": 1,
+          "tool": "search_knowledge",
+          "ok": true,
+          "summary": "召回 6 条片段",
+          "latency_ms": 420,
+          "count": 6
+        }
+      },
+      {
+        "delay_ms": 100,
+        "event": "tool_start",
+        "data": {
+          "step": 2,
+          "tool": "analyze_application",
+          "args_summary": "主题: 数据结构课设"
+        }
+      },
+      {
+        "delay_ms": 2400,
+        "event": "tool_result",
+        "data": {
+          "step": 2,
+          "tool": "analyze_application",
+          "ok": true,
+          "summary": "3 条可复用要点，2 处知识缺口",
+          "latency_ms": 2400,
+          "count": 3
+        }
+      },
+      {
+        "delay_ms": 1500,
+        "event": "answer_delta",
+        "data": {
+          "delta": "你以前学的 Dijkstra 算法可以直接复用到这次课设..."
+        }
+      },
+      {
+        "delay_ms": 400,
+        "event": "done",
+        "data": {
+          "run_id": "run_01HQ0000000000000000003",
+          "message_id": "msg_01HQ0000000000000000006",
+          "status": "succeeded",
+          "total_latency_ms": 6100,
+          "total_tokens": 2860,
+          "tool_call_count": 2,
+          "degraded": false,
+          "degraded_reason": null
+        }
+      }
+    ]
+  }
+}

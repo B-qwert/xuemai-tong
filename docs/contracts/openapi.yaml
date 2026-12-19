@@ -1,0 +1,3307 @@
+openapi: 3.1.0
+info:
+  title: 学脉通 XueMaiTong API
+  version: 1.0.0
+  description: |
+    学脉通——跨学期个人资料的 RAG 知识脉络引擎。
+
+    本契约是前后端接口的**唯一机器可读真相源**。说明性文档见 `docs/architecture/07-api-contract.md`。
+
+    ## 全局约定
+    - Base URL: `http://localhost:8000`
+    - API 前缀: `/api/v1`
+    - 字段命名: `snake_case`
+    - 时间格式: ISO 8601 UTC，带 `Z`
+    - ID 类型: 字符串（UUID v4 或前缀 + ULID）
+    - 分页: `page`（从 1 开始）+ `page_size`（1~100，默认 20）
+
+    ## 安全约定
+    - 本 API **不存在**任何返回 API Key 的接口。
+    - `GET /system/settings` 仅返回密钥是否已配置及掩码末 4 位。
+    - DeepSeek API 仅由后端调用，前端不得直连。
+
+    ## 当前状态
+    本契约为**设计稿**，后端尚未实现。所有示例值为 Mock 数据，非真实运行结果。
+  contact:
+    name: XueMaiTong Team
+    url: https://github.com/B-qwert/xuemai-tong
+  license:
+    name: To be determined
+    identifier: LicenseRef-TBD
+
+servers:
+  - url: http://localhost:8000
+    description: 本地开发环境
+  - url: http://127.0.0.1:8000
+    description: 本地演示环境
+
+tags:
+  - name: system
+    description: 系统健康检查与配置
+  - name: semesters
+    description: 学期管理
+  - name: courses
+    description: 课程管理
+  - name: documents
+    description: 文档与版本管理
+  - name: tasks
+    description: 文档处理任务
+  - name: search
+    description: 知识检索
+  - name: chat
+    description: 智能体问答
+  - name: sessions
+    description: 会话管理
+  - name: citations
+    description: 引用溯源
+  - name: graph
+    description: 知识脉络
+  - name: versions
+    description: 版本比较
+  - name: agent
+    description: 智能体执行轨迹
+
+paths:
+  # ============================================================
+  # System
+  # ============================================================
+  /api/v1/health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: 健康检查
+      description: 返回数据库、向量库、向量模型、LLM 四个组件的状态。任一异常时 `status` 为 `degraded`，HTTP 仍为 200。
+      responses:
+        '200':
+          description: 健康状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              examples:
+                ok:
+                  $ref: '#/components/examples/HealthOk'
+                degraded:
+                  $ref: '#/components/examples/HealthDegraded'
+
+  /api/v1/system/stats:
+    get:
+      tags: [system]
+      operationId: getSystemStats
+      summary: 统计概览
+      responses:
+        '200':
+          description: 统计数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemStats'
+
+  /api/v1/system/settings:
+    get:
+      tags: [system]
+      operationId: getSystemSettings
+      summary: 获取配置状态（脱敏）
+      description: |
+        返回当前生效的配置。**不返回任何密钥明文**，仅返回 `deepseek.configured` 与 `deepseek.key_masked`。
+        本接口只读，不支持通过 API 修改密钥。
+      responses:
+        '200':
+          description: 配置状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemSettings'
+
+  # ============================================================
+  # Semesters
+  # ============================================================
+  /api/v1/semesters:
+    get:
+      tags: [semesters]
+      operationId: listSemesters
+      summary: 学期列表
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: keyword
+          in: query
+          schema:
+            type: string
+          description: 按名称模糊搜索
+      responses:
+        '200':
+          description: 学期分页列表（按 start_date 倒序）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SemesterPage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags: [semesters]
+      operationId: createSemester
+      summary: 创建学期
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SemesterCreate'
+            examples:
+              normal:
+                $ref: '#/components/examples/SemesterCreate'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Semester'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/SemesterNameExists'
+
+  /api/v1/semesters/{semester_id}:
+    parameters:
+      - $ref: '#/components/parameters/SemesterId'
+    get:
+      tags: [semesters]
+      operationId: getSemester
+      summary: 学期详情
+      responses:
+        '200':
+          description: 学期对象
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Semester'
+        '404':
+          $ref: '#/components/responses/SemesterNotFound'
+    patch:
+      tags: [semesters]
+      operationId: updateSemester
+      summary: 更新学期（部分字段）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SemesterUpdate'
+      responses:
+        '200':
+          description: 更新后的学期
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Semester'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/SemesterNotFound'
+        '409':
+          $ref: '#/components/responses/SemesterNameExists'
+    delete:
+      tags: [semesters]
+      operationId: deleteSemester
+      summary: 删除学期
+      description: 若学期下存在课程，返回 409。
+      responses:
+        '204':
+          description: 删除成功
+        '404':
+          $ref: '#/components/responses/SemesterNotFound'
+        '409':
+          $ref: '#/components/responses/SemesterHasCourses'
+
+  # ============================================================
+  # Courses
+  # ============================================================
+  /api/v1/courses:
+    get:
+      tags: [courses]
+      operationId: listCourses
+      summary: 课程列表
+      parameters:
+        - name: semester_id
+          in: query
+          schema:
+            type: string
+          description: 按学期过滤
+        - name: keyword
+          in: query
+          schema:
+            type: string
+          description: 按课程名/教师模糊搜索
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 课程分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoursePage'
+    post:
+      tags: [courses]
+      operationId: createCourse
+      summary: 创建课程
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseCreate'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/SemesterNotFound'
+        '409':
+          $ref: '#/components/responses/CourseNameExists'
+
+  /api/v1/courses/{course_id}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+    get:
+      tags: [courses]
+      operationId: getCourse
+      summary: 课程详情
+      responses:
+        '200':
+          description: 课程对象
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+        '404':
+          $ref: '#/components/responses/CourseNotFound'
+    patch:
+      tags: [courses]
+      operationId: updateCourse
+      summary: 更新课程（部分字段）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseUpdate'
+      responses:
+        '200':
+          description: 更新后的课程
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/CourseNotFound'
+        '409':
+          $ref: '#/components/responses/CourseNameExists'
+    delete:
+      tags: [courses]
+      operationId: deleteCourse
+      summary: 删除课程
+      description: 若课程下存在未删除文档，返回 409。
+      responses:
+        '204':
+          description: 删除成功
+        '404':
+          $ref: '#/components/responses/CourseNotFound'
+        '409':
+          $ref: '#/components/responses/CourseHasDocuments'
+
+  # ============================================================
+  # Documents
+  # ============================================================
+  /api/v1/documents:
+    get:
+      tags: [documents]
+      operationId: listDocuments
+      summary: 文档列表
+      parameters:
+        - name: semester_id
+          in: query
+          schema:
+            type: string
+        - name: course_id
+          in: query
+          schema:
+            type: string
+        - name: doc_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/DocType'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/DocumentStatus'
+        - name: keyword
+          in: query
+          schema:
+            type: string
+        - name: include_deleted
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: sort
+          in: query
+          schema:
+            type: string
+            default: 'created_at:desc'
+            pattern: '^[a-z_]+:(asc|desc)$'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 文档分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentPage'
+
+  /api/v1/documents/upload:
+    post:
+      tags: [documents]
+      operationId: uploadDocument
+      summary: 上传文档
+      description: |
+        上传单个文件并创建逻辑文档与首个版本，随后异步执行解析、切分、向量化。
+
+        - 新文件：返回 **201**，`task` 非空，`duplicate=false`。
+        - 哈希已存在：返回 **200**，返回已有文档，`task=null`，`duplicate=true`。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, course_id]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 支持 .pdf/.docx/.md/.txt，≤ MAX_UPLOAD_MB（默认 50 MB）
+                course_id:
+                  type: string
+                  description: 所属课程 ID
+                title:
+                  type: string
+                  maxLength: 200
+                  description: 文档标题，默认取文件名去扩展名
+                doc_type:
+                  $ref: '#/components/schemas/DocType'
+                description:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '201':
+          description: 新文档已创建，处理任务已入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResponse'
+        '200':
+          description: 文件已存在（哈希去重）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResponse'
+              examples:
+                duplicate:
+                  $ref: '#/components/examples/UploadDuplicate'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/CourseNotFound'
+        '413':
+          $ref: '#/components/responses/FileTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedFormat'
+
+  /api/v1/documents/{document_id}:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [documents]
+      operationId: getDocument
+      summary: 文档详情（含版本列表）
+      responses:
+        '200':
+          description: 文档详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDetail'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+    patch:
+      tags: [documents]
+      operationId: updateDocument
+      summary: 更新文档元数据
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentUpdate'
+      responses:
+        '200':
+          description: 更新后的文档
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentListItem'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+    delete:
+      tags: [documents]
+      operationId: deleteDocument
+      summary: 删除文档
+      description: 默认软删除（`deleted_at` 置值、删除向量、引用标记失效）。`hard=true` 时额外删除原始文件与文本块。
+      parameters:
+        - name: hard
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '204':
+          description: 删除成功
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+
+  /api/v1/documents/{document_id}/versions:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [documents]
+      operationId: listDocumentVersions
+      summary: 版本列表
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 版本分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionPage'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+    post:
+      tags: [documents]
+      operationId: uploadDocumentVersion
+      summary: 上传新版本
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: 新版本已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResponse'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '409':
+          $ref: '#/components/responses/DuplicateFile'
+        '413':
+          $ref: '#/components/responses/FileTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedFormat'
+
+  /api/v1/documents/{document_id}/versions/{version_id}/file:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+      - $ref: '#/components/parameters/VersionId'
+    get:
+      tags: [documents]
+      operationId: downloadDocumentFile
+      summary: 下载/预览原始文件
+      description: 支持 HTTP Range 请求（供 PDF.js 分片加载）。响应体为二进制。
+      responses:
+        '200':
+          description: 文件内容
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+            text/markdown:
+              schema:
+                type: string
+            text/plain:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/VersionNotFound'
+        '410':
+          description: 数据库有记录但原始文件缺失
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/documents/{document_id}/chunks:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [documents]
+      operationId: listDocumentChunks
+      summary: 查看文本块
+      parameters:
+        - name: version_id
+          in: query
+          schema:
+            type: string
+          description: 指定版本，默认当前版本
+        - name: chunk_type
+          in: query
+          schema:
+            type: string
+            enum: [parent, child]
+            default: child
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 文本块分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChunkPage'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+
+  /api/v1/documents/{document_id}/reindex:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      tags: [documents]
+      operationId: reindexDocument
+      summary: 重新索引
+      description: 删除该版本已有的文本块与向量后重新解析入库，保证幂等。
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version_id:
+                  type: string
+                  description: 不传则重建当前版本
+      responses:
+        '202':
+          description: 任务已入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReindexResponse'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+
+  /api/v1/documents/{document_id}/tasks:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [tasks]
+      operationId: listDocumentTasks
+      summary: 文档的处理任务列表
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 任务分页列表（created_at 倒序）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPage'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+
+  /api/v1/documents/{document_id}/citations:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [citations]
+      operationId: listDocumentCitations
+      summary: 文档被引用记录
+      parameters:
+        - name: valid_only
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 引用分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentCitationPage'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+
+  /api/v1/documents/{document_id}/diff:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [versions]
+      operationId: diffDocumentVersions
+      summary: 版本对比
+      parameters:
+        - name: base_version_id
+          in: query
+          schema:
+            type: string
+          description: 基线版本，默认倒数第二版
+        - name: target_version_id
+          in: query
+          schema:
+            type: string
+          description: 目标版本，默认最新版
+        - name: max_changes
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: with_summary
+          in: query
+          schema:
+            type: boolean
+            default: true
+          description: 是否生成 LLM 摘要；LLM 不可用时自动降级为统计式摘要
+      responses:
+        '200':
+          description: 差异结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiffResponse'
+        '404':
+          $ref: '#/components/responses/VersionNotFound'
+        '422':
+          description: 文档只有一个版本，无法比较
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                singleVersion:
+                  value:
+                    error:
+                      code: SINGLE_VERSION
+                      message: 该文档仅有一个版本，无法比较
+                      details:
+                        document_id: doc_01HQ0000000000000000001
+                      request_id: req_01HQ0000000000000000001
+
+  # ============================================================
+  # Tasks
+  # ============================================================
+  /api/v1/tasks/{task_id}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      tags: [tasks]
+      operationId: getTask
+      summary: 查询处理任务状态
+      responses:
+        '200':
+          description: 任务状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '404':
+          $ref: '#/components/responses/TaskNotFound'
+
+  # ============================================================
+  # Search
+  # ============================================================
+  /api/v1/search:
+    post:
+      tags: [search]
+      operationId: searchKnowledge
+      summary: 知识检索（不调用 LLM）
+      description: 纯混合检索接口，用于调试、资料搜索与离线评估。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+            examples:
+              normal:
+                $ref: '#/components/examples/SearchRequest'
+      responses:
+        '200':
+          description: 检索结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/EmbeddingUnavailable'
+
+  # ============================================================
+  # Chat
+  # ============================================================
+  /api/v1/chat/stream:
+    post:
+      tags: [chat]
+      operationId: chatStream
+      summary: 智能体问答（SSE 流式）
+      description: |
+        以 Server-Sent Events 返回智能体执行过程与答案。
+
+        **事件顺序约束**：
+        - `agent_start` 必为首个事件。
+        - `done` 必为最后一个事件（即使发生错误）。
+        - `error` 可在任意位置出现，之后仍会发送 `done`。
+
+        **事件类型**：`agent_start`, `plan_ready`, `tool_start`, `tool_result`,
+        `retrieval_result`, `citation`, `graph_update`, `answer_delta`, `error`, `done`。
+
+        **注意**：浏览器 `EventSource` 不支持 POST，前端需使用 `fetch` + `ReadableStream` 解析。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+            examples:
+              trace:
+                $ref: '#/components/examples/ChatRequest'
+      responses:
+        '200':
+          description: SSE 事件流
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: 固定为 `no-cache`
+            X-Accel-Buffering:
+              schema:
+                type: string
+              description: 固定为 `no`
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: SSE 事件流，事件负载为 JSON
+              examples:
+                stream:
+                  $ref: '#/components/examples/SseStream'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+        '503':
+          $ref: '#/components/responses/EmbeddingUnavailable'
+
+  /api/v1/chat:
+    post:
+      tags: [chat]
+      operationId: chat
+      summary: 智能体问答（非流式）
+      description: 同步返回完整结果，用于测试与不支持 SSE 的场景。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: 完整问答结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+        '503':
+          $ref: '#/components/responses/EmbeddingUnavailable'
+
+  # ============================================================
+  # Sessions
+  # ============================================================
+  /api/v1/sessions:
+    get:
+      tags: [sessions]
+      operationId: listSessions
+      summary: 会话列表
+      parameters:
+        - name: keyword
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 会话分页列表（updated_at 倒序）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionPage'
+    post:
+      tags: [sessions]
+      operationId: createSession
+      summary: 创建会话
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  maxLength: 200
+                  default: 新会话
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionSummary'
+
+  /api/v1/sessions/{session_id}:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [sessions]
+      operationId: getSession
+      summary: 会话详情
+      parameters:
+        - name: include_messages
+          in: query
+          schema:
+            type: boolean
+            default: true
+        - name: message_limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: 会话详情（含消息）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetail'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+    patch:
+      tags: [sessions]
+      operationId: updateSession
+      summary: 重命名会话
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+      responses:
+        '200':
+          description: 更新后的会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionSummary'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+    delete:
+      tags: [sessions]
+      operationId: deleteSession
+      summary: 删除会话
+      description: 级联删除消息、引用与执行记录。
+      responses:
+        '204':
+          description: 删除成功
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+
+  /api/v1/sessions/{session_id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [sessions]
+      operationId: listSessionMessages
+      summary: 会话消息列表
+      parameters:
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 消息分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+
+  # ============================================================
+  # Citations
+  # ============================================================
+  /api/v1/citations/{citation_id}:
+    parameters:
+      - $ref: '#/components/parameters/CitationId'
+    get:
+      tags: [citations]
+      operationId: getCitation
+      summary: 引用详情
+      description: 返回引用完整信息，含原文定位所需字段与文件预览 URL。
+      responses:
+        '200':
+          description: 引用详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CitationDetail'
+        '404':
+          $ref: '#/components/responses/CitationNotFound'
+
+  # ============================================================
+  # Graph
+  # ============================================================
+  /api/v1/graph:
+    get:
+      tags: [graph]
+      operationId: getGraph
+      summary: 图谱查询（Cytoscape 格式）
+      parameters:
+        - name: root_type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [semester, course, concept, document]
+        - name: root_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: depth
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 3
+            default: 2
+        - name: relation_types
+          in: query
+          schema:
+            type: string
+          description: 逗号分隔，如 `related_to,prerequisite_of`；不传则返回全部
+        - name: min_confidence
+          in: query
+          schema:
+            type: number
+            format: float
+            minimum: 0
+            maximum: 1
+            default: 0.4
+        - name: max_nodes
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 300
+            default: 300
+        - name: max_edges
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 800
+            default: 800
+        - name: include_structural
+          in: query
+          schema:
+            type: boolean
+            default: true
+          description: 是否包含 belongs_to_* / appears_in 结构边
+      responses:
+        '200':
+          description: Cytoscape 格式的图数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          description: 根节点不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/graph/concepts:
+    get:
+      tags: [graph]
+      operationId: listConcepts
+      summary: 概念列表
+      parameters:
+        - name: keyword
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/ConceptCategory'
+        - name: semester_id
+          in: query
+          schema:
+            type: string
+        - name: min_importance
+          in: query
+          schema:
+            type: number
+            format: float
+            minimum: 0
+            maximum: 1
+        - name: sort
+          in: query
+          schema:
+            type: string
+            default: 'importance:desc'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 概念分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConceptPage'
+
+  /api/v1/graph/concepts/{concept_id}:
+    parameters:
+      - $ref: '#/components/parameters/ConceptId'
+    get:
+      tags: [graph]
+      operationId: getConcept
+      summary: 概念详情
+      responses:
+        '200':
+          description: 概念详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConceptDetail'
+        '404':
+          $ref: '#/components/responses/ConceptNotFound'
+
+  /api/v1/graph/concepts/{concept_id}/timeline:
+    parameters:
+      - $ref: '#/components/parameters/ConceptId'
+    get:
+      tags: [graph]
+      operationId: getConceptTimeline
+      summary: 概念时间线
+      description: 按学期分组返回该概念的出现位置，用于跨学期溯源。
+      responses:
+        '200':
+          description: 时间线
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConceptTimeline'
+        '404':
+          $ref: '#/components/responses/ConceptNotFound'
+
+  /api/v1/graph/relations/{relation_id}:
+    parameters:
+      - name: relation_id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [graph]
+      operationId: getRelation
+      summary: 关系详情（含证据）
+      responses:
+        '200':
+          description: 关系详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationDetail'
+        '404':
+          description: 关系不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ============================================================
+  # Agent
+  # ============================================================
+  /api/v1/agent/runs/{run_id}:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [agent]
+      operationId: getAgentRun
+      summary: 智能体执行轨迹
+      description: |
+        返回一次问答的执行记录与步骤明细。
+
+        **安全约束**：不包含模型隐藏推理、完整 prompt、完整检索上下文。
+      responses:
+        '200':
+          description: 执行轨迹
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRun'
+        '404':
+          $ref: '#/components/responses/RunNotFound'
+
+  # ================================================================
+  # 认证（P1 预留：本期不实现，仅定义契约形状）
+  # ================================================================
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: 注册（P1）
+      description: |
+        **P1 功能，P0 不实现。** P0 阶段此路径返回 404。
+
+        用户名 + 密码注册。密码使用 Argon2id 哈希存储。
+        明确不支持：短信验证码、邮箱验证、第三方登录。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: 注册成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+        '409':
+          description: 用户名已存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: 登录（P1）
+      description: |
+        **P1 功能，P0 不实现。**
+
+        校验用户名与密码，签发 JWT（HS256，有效期 24 h）。
+        不做 refresh token。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: 用户名或密码错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      operationId: getCurrentUser
+      summary: 当前用户（P1）
+      description: |
+        **P1 功能，P0 不实现。**
+
+        返回当前登录用户信息。**绝不返回** `password_hash`。
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 当前用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+# ================================================================
+# Components
+# ================================================================
+components:
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        **P1 启用。** P0 阶段不使用任何认证头。
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    SemesterId:
+      name: semester_id
+      in: path
+      required: true
+      schema:
+        type: string
+    CourseId:
+      name: course_id
+      in: path
+      required: true
+      schema:
+        type: string
+    DocumentId:
+      name: document_id
+      in: path
+      required: true
+      schema:
+        type: string
+    VersionId:
+      name: version_id
+      in: path
+      required: true
+      schema:
+        type: string
+    TaskId:
+      name: task_id
+      in: path
+      required: true
+      schema:
+        type: string
+    SessionId:
+      name: session_id
+      in: path
+      required: true
+      schema:
+        type: string
+    CitationId:
+      name: citation_id
+      in: path
+      required: true
+      schema:
+        type: string
+    ConceptId:
+      name: concept_id
+      in: path
+      required: true
+      schema:
+        type: string
+    RunId:
+      name: run_id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    ValidationError:
+      description: 请求参数校验失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            invalid:
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: 请求参数校验失败
+                  details:
+                    field: end_date
+                    reason: end_date 必须晚于或等于 start_date
+                  request_id: req_01HQ0000000000000000001
+    SemesterNotFound:
+      description: 学期不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            notFound:
+              value:
+                error:
+                  code: SEMESTER_NOT_FOUND
+                  message: 学期不存在
+                  details:
+                    semester_id: sem_not_exist
+                  request_id: req_01HQ0000000000000000001
+    SemesterNameExists:
+      description: 学期名称已存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            conflict:
+              value:
+                error:
+                  code: SEMESTER_NAME_EXISTS
+                  message: 同学年下已存在同名学期
+                  details:
+                    name: 2024-2025学年第一学期
+                  request_id: req_01HQ0000000000000000001
+    SemesterHasCourses:
+      description: 学期下仍有课程，无法删除
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            conflict:
+              value:
+                error:
+                  code: SEMESTER_HAS_COURSES
+                  message: 该学期下仍有课程，请先删除课程
+                  details:
+                    course_count: 6
+                  request_id: req_01HQ0000000000000000001
+    CourseNotFound:
+      description: 课程不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            notFound:
+              value:
+                error:
+                  code: COURSE_NOT_FOUND
+                  message: 课程不存在
+                  details:
+                    course_id: crs_not_exist
+                  request_id: req_01HQ0000000000000000001
+    CourseNameExists:
+      description: 该学期下课程名重复
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    CourseHasDocuments:
+      description: 课程下仍有文档，无法删除
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            conflict:
+              value:
+                error:
+                  code: COURSE_HAS_DOCUMENTS
+                  message: 该课程下仍有文档，请先删除文档
+                  details:
+                    document_count: 12
+                  request_id: req_01HQ0000000000000000001
+    DocumentNotFound:
+      description: 文档不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            notFound:
+              value:
+                error:
+                  code: DOCUMENT_NOT_FOUND
+                  message: 文档不存在
+                  details:
+                    document_id: doc_not_exist
+                  request_id: req_01HQ0000000000000000001
+    VersionNotFound:
+      description: 版本不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    DuplicateFile:
+      description: 文件内容已存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            conflict:
+              value:
+                error:
+                  code: DUPLICATE_FILE
+                  message: 该文件内容已存在于文档库中
+                  details:
+                    existing_document_id: doc_01HQ0000000000000000001
+                    existing_version_id: ver_01HQ0000000000000000001
+                  request_id: req_01HQ0000000000000000001
+    FileTooLarge:
+      description: 文件超过大小限制
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            tooLarge:
+              value:
+                error:
+                  code: FILE_TOO_LARGE
+                  message: 文件大小超过限制（最大 50 MB）
+                  details:
+                    max_mb: 50
+                  request_id: req_01HQ0000000000000000001
+    UnsupportedFormat:
+      description: 不支持的文件格式
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            unsupported:
+              value:
+                error:
+                  code: UNSUPPORTED_FORMAT
+                  message: 仅支持 pdf、docx、md、txt 格式
+                  details:
+                    received_ext: exe
+                  request_id: req_01HQ0000000000000000001
+    TaskNotFound:
+      description: 任务不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    SessionNotFound:
+      description: 会话不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    CitationNotFound:
+      description: 引用不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ConceptNotFound:
+      description: 概念不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RunNotFound:
+      description: 执行记录不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    EmbeddingUnavailable:
+      description: 本地向量模型未就绪
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            unavailable:
+              value:
+                error:
+                  code: EMBEDDING_MODEL_UNAVAILABLE
+                  message: 本地向量模型尚未加载完成，请稍后重试
+                  details:
+                    model: Qwen3-Embedding-0.6B
+                  request_id: req_01HQ0000000000000000001
+
+  schemas:
+
+    # ---------- 通用 ----------
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: 稳定错误码，见 07-api-contract.md §1.5
+            message:
+              type: string
+              description: 面向用户的错误描述（已脱敏，不含密钥与路径）
+            details:
+              type: [object, 'null']
+              additionalProperties: true
+            request_id:
+              type: string
+
+    PageMeta:
+      type: object
+      required: [total, page, page_size, total_pages]
+      properties:
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total_pages:
+          type: integer
+
+    # ---------- 枚举 ----------
+    DocType:
+      type: string
+      enum: [slide, note, paper, exercise, other]
+      description: 课件 / 笔记 / 文献 / 习题 / 其他
+
+    DocumentStatus:
+      type: string
+      enum: [pending, parsing, chunking, embedding, ready, failed]
+
+    TaskStatus:
+      type: string
+      enum: [queued, running, succeeded, failed, canceled]
+
+    TaskType:
+      type: string
+      enum: [ingest, reindex, concept_extract, graph_build]
+
+    TaskStage:
+      type: string
+      enum: [parse, clean, chunk, embed, persist]
+
+    ConceptCategory:
+      type: string
+      enum: [algorithm, concept, theorem, tool, other]
+
+    RelationType:
+      type: string
+      enum:
+        - belongs_to_semester
+        - belongs_to_course
+        - appears_in
+        - related_to
+        - prerequisite_of
+        - applied_in
+        - evolves_to
+        - part_of
+
+    JudgeMethod:
+      type: string
+      enum: [cooccurrence, embedding, llm, rule, manual]
+
+    AgentIntent:
+      type: string
+      enum: [search, trace, compare, locate, apply, chat]
+
+    MessageRole:
+      type: string
+      enum: [user, assistant, system]
+
+    MessageStatus:
+      type: string
+      enum: [streaming, completed, failed, degraded]
+
+    AgentRunStatus:
+      type: string
+      enum: [running, succeeded, failed, degraded]
+
+    StepType:
+      type: string
+      enum: [node, tool, llm, retrieval]
+
+    StepStatus:
+      type: string
+      enum: [running, succeeded, failed, skipped]
+
+    # ---------- System ----------
+    ComponentStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, error]
+        latency_ms:
+          type: [integer, 'null']
+
+    # ---------- Auth（P1 预留） ----------
+    RegisterRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+          pattern: '^[A-Za-z0-9_\u4e00-\u9fff]+$'
+          description: 登录名，3~32 字符，字母/数字/下划线/中文
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+          description: 密码，最少 8 字符（不做复杂度强制）
+        display_name:
+          type: [string, 'null']
+          maxLength: 64
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: {type: string}
+        password: {type: string, format: password}
+
+    UserPublic:
+      type: object
+      required: [id, username, is_active, created_at]
+      description: |
+        对外暴露的用户信息。
+        **绝不包含** `password_hash`。
+      properties:
+        id: {type: string}
+        username: {type: string}
+        display_name:
+          type: [string, 'null']
+        is_active: {type: boolean}
+        created_at:
+          type: string
+          format: date-time
+        last_login_at:
+          type: [string, 'null']
+          format: date-time
+
+    LoginResponse:
+      type: object
+      required: [access_token, token_type, expires_in, user]
+      properties:
+        access_token:
+          type: string
+          description: JWT（HS256）
+        token_type:
+          type: string
+          enum: [bearer]
+          default: bearer
+        expires_in:
+          type: integer
+          description: 有效期（秒），默认 86400（24 h）
+          example: 86400
+        user:
+          $ref: '#/components/schemas/UserPublic'
+
+    HealthResponse:
+      type: object
+      required: [status, version, timestamp, components]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+          example: 0.1.0
+        timestamp:
+          type: string
+          format: date-time
+        components:
+          type: object
+          required: [database, vector_store, embedding_model, llm]
+          properties:
+            database:
+              allOf:
+                - $ref: '#/components/schemas/ComponentStatus'
+                - type: object
+                  properties:
+                    status: {type: string, enum: [ok, error]}
+            vector_store:
+              allOf:
+                - $ref: '#/components/schemas/ComponentStatus'
+                - type: object
+                  properties:
+                    count:
+                      type: integer
+                      description: 向量总数
+            embedding_model:
+              allOf:
+                - $ref: '#/components/schemas/ComponentStatus'
+                - type: object
+                  properties:
+                    device:
+                      type: string
+                      enum: [cuda, cpu]
+                    model:
+                      type: string
+                    dim:
+                      type: integer
+                      description: 向量维度（待实测确认）
+            llm:
+              allOf:
+                - $ref: '#/components/schemas/ComponentStatus'
+                - type: object
+                  properties:
+                    configured:
+                      type: boolean
+                    error:
+                      type: [string, 'null']
+                      description: 错误描述，**不含密钥内容**
+
+    SystemStats:
+      type: object
+      properties:
+        semesters: {type: integer}
+        courses: {type: integer}
+        documents: {type: integer}
+        document_versions: {type: integer}
+        chunks: {type: integer}
+        concepts: {type: integer}
+        relations: {type: integer}
+        sessions: {type: integer}
+        messages: {type: integer}
+        storage:
+          type: object
+          properties:
+            documents_bytes: {type: integer}
+            vector_count: {type: integer}
+        today:
+          type: object
+          properties:
+            llm_calls: {type: integer}
+            total_tokens: {type: integer}
+
+    SystemSettings:
+      type: object
+      description: |
+        配置状态。**不包含任何密钥明文**。
+        `deepseek.key_masked` 仅显示末 4 位。
+      properties:
+        app_env:
+          type: string
+          enum: [development, production]
+        deepseek:
+          type: object
+          properties:
+            configured:
+              type: boolean
+              description: 是否已配置 DEEPSEEK_API_KEY
+            key_masked:
+              type: string
+              description: 掩码，形如 `****a1b2`；未配置时为空字符串
+              example: '****a1b2'
+            base_url:
+              type: string
+            model:
+              type: string
+            timeout_seconds:
+              type: number
+            max_retries:
+              type: integer
+        embedding:
+          type: object
+          properties:
+            model: {type: string}
+            device: {type: string, enum: [cuda, cpu]}
+            batch_size: {type: integer}
+            dim: {type: integer}
+        retrieval:
+          type: object
+          properties:
+            top_k_vector: {type: integer}
+            top_k_bm25: {type: integer}
+            top_n: {type: integer}
+            rrf_k: {type: integer}
+        agent:
+          type: object
+          properties:
+            max_tool_calls: {type: integer}
+            max_retries: {type: integer}
+            toolcall_mode:
+              type: string
+              enum: [auto, native, json, rule]
+        limits:
+          type: object
+          properties:
+            max_upload_mb: {type: integer}
+            daily_call_limit:
+              type: integer
+              description: 0 表示不限
+
+    # ---------- Semester ----------
+    Semester:
+      type: object
+      required: [id, name, academic_year, term_no, created_at, updated_at]
+      properties:
+        id: {type: string}
+        name:
+          type: string
+          maxLength: 100
+        academic_year:
+          type: string
+          pattern: '^\d{4}-\d{4}$'
+          example: 2024-2025
+        term_no:
+          type: integer
+          enum: [1, 2, 3]
+          description: 1=上, 2=下, 3=短学期
+        start_date:
+          type: [string, 'null']
+          format: date
+        end_date:
+          type: [string, 'null']
+          format: date
+        note:
+          type: [string, 'null']
+        course_count:
+          type: integer
+          default: 0
+        document_count:
+          type: integer
+          default: 0
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    SemesterCreate:
+      type: object
+      required: [name, academic_year, term_no]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        academic_year:
+          type: string
+          pattern: '^\d{4}-\d{4}$'
+        term_no:
+          type: integer
+          enum: [1, 2, 3]
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        note:
+          type: string
+          maxLength: 500
+
+    SemesterUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        note:
+          type: string
+          maxLength: 500
+
+    SemesterPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Semester'
+
+    # ---------- Course ----------
+    Course:
+      type: object
+      required: [id, semester_id, name, sort_order, created_at, updated_at]
+      properties:
+        id: {type: string}
+        semester_id: {type: string}
+        semester_name:
+          type: string
+          description: 冗余字段，便于展示
+        name:
+          type: string
+          maxLength: 100
+        code:
+          type: [string, 'null']
+        teacher:
+          type: [string, 'null']
+        credit:
+          type: [number, 'null']
+          format: float
+          exclusiveMinimum: 0
+          maximum: 20
+        sort_order:
+          type: integer
+          default: 0
+        description:
+          type: [string, 'null']
+        document_count:
+          type: integer
+          default: 0
+        concept_count:
+          type: integer
+          default: 0
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CourseCreate:
+      type: object
+      required: [semester_id, name]
+      properties:
+        semester_id: {type: string}
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        code:
+          type: string
+          maxLength: 50
+        teacher:
+          type: string
+          maxLength: 50
+        credit:
+          type: number
+          format: float
+          exclusiveMinimum: 0
+          maximum: 20
+        sort_order:
+          type: integer
+          default: 0
+        description:
+          type: string
+          maxLength: 1000
+
+    CourseUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        code:
+          type: string
+          maxLength: 50
+        teacher:
+          type: string
+          maxLength: 50
+        credit:
+          type: number
+          format: float
+          exclusiveMinimum: 0
+          maximum: 20
+        sort_order:
+          type: integer
+        description:
+          type: string
+          maxLength: 1000
+
+    CoursePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Course'
+
+    # ---------- Document ----------
+    DocumentVersionSummary:
+      type: object
+      required: [id, version_no, file_name, file_ext, file_size, status, chunk_count, created_at]
+      properties:
+        id: {type: string}
+        version_no:
+          type: integer
+          minimum: 1
+        file_name: {type: string}
+        file_ext:
+          type: string
+          enum: [pdf, docx, md, txt]
+        file_size:
+          type: integer
+        sha256:
+          type: string
+          description: 仅在创建响应中返回
+        status:
+          $ref: '#/components/schemas/DocumentStatus'
+        page_count:
+          type: [integer, 'null']
+        chunk_count:
+          type: integer
+        parent_chunk_count:
+          type: integer
+        char_count:
+          type: [integer, 'null']
+        parser_version:
+          type: [string, 'null']
+        error_message:
+          type: [string, 'null']
+          description: 已脱敏，不含文件路径
+        created_at:
+          type: string
+          format: date-time
+        ready_at:
+          type: [string, 'null']
+          format: date-time
+
+    DocumentListItem:
+      type: object
+      required: [id, course_id, title, doc_type, version_count, created_at, updated_at]
+      properties:
+        id: {type: string}
+        course_id: {type: string}
+        course_name: {type: string}
+        semester_id: {type: string}
+        semester_name: {type: string}
+        title: {type: string}
+        doc_type:
+          $ref: '#/components/schemas/DocType'
+        description:
+          type: [string, 'null']
+        version_count:
+          type: integer
+        current_version:
+          oneOf:
+            - $ref: '#/components/schemas/DocumentVersionSummary'
+            - type: 'null'
+        deleted_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    DocumentDetail:
+      allOf:
+        - $ref: '#/components/schemas/DocumentListItem'
+        - type: object
+          properties:
+            current_version_id:
+              type: [string, 'null']
+            versions:
+              type: array
+              items:
+                $ref: '#/components/schemas/DocumentVersionSummary'
+            concept_count:
+              type: integer
+            citation_count:
+              type: integer
+
+    DocumentUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        doc_type:
+          $ref: '#/components/schemas/DocType'
+        description:
+          type: string
+          maxLength: 1000
+
+    DocumentPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/DocumentListItem'
+
+    VersionPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/DocumentVersionSummary'
+
+    Chunk:
+      type: object
+      required: [id, chunk_index, chunk_type, content, char_count]
+      properties:
+        id: {type: string}
+        chunk_index:
+          type: integer
+          minimum: 0
+        chunk_type:
+          type: string
+          enum: [parent, child]
+        parent_id:
+          type: [string, 'null']
+        content: {type: string}
+        char_count: {type: integer}
+        page_start:
+          type: [integer, 'null']
+        page_end:
+          type: [integer, 'null']
+        para_start:
+          type: [integer, 'null']
+        para_end:
+          type: [integer, 'null']
+        section_path:
+          type: [string, 'null']
+
+    ChunkPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Chunk'
+
+    # ---------- Upload ----------
+    UploadResponse:
+      type: object
+      required: [document, version, duplicate]
+      properties:
+        document:
+          type: object
+          required: [id, title, course_id, doc_type, version_count]
+          properties:
+            id: {type: string}
+            title: {type: string}
+            course_id: {type: string}
+            doc_type:
+              $ref: '#/components/schemas/DocType'
+            version_count: {type: integer}
+        version:
+          $ref: '#/components/schemas/DocumentVersionSummary'
+        task:
+          oneOf:
+            - $ref: '#/components/schemas/TaskBrief'
+            - type: 'null'
+        duplicate:
+          type: boolean
+        message:
+          type: string
+          description: 重复文件时的人类可读提示
+
+    ReindexResponse:
+      type: object
+      required: [task, version_id]
+      properties:
+        task:
+          $ref: '#/components/schemas/TaskBrief'
+        version_id:
+          type: string
+
+    # ---------- Task ----------
+    TaskBrief:
+      type: object
+      required: [id, status, progress]
+      properties:
+        id: {type: string}
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        stage:
+          oneOf:
+            - $ref: '#/components/schemas/TaskStage'
+            - type: 'null'
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+
+    Task:
+      allOf:
+        - $ref: '#/components/schemas/TaskBrief'
+        - type: object
+          required: [version_id, task_type, attempt, created_at]
+          properties:
+            version_id: {type: string}
+            document_id: {type: string}
+            task_type:
+              $ref: '#/components/schemas/TaskType'
+            attempt:
+              type: integer
+              minimum: 1
+            error_code:
+              type: [string, 'null']
+            error_message:
+              type: [string, 'null']
+            meta:
+              type: [object, 'null']
+              additionalProperties: true
+            created_at:
+              type: string
+              format: date-time
+            started_at:
+              type: [string, 'null']
+              format: date-time
+            finished_at:
+              type: [string, 'null']
+              format: date-time
+
+    TaskPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Task'
+
+    # ---------- Search ----------
+    SearchFilters:
+      type: object
+      properties:
+        semester_ids:
+          type: [array, 'null']
+          items: {type: string}
+        course_ids:
+          type: [array, 'null']
+          items: {type: string}
+        doc_types:
+          type: [array, 'null']
+          items:
+            $ref: '#/components/schemas/DocType'
+
+    SearchRequest:
+      type: object
+      required: [query]
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 500
+        semester_ids:
+          type: [array, 'null']
+          items: {type: string}
+        course_ids:
+          type: [array, 'null']
+          items: {type: string}
+        doc_types:
+          type: [array, 'null']
+          items:
+            $ref: '#/components/schemas/DocType'
+        top_n:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 8
+        use_hybrid:
+          type: boolean
+          default: true
+          description: false 时仅使用向量检索
+        expand_semesters:
+          type: boolean
+          default: false
+          description: 是否在当前范围无结果时回溯历史学期
+
+    SearchResultItem:
+      type: object
+      required: [chunk_id, content, rrf_score, hit_sources]
+      properties:
+        chunk_id: {type: string}
+        parent_id:
+          type: [string, 'null']
+        content:
+          type: string
+          description: 子块文本
+        context:
+          type: [string, 'null']
+          description: 父块完整文本，用于展示上下文
+        cosine_similarity:
+          type: [number, 'null']
+          format: float
+          minimum: -1
+          maximum: 1
+          description: |
+            余弦相似度，理论范围 [-1, 1]，实际多为 [0, 1]。
+            **不是**答案可信度，**不是**概率。仅向量路命中时有值。
+        cosine_distance:
+          type: [number, 'null']
+          format: float
+          minimum: 0
+          maximum: 2
+          description: |
+            Chroma 返回的余弦距离，理论范围 [0, 2]。
+            换算关系：`cosine_similarity = 1 - cosine_distance`。
+        bm25_score:
+          type: [number, 'null']
+          format: float
+          description: |
+            BM25 分数，**可能为负值**，无上界，**不可跨查询比较**。
+
+            `rank-bm25` 的 `BM25Okapi` 对高频词采用带负值修正的 IDF，
+            当某查询词出现在超过半数 chunk 中时其 IDF 为负，总分可能为负。
+
+            约束（详见 04-rag-design.md §3.3.4）：
+            - **不裁剪为非负**：裁剪会破坏排序
+            - **不得用 `bm25_score > 0` 判断证据有效性**
+            - **不得展示为百分比或可信度**
+            - 负分仅表示该词贡献为负，**排序仍然有效**
+
+            仅 BM25 路命中时有值，纯向量命中时为 null。
+        rrf_score:
+          type: number
+          format: float
+          exclusiveMinimum: 0
+          description: |
+            RRF 排名融合分数。理论上界 = sum(weights)/(k+1)，
+            k=60 且双路权重 1.0 时约 0.0328（双路 rank=1）。
+            **仅反映排名共识，不是语义相似度，不是概率，禁止解释为可信度。**
+        vector_rank:
+          type: [integer, 'null']
+        bm25_rank:
+          type: [integer, 'null']
+        hit_sources:
+          type: array
+          items:
+            type: string
+            enum: [vector, bm25]
+          description: 命中的检索路，取值组合为 [vector] / [bm25] / [vector,bm25]
+        semester:
+          type: object
+          properties:
+            id: {type: string}
+            name: {type: string}
+        course:
+          type: object
+          properties:
+            id: {type: string}
+            name: {type: string}
+        document:
+          type: object
+          properties:
+            id: {type: string}
+            title: {type: string}
+        version:
+          type: object
+          properties:
+            id: {type: string}
+            version_no: {type: integer}
+        page:
+          type: [integer, 'null']
+        section:
+          type: [string, 'null']
+        doc_type:
+          $ref: '#/components/schemas/DocType'
+
+    SearchResponse:
+      type: object
+      required: [query, results, total]
+      properties:
+        query: {type: string}
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchResultItem'
+        total: {type: integer}
+        filters_applied:
+          $ref: '#/components/schemas/SearchFilters'
+        timing:
+          type: object
+          properties:
+            preprocess_ms: {type: integer}
+            vector_ms: {type: integer}
+            bm25_ms: {type: integer}
+            fusion_ms: {type: integer}
+            total_ms: {type: integer}
+
+    # ---------- Chat ----------
+    ChatRequest:
+      type: object
+      required: [question]
+      properties:
+        session_id:
+          type: [string, 'null']
+          description: 不传则自动创建新会话
+        question:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        semester_ids:
+          type: [array, 'null']
+          items: {type: string}
+        course_ids:
+          type: [array, 'null']
+          items: {type: string}
+        doc_types:
+          type: [array, 'null']
+          items:
+            $ref: '#/components/schemas/DocType'
+        stream:
+          type: boolean
+          default: true
+
+    CitationSummary:
+      type: object
+      required: [citation_index, citation_id, document_title]
+      properties:
+        citation_index:
+          type: integer
+          minimum: 1
+          description: 对应答案中的 `[n]`
+        citation_id: {type: string}
+        document_title: {type: string}
+        semester_name:
+          type: [string, 'null']
+        course_name:
+          type: [string, 'null']
+        page_no:
+          type: [integer, 'null']
+        quote:
+          type: string
+        relevance:
+          type: string
+          enum: [high, medium, low]
+          default: medium
+          description: |
+            相关度定性分档，由 cosine_similarity 分档得到
+            （初始阈值 >=0.55 高 / 0.40~0.55 中 / <0.40 低，待校准）。
+            **不是百分比，不是可信度。**
+
+    CitationDetail:
+      type: object
+      required: [id, message_id, citation_index, quote, is_valid, created_at]
+      properties:
+        id: {type: string}
+        message_id: {type: string}
+        citation_index: {type: integer, minimum: 1}
+        chunk_id:
+          type: [string, 'null']
+        document:
+          type: object
+          properties:
+            id: {type: string}
+            title: {type: string}
+            doc_type:
+              $ref: '#/components/schemas/DocType'
+        version:
+          type: object
+          properties:
+            id: {type: string}
+            version_no: {type: integer}
+            file_ext: {type: string}
+        semester:
+          type: object
+          properties:
+            id: {type: string}
+            name: {type: string}
+        course:
+          type: object
+          properties:
+            id: {type: string}
+            name: {type: string}
+        page_no:
+          type: [integer, 'null']
+        section_path:
+          type: [string, 'null']
+        quote: {type: string}
+        char_offset_start:
+          type: [integer, 'null']
+        char_offset_end:
+          type: [integer, 'null']
+        relevance:
+          type: [string, 'null']
+          enum: [high, medium, low, null]
+          description: |
+            相关度定性分档（非百分比、非可信度）。
+            历史引用可能为 null（早期数据无此字段）。
+        is_valid:
+          type: boolean
+        file_available:
+          type: boolean
+        file_url:
+          type: [string, 'null']
+          description: 文件预览 URL，前端拼接 `#page=N` 跳转
+        created_at:
+          type: string
+          format: date-time
+
+    DocumentCitationItem:
+      type: object
+      properties:
+        citation_id: {type: string}
+        message_id: {type: string}
+        session_id: {type: string}
+        citation_index: {type: integer}
+        quote: {type: string}
+        page_no:
+          type: [integer, 'null']
+        is_valid: {type: boolean}
+        created_at:
+          type: string
+          format: date-time
+
+    DocumentCitationPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/DocumentCitationItem'
+
+    ChatMessage:
+      type: object
+      required: [id, role, content, status, created_at]
+      properties:
+        id: {type: string}
+        role:
+          $ref: '#/components/schemas/MessageRole'
+        content: {type: string}
+        status:
+          $ref: '#/components/schemas/MessageStatus'
+        agent_run_id:
+          type: [string, 'null']
+        token_count:
+          type: [integer, 'null']
+        latency_ms:
+          type: [integer, 'null']
+        created_at:
+          type: string
+          format: date-time
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CitationSummary'
+
+    ChatResponse:
+      type: object
+      required: [run_id, session_id, user_message, assistant_message, citations, agent_run, steps]
+      properties:
+        run_id: {type: string}
+        session_id: {type: string}
+        user_message:
+          $ref: '#/components/schemas/ChatMessage'
+        assistant_message:
+          $ref: '#/components/schemas/ChatMessage'
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CitationDetail'
+        agent_run:
+          $ref: '#/components/schemas/AgentRun'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentStep'
+
+    # ---------- Session ----------
+    SessionSummary:
+      type: object
+      required: [id, title, message_count, created_at, updated_at]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        message_count: {type: integer}
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    SessionDetail:
+      allOf:
+        - $ref: '#/components/schemas/SessionSummary'
+        - type: object
+          properties:
+            messages:
+              type: array
+              items:
+                $ref: '#/components/schemas/ChatMessage'
+
+    SessionPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/SessionSummary'
+
+    MessagePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ChatMessage'
+
+    # ---------- Agent ----------
+    AgentStep:
+      type: object
+      required: [step_index, step_type, status]
+      properties:
+        step_index:
+          type: integer
+          minimum: 0
+        step_type:
+          $ref: '#/components/schemas/StepType'
+        node_name:
+          type: [string, 'null']
+        node_label:
+          type: [string, 'null']
+          description: 节点中文名，供前端展示
+        tool_name:
+          type: [string, 'null']
+        tool_label:
+          type: [string, 'null']
+        input_json:
+          type: [object, 'null']
+          additionalProperties: true
+          description: 工具入参（已脱敏，query 截断至 200 字符）
+        output_summary:
+          type: [string, 'null']
+          description: 结果摘要，不含全文
+        status:
+          $ref: '#/components/schemas/StepStatus'
+        latency_ms:
+          type: [integer, 'null']
+        prompt_tokens:
+          type: [integer, 'null']
+        completion_tokens:
+          type: [integer, 'null']
+        summary:
+          type: [string, 'null']
+        error_message:
+          type: [string, 'null']
+
+    AgentRun:
+      type: object
+      required: [id, session_id, status, created_at]
+      properties:
+        id: {type: string}
+        session_id: {type: string}
+        user_message_id:
+          type: [string, 'null']
+        assistant_message_id:
+          type: [string, 'null']
+        intent:
+          oneOf:
+            - $ref: '#/components/schemas/AgentIntent'
+            - type: 'null'
+        status:
+          $ref: '#/components/schemas/AgentRunStatus'
+        tool_call_count: {type: integer}
+        retry_count: {type: integer}
+        llm_call_count: {type: integer}
+        total_tokens: {type: integer}
+        total_latency_ms:
+          type: [integer, 'null']
+        degraded_reason:
+          type: [string, 'null']
+          enum:
+            - llm_timeout
+            - llm_unavailable
+            - no_api_key
+            - budget_exceeded
+            - null
+        created_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: [string, 'null']
+          format: date-time
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentStep'
+
+    # ---------- Graph ----------
+    GraphNodeData:
+      type: object
+      required: [id, label, type, color, size]
+      properties:
+        id: {type: string}
+        label: {type: string}
+        type:
+          type: string
+          enum: [semester, course, document, concept]
+        category:
+          $ref: '#/components/schemas/ConceptCategory'
+        importance:
+          type: number
+          format: float
+        semester_span:
+          type: integer
+          description: 出现的不同学期数
+        document_count:
+          type: integer
+        semester_id: {type: string}
+        semester_name: {type: string}
+        color: {type: string}
+        size: {type: number}
+
+    GraphEdgeData:
+      type: object
+      required: [id, source, target, type, confidence, line_style]
+      properties:
+        id: {type: string}
+        source: {type: string}
+        target: {type: string}
+        label: {type: string}
+        type:
+          $ref: '#/components/schemas/RelationType'
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+        judge_method:
+          $ref: '#/components/schemas/JudgeMethod'
+        has_evidence:
+          type: boolean
+          description: 是否绑定原文证据（`prerequisite_of` 恒为 true）
+        cross_semester: {type: boolean}
+        cross_course: {type: boolean}
+        line_style:
+          type: string
+          enum: [solid, dashed, dotted]
+        line_width: {type: number}
+        color: {type: string}
+
+    GraphResponse:
+      type: object
+      required: [elements, meta]
+      properties:
+        elements:
+          type: object
+          required: [nodes, edges]
+          properties:
+            nodes:
+              type: array
+              items:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GraphNodeData'
+            edges:
+              type: array
+              items:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GraphEdgeData'
+        meta:
+          type: object
+          required: [root_type, root_id, depth, node_count, edge_count, truncated]
+          properties:
+            root_type:
+              type: string
+              enum: [semester, course, concept, document]
+            root_id: {type: string}
+            depth: {type: integer}
+            node_count: {type: integer}
+            edge_count: {type: integer}
+            truncated:
+              type: boolean
+              description: 是否因超过 max_nodes/max_edges 被裁剪
+            generated_at:
+              type: string
+              format: date-time
+
+    Concept:
+      type: object
+      required: [id, name, normalized_name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        normalized_name: {type: string}
+        category:
+          oneOf:
+            - $ref: '#/components/schemas/ConceptCategory'
+            - type: 'null'
+        description:
+          type: [string, 'null']
+        semester_span: {type: integer}
+        document_count: {type: integer}
+        occurrence_count: {type: integer}
+        importance:
+          type: number
+          format: float
+        aliases:
+          type: array
+          items: {type: string}
+
+    ConceptDetail:
+      allOf:
+        - $ref: '#/components/schemas/Concept'
+        - type: object
+          properties:
+            semesters:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: {type: string}
+                  name: {type: string}
+            related_concepts:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: {type: string}
+                  name: {type: string}
+                  relation_type:
+                    $ref: '#/components/schemas/RelationType'
+                  confidence:
+                    type: number
+                    format: float
+                  direction:
+                    type: string
+                    enum: [in, out]
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+
+    ConceptPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Concept'
+
+    ConceptOccurrence:
+      type: object
+      properties:
+        chunk_id: {type: string}
+        page:
+          type: [integer, 'null']
+        section:
+          type: [string, 'null']
+        quote: {type: string}
+
+    ConceptTimeline:
+      type: object
+      required: [concept, cross_semester, timeline, total_occurrences]
+      properties:
+        concept:
+          type: object
+          properties:
+            id: {type: string}
+            name: {type: string}
+        cross_semester: {type: boolean}
+        timeline:
+          type: array
+          description: 按学期升序
+          items:
+            type: object
+            properties:
+              semester:
+                type: object
+                properties:
+                  id: {type: string}
+                  name: {type: string}
+                  start_date:
+                    type: [string, 'null']
+                    format: date
+              courses:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    course:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                    documents:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          document:
+                            type: object
+                            properties:
+                              id: {type: string}
+                              title: {type: string}
+                          occurrences:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ConceptOccurrence'
+        total_occurrences: {type: integer}
+
+    RelationDetail:
+      type: object
+      required: [id, source, target, relation_type, confidence, judge_method]
+      properties:
+        id: {type: string}
+        source:
+          type: object
+          properties:
+            id: {type: string}
+            name: {type: string}
+            type: {type: string}
+        target:
+          type: object
+          properties:
+            id: {type: string}
+            name: {type: string}
+            type: {type: string}
+        relation_type:
+          $ref: '#/components/schemas/RelationType'
+        confidence:
+          type: number
+          format: float
+        judge_method:
+          $ref: '#/components/schemas/JudgeMethod'
+        cross_semester: {type: boolean}
+        cross_course: {type: boolean}
+        evidence:
+          type: [object, 'null']
+          description: |
+            证据。`prerequisite_of` 与 `applied_in` 必须非空。
+          properties:
+            chunk_id: {type: string}
+            quote: {type: string}
+            document:
+              type: object
+              properties:
+                id: {type: string}
+                title: {type: string}
+            semester:
+              type: object
+              properties:
+                id: {type: string}
+                name: {type: string}
+            course:
+              type: object
+              properties:
+                id: {type: string}
+                name: {type: string}
+            page:
+              type: [integer, 'null']
+        created_at:
+          type: string
+          format: date-time
+
+    # ---------- Version Diff ----------
+    DiffChange:
+      type: object
+      required: [type, quote]
+      properties:
+        type:
+          type: string
+          enum: [added, removed, modified]
+        section:
+          type: [string, 'null']
+        page:
+          type: [integer, 'null']
+        quote:
+          type: string
+          description: 变更后的文本（removed 时为被删除文本）
+        base_quote:
+          type: [string, 'null']
+          description: 变更前的文本（added 时为 null）
+        similarity:
+          type: [number, 'null']
+          format: float
+          description: 修改类型的文本相似度
+
+    DiffResponse:
+      type: object
+      required: [document, base_version, target_version, stats, changes, truncated]
+      properties:
+        document:
+          type: object
+          properties:
+            id: {type: string}
+            title: {type: string}
+        base_version:
+          type: object
+          properties:
+            id: {type: string}
+            version_no: {type: integer}
+            created_at:
+              type: string
+              format: date-time
+        target_version:
+          type: object
+          properties:
+            id: {type: string}
+            version_no: {type: integer}
+            created_at:
+              type: string
+              format: date-time
+        stats:
+          type: object
+          properties:
+            added: {type: integer}
+            removed: {type: integer}
+            modified: {type: integer}
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiffChange'
+        summary:
+          type: [string, 'null']
+        summary_method:
+          type: [string, 'null']
+          enum: [llm, statistics, null]
+        truncated: {type: boolean}
+        computed_at:
+          type: string
+          format: date-time
+
+  examples:
+    HealthOk:
+      summary: 全部组件正常
+      value:
+        status: ok
+        version: 0.1.0
+        timestamp: '2026-12-19T05:21:59Z'
+        components:
+          database:
+            status: ok
+            latency_ms: 2
+          vector_store:
+            status: ok
+            latency_ms: 8
+            count: 40123
+          embedding_model:
+            status: ok
+            device: cuda
+            model: Qwen3-Embedding-0.6B
+            dim: 1024
+          llm:
+            status: ok
+            configured: true
+            latency_ms: 320
+
+    HealthDegraded:
+      summary: LLM 未配置（降级）
+      value:
+        status: degraded
+        version: 0.1.0
+        timestamp: '2026-12-19T05:21:59Z'
+        components:
+          database:
+            status: ok
+            latency_ms: 2
+          vector_store:
+            status: ok
+            latency_ms: 8
+            count: 40123
+          embedding_model:
+            status: ok
+            device: cuda
+            model: Qwen3-Embedding-0.6B
+            dim: 1024
+          llm:
+            status: error
+            configured: false
+            error: DEEPSEEK_API_KEY not set
+
+    SemesterCreate:
+      summary: 创建学期
+      value:
+        name: 2024-2025学年第一学期
+        academic_year: 2024-2025
+        term_no: 1
+        start_date: '2024-09-02'
+        end_date: '2025-01-15'
+        note: 大二上学期
+
+    UploadDuplicate:
+      summary: 哈希重复，返回已有文档
+      value:
+        document:
+          id: doc_01HQ0000000000000000001
+          title: 数据结构课件
+          course_id: crs_01HQ0000000000000000001
+          doc_type: slide
+          version_count: 1
+        version:
+          id: ver_01HQ0000000000000000001
+          version_no: 1
+          file_name: 数据结构课件.pdf
+          file_ext: pdf
+          file_size: 5242880
+          status: ready
+          chunk_count: 342
+          created_at: '2026-09-01T08:00:00Z'
+        task: null
+        duplicate: true
+        message: 该文件已存在于文档库中
+
+    SearchRequest:
+      summary: 检索请求
+      value:
+        query: 梯度下降的学习率怎么选
+        semester_ids:
+          - sem_01HQ0000000000000000001
+        course_ids:
+          - crs_01HQ0000000000000000001
+        doc_types:
+          - slide
+        top_n: 8
+        use_hybrid: true
+        expand_semesters: false
+
+    ChatRequest:
+      summary: 跨学期溯源提问
+      value:
+        session_id: ses_01HQ0000000000000000001
+        question: 我在大三学机器学习时用到的梯度下降，最早是在哪门课学的？
+        semester_ids: null
+        course_ids: null
+        doc_types: null
+        stream: true
+
+    SseStream:
+      summary: 典型 SSE 事件序列
+      value: |
+        event: agent_start
+        data: {"run_id":"run_01HQ0000000000000000001","session_id":"ses_01HQ0000000000000000001","user_message_id":"msg_01HQ0000000000000000001","degraded_mode":false}
+
+        event: plan_ready
+        data: {"intent":"trace","confidence":0.88,"plan":[{"step":1,"tool":"trace_knowledge","args_summary":"概念: 梯度下降"}]}
+
+        event: tool_start
+        data: {"step":1,"tool":"trace_knowledge","args_summary":"概念: 梯度下降"}
+
+        event: tool_result
+        data: {"step":1,"tool":"trace_knowledge","ok":true,"summary":"找到 2 个学期、3 门课程的 10 次出现","latency_ms":620,"count":10}
+
+        event: retrieval_result
+        data: {"total":8,"top_k":8,"filters":{"semester_ids":null,"course_ids":null}}
+
+        event: graph_update
+        data: {"highlight_ids":["cpt_9f3a2b1c","doc_010","doc_025"],"mode":"highlight"}
+
+        event: citation
+        data: {"citation_index":1,"citation_id":"cit_01HQ0000000000000000001","document_title":"最优化方法讲义","semester_name":"2024-2025学年第一学期","course_name":"最优化方法","page_no":18,"quote":"梯度下降法是最基础的一阶迭代优化方法...","relevance":"high"}
+
+        event: answer_delta
+        data: {"delta":"根据你的资料，梯度下降最早出现在"}
+
+        event: answer_delta
+        data: {"delta":"2024-2025学年第一学期的《最优化方法》课程[1]。"}
+
+        event: done
+        data: {"run_id":"run_01HQ0000000000000000001","message_id":"msg_01HQ0000000000000000002","status":"succeeded","total_latency_ms":8420,"total_tokens":3120,"tool_call_count":1,"degraded":false}

@@ -1,0 +1,84 @@
+{
+  "_comment": "Mock 数据：版本对比结果。",
+  "normal": {
+    "document": { "id": "doc_01HQ0000000000000000001", "title": "数据结构课件" },
+    "base_version": {
+      "id": "ver_01HQ0000000000000000001",
+      "version_no": 1,
+      "created_at": "2026-09-01T08:00:00Z"
+    },
+    "target_version": {
+      "id": "ver_01HQ0000000000000000003",
+      "version_no": 3,
+      "created_at": "2026-11-15T08:00:00Z"
+    },
+    "stats": { "added": 12, "removed": 3, "modified": 5 },
+    "changes": [
+      {
+        "type": "added",
+        "section": "第7章 图 > 7.4 最短路径",
+        "page": 88,
+        "quote": "7.4 最短路径：Dijkstra 算法的时间复杂度为 O(E log V)，适用于非负权边；Bellman-Ford 可处理负权边，复杂度 O(VE)。",
+        "base_quote": null,
+        "similarity": null
+      },
+      {
+        "type": "modified",
+        "section": "第3章 树 > 3.2 二叉树",
+        "page": 25,
+        "quote": "二叉树的高度在最坏情况下为 O(n)，平均为 O(log n)。",
+        "base_quote": "二叉树的高度为节点数的对数。",
+        "similarity": 0.62
+      },
+      {
+        "type": "removed",
+        "section": "第2章 线性表 > 2.1 顺序表",
+        "page": 15,
+        "quote": "顺序表的插入操作平均需要移动 n/2 个元素。",
+        "base_quote": "顺序表的插入操作平均需要移动 n/2 个元素。",
+        "similarity": null
+      },
+      {
+        "type": "added",
+        "section": "第7章 图 > 7.1 图的表示",
+        "page": 80,
+        "quote": "邻接矩阵适合稠密图，空间复杂度 O(V²)；邻接表适合稀疏图，空间复杂度 O(V+E)。",
+        "base_quote": null,
+        "similarity": null
+      },
+      {
+        "type": "modified",
+        "section": "第5章 排序 > 5.3 快速排序",
+        "page": 62,
+        "quote": "快速排序平均时间复杂度为 O(n log n)，最坏情况 O(n²)，可通过随机化枢轴降低最坏情况概率。",
+        "base_quote": "快速排序平均时间复杂度为 O(n log n)。",
+        "similarity": 0.71
+      }
+    ],
+    "summary": "第 3 版新增了第 7 章图算法内容（图的表示与最短路径），修正了二叉树高度的表述使其更严谨，补充了快速排序最坏情况的说明，删除了 3 处过时示例。",
+    "summary_method": "llm",
+    "truncated": false,
+    "computed_at": "2026-12-19T05:21:59Z"
+  },
+  "statistics_summary_variant": {
+    "_comment": "LLM 不可用时的降级：统计式摘要",
+    "document": { "id": "doc_01HQ0000000000000000001", "title": "数据结构课件" },
+    "base_version": { "id": "ver_01HQ0000000000000000001", "version_no": 1, "created_at": "2026-09-01T08:00:00Z" },
+    "target_version": { "id": "ver_01HQ0000000000000000003", "version_no": 3, "created_at": "2026-11-15T08:00:00Z" },
+    "stats": { "added": 12, "removed": 3, "modified": 5 },
+    "changes": [
+      {
+        "type": "added",
+        "section": "第7章 图 > 7.4 最短路径",
+        "page": 88,
+        "quote": "7.4 最短路径：Dijkstra 算法的时间复杂度为 O(E log V)...",
+        "base_quote": null,
+        "similarity": null
+      }
+    ],
+    "summary": "新增 12 段，删除 3 段，修改 5 段（AI 摘要不可用，以上为统计结果）。",
+    "summary_method": "statistics",
+    "truncated": false,
+    "computed_at": "2026-12-19T05:21:59Z"
+  }
+}

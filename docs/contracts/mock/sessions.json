@@ -1,0 +1,37 @@
+{
+  "_comment": "Mock 数据：会话列表。",
+  "items": [
+    {
+      "id": "ses_01HQ0000000000000000001",
+      "title": "梯度下降最早在哪门课学的",
+      "message_count": 2,
+      "created_at": "2026-12-19T05:00:00Z",
+      "updated_at": "2026-12-19T05:22:07Z"
+    },
+    {
+      "id": "ses_01HQ0000000000000000002",
+      "title": "排序算法能用在课设吗",
+      "message_count": 4,
+      "created_at": "2026-12-18T14:10:00Z",
+      "updated_at": "2026-12-18T14:25:00Z"
+    },
+    {
+      "id": "ses_01HQ0000000000000000003",
+      "title": "数据结构课件版本对比",
+      "message_count": 2,
+      "created_at": "2026-12-18T09:30:00Z",
+      "updated_at": "2026-12-18T09:35:00Z"
+    },
+    {
+      "id": "ses_01HQ0000000000000000004",
+      "title": "红黑树和AVL树的区别",
+      "message_count": 6,
+      "created_at": "2026-12-17T20:00:00Z",
+      "updated_at": "2026-12-17T20:18:00Z"
+    }
+  ],
+  "total": 4,
+  "page": 1,
+  "page_size": 20,
+  "total_pages": 1
+}

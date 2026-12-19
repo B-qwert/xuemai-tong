@@ -1,0 +1,176 @@
+{
+  "_comment": "Mock 数据：知识检索响应。文本为虚构示例内容。注意：results[3] 的 bm25_score 为负值，用于说明 rank-bm25 可能产生负分，前端不得假设分数非负，也不得把分数展示为百分比。",
+  "query": "梯度下降的学习率怎么选",
+  "results": [
+    {
+      "chunk_id": "c4e8a1b2_00042_child",
+      "parent_id": "c4e8a1b2_00007_parent",
+      "content": "梯度下降是一种一阶优化算法，通过沿负梯度方向迭代更新参数。学习率决定了每次更新的步长：过大会导致震荡甚至发散，过小则收敛缓慢。常用策略包括固定学习率、步进衰减、余弦退火与自适应方法。",
+      "context": "第5章 优化算法\n5.3 梯度下降\n梯度下降是一种一阶优化算法，通过沿负梯度方向迭代更新参数。学习率决定了每次更新的步长：过大会导致震荡甚至发散，过小则收敛缓慢。常用策略包括固定学习率、步进衰减、余弦退火与自适应方法。在实践中，通常先以较大学习率快速下降，再逐步衰减以精细收敛。",
+      "rrf_score": 0.0328,
+      "vector_rank": 1,
+      "bm25_rank": 2,
+      "semester": {
+        "id": "sem_01HQ0000000000000000003",
+        "name": "2025-2026学年第一学期"
+      },
+      "course": {
+        "id": "crs_01HQ0000000000000000011",
+        "name": "机器学习"
+      },
+      "document": {
+        "id": "doc_01HQ0000000000000000025",
+        "title": "机器学习课件"
+      },
+      "version": {
+        "id": "ver_01HQ0000000000000000025",
+        "version_no": 2
+      },
+      "page": 42,
+      "section": "第5章 优化算法 > 5.3 梯度下降",
+      "doc_type": "slide",
+      "cosine_similarity": 0.7412,
+      "cosine_distance": 0.2588,
+      "bm25_score": 18.42,
+      "hit_sources": [
+        "vector",
+        "bm25"
+      ]
+    },
+    {
+      "chunk_id": "a1b2c3d4_00018_child",
+      "parent_id": "a1b2c3d4_00003_parent",
+      "content": "梯度下降法是最基础的一阶迭代优化方法，其更新规则为 θ := θ - α∇J(θ)，其中 α 为学习率。学习率的选择直接影响收敛性与稳定性，理论上的合适取值与目标函数的 Lipschitz 常数相关。",
+      "context": "第2章 无约束优化\n2.4 梯度下降法\n梯度下降法是最基础的一阶迭代优化方法，其更新规则为 θ := θ - α∇J(θ)，其中 α 为学习率。学习率的选择直接影响收敛性与稳定性，理论上的合适取值与目标函数的 Lipschitz 常数相关。",
+      "rrf_score": 0.0311,
+      "vector_rank": 3,
+      "bm25_rank": 1,
+      "semester": {
+        "id": "sem_01HQ0000000000000000001",
+        "name": "2024-2025学年第一学期"
+      },
+      "course": {
+        "id": "crs_01HQ0000000000000000003",
+        "name": "最优化方法"
+      },
+      "document": {
+        "id": "doc_01HQ0000000000000000010",
+        "title": "最优化方法讲义"
+      },
+      "version": {
+        "id": "ver_01HQ0000000000000000010",
+        "version_no": 1
+      },
+      "page": 18,
+      "section": "第2章 无约束优化 > 2.4 梯度下降法",
+      "doc_type": "note",
+      "cosine_similarity": 0.7188,
+      "cosine_distance": 0.2812,
+      "bm25_score": 16.87,
+      "hit_sources": [
+        "vector",
+        "bm25"
+      ]
+    },
+    {
+      "chunk_id": "b2c3d4e5_00031_child",
+      "parent_id": "b2c3d4e5_00005_parent",
+      "content": "在训练神经网络时，我们通常使用梯度下降的变体。学习率调度器（learning rate scheduler）会在训练过程中动态调整学习率，例如 warmup 后接余弦衰减，以兼顾前期稳定性与后期收敛精度。",
+      "context": "第3章 训练技巧\n3.2 学习率调度\n在训练神经网络时，我们通常使用梯度下降的变体。学习率调度器（learning rate scheduler）会在训练过程中动态调整学习率，例如 warmup 后接余弦衰减，以兼顾前期稳定性与后期收敛精度。",
+      "rrf_score": 0.0295,
+      "vector_rank": 2,
+      "bm25_rank": 4,
+      "semester": {
+        "id": "sem_01HQ0000000000000000003",
+        "name": "2025-2026学年第一学期"
+      },
+      "course": {
+        "id": "crs_01HQ0000000000000000012",
+        "name": "深度学习导论"
+      },
+      "document": {
+        "id": "doc_01HQ0000000000000000060",
+        "title": "深度学习导论课件"
+      },
+      "version": {
+        "id": "ver_01HQ0000000000000000060",
+        "version_no": 1
+      },
+      "page": 66,
+      "section": "第3章 训练技巧 > 3.2 学习率调度",
+      "doc_type": "slide",
+      "cosine_similarity": 0.6942,
+      "cosine_distance": 0.3058,
+      "bm25_score": 15.33,
+      "hit_sources": [
+        "vector",
+        "bm25"
+      ]
+    },
+    {
+      "chunk_id": "d5e6f7a8_00009_child",
+      "parent_id": "d5e6f7a8_00002_parent",
+      "content": "本章介绍课程的整体安排，包括考核方式、参考书目与实验要求。具体内容在后续章节展开。",
+      "context": "课程说明\n本章介绍课程的整体安排，包括考核方式、参考书目与实验要求。具体内容在后续章节展开。",
+      "rrf_score": 0.0161,
+      "vector_rank": 6,
+      "bm25_rank": 14,
+      "semester": {
+        "id": "sem_01HQ0000000000000000002",
+        "name": "2024-2025学年第二学期"
+      },
+      "course": {
+        "id": "crs_01HQ0000000000000000007",
+        "name": "数据结构"
+      },
+      "document": {
+        "id": "doc_01HQ0000000000000000018",
+        "title": "数据结构课程大纲"
+      },
+      "version": {
+        "id": "ver_01HQ0000000000000000018",
+        "version_no": 1
+      },
+      "page": 1,
+      "section": "课程说明",
+      "doc_type": "other",
+      "cosine_similarity": 0.5231,
+      "cosine_distance": 0.4769,
+      "bm25_score": -2.31,
+      "hit_sources": [
+        "vector"
+      ],
+      "_note": "★ BM25 负分样例：rank-bm25 的 BM25Okapi 在查询词为高频词时 IDF 为负，总分可能为负。负分仅表示该词贡献为负，排序仍然有效，不得裁剪为非负，也不得用 bm25_score > 0 判断证据有效性。详见 04-rag-design.md §3.3.4。"
+    }
+  ],
+  "total": 4,
+  "filters_applied": {
+    "semester_ids": null,
+    "course_ids": null,
+    "doc_types": null
+  },
+  "timing": {
+    "preprocess_ms": 5,
+    "vector_ms": 82,
+    "bm25_ms": 24,
+    "fusion_ms": 3,
+    "total_ms": 114
+  },
+  "empty_result": {
+    "query": "量子计算的 Shor 算法原理",
+    "results": [],
+    "total": 0,
+    "filters_applied": {
+      "semester_ids": null,
+      "course_ids": null,
+      "doc_types": null
+    },
+    "timing": {
+      "preprocess_ms": 4,
+      "vector_ms": 76,
+      "bm25_ms": 18,
+      "fusion_ms": 1,
+      "total_ms": 99
+    }
+  }
+}
