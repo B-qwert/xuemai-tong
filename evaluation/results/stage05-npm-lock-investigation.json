@@ -1,0 +1,32 @@
+{
+  "meta": {
+    "date": "2026-12-19",
+    "npm_version": "11.17.0",
+    "registry": "https://registry.npmjs.org/",
+    "method": "npm install --package-lock-only in clean dir"
+  },
+  "original": {
+    "packages": 564,
+    "resolved": 60,
+    "integrity": 60,
+    "missing_both": 504
+  },
+  "candidate": {
+    "packages": 564,
+    "resolved": 60,
+    "integrity": 60
+  },
+  "diff": {
+    "only_original": [],
+    "only_candidate": [],
+    "version_changed": [],
+    "deps_changed": [],
+    "peer_changed": []
+  },
+  "verdict": {
+    "versions_identical": true,
+    "integrity_complete": false,
+    "safe_to_replace": false,
+    "requires_lead_approval": true
+  }
+}
