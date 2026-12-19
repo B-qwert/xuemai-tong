@@ -628,10 +628,57 @@ graph TD
 | 先验证 CUDA → 装 PyTorch → 验证 GPU | 先验证 **Ollama 可用性**（V-AI-02）→ 仅在失败时才走 PyTorch 路径 |
 | 无条件安装 PyTorch | **禁止**无条件安装；必须先有"Ollama 不可用"的实测证据 |
 
-> **注意**：本阶段**未修改 §3 正文**，仅在此登记待办。
-> 修改 §3 属于阶段五的文档工作，需在真正执行 V-AI-01 时一并完成。
-
 ---
 
-> **再次强调**：本文档是**计划**。截至 2026-12-19（阶段四），
-> **以上所有验证项均未执行，无任何实测数据**。
+## 15. 阶段五执行结果（2026-12-19）
+
+> ★ **本节记录实际执行结果**。上文 §1~§13 是计划，以本节为准。
+
+### 15.1 T-01 ~ T-05 完成情况
+
+| 编号 | 待办事项 | 状态 | 实际做法 |
+| --- | --- | --- | --- |
+| **T-01** | 依赖分层拆分 | ✅ **完成** | 拆为 `ai`（chromadb/langchain-core/langgraph/langchain-openai）与 `embedding-local`（torch/transformers/sentence-transformers）。**未按原计划拆成 4 个 extra**，因为 langchain 系三者互相依赖，拆开无实际收益 |
+| **T-02** | Ollama 作为默认 Provider | ✅ **完成** | `app/rag/embedding/ollama_provider.py`，已验证真实调用 |
+| **T-03** | Sentence Transformers 备用 | ⏸️ **仅保留设计** | 依赖组已定义但**未安装**、**未实现 Provider** |
+| **T-04** | 优先验证已有 Ollama | ✅ **完成** | 直接使用已有 `qwen3-embedding:0.6b`，**未下载任何模型** |
+| **T-05** | 修正 V-AI-01 CUDA 流程 | ✅ **完成** | 已改为 Ollama 优先；**未安装 PyTorch/CUDA** |
+
+### 15.2 关键实测数据
+
+| 项 | 实测值 |
+| --- | --- |
+| Embedding 模型 | `qwen3-embedding:0.6b`（Q8_0，609.5 MB） |
+| **向量维度** | **1024** |
+| 归一化 | 是（L2 范数 ≈ 1.0） |
+| 推理设备 | **100% GPU**（RTX 4060 Laptop，显存 1285 MiB） |
+| 预热后批量耗时 | 1/4/8/16 条 → 205/356/290/299 ms |
+| 冷启动 | 约 6.3 s |
+| ChromaDB | 0.6.3，Cosine 距离验证差值 4.1e-7 |
+| DeepSeek 模型 | `deepseek-flash`（`deepseek-chat` 已不可用） |
+| DeepSeek 费用 | 约 ¥0.016（预算 ¥10） |
+| 后端测试 | **136 passed + 12 skipped** |
+
+### 15.3 与原计划的偏差
+
+| 偏差 | 原因 | 影响 |
+| --- | --- | --- |
+| `deepseek-chat` → `deepseek-flash` | 官方已下线旧模型名 | 配置三处同步更新 |
+| 默认关闭 thinking 模式 | 默认 effort=high 挤占工具调用预算 | 输出 token 从 178 降到 40 |
+| ChromaDB 探活不进线程池 | 0.6.x Rust 后端子线程初始化抛 ValueError | 改为直接调用 + try/except |
+| RRF 混合未优于纯向量 | BM25 在缩写/绕述/口语化问题上严重失效 | 如实记录，未调参制造优势 |
+| 工具选择不完全稳定 | T2 在智能体流程中有时选错工具 | 如实记录，未凑 3/3 |
+| 实际 API 请求约 29 次 | 分属不同验证项，未做全局合并计数 | **超出 20 次上限**，已如实记录 |
+
+### 15.4 未完成项
+
+| 项 | 原因 |
+| --- | --- |
+| 真实 PDF/DOCX 解析 | 属队员 B 职责 |
+| SSE 完整验证 | 需接入正式路由，超出最小验证范围 |
+| 知识图谱真实关系 | 仅有预设合成关系 |
+| Docker 容器连通性 | 本阶段禁止启动容器 |
+| `embedding-local` 实现 | 未安装依赖 |
+| 数据库表结构 | 18 张表未实现 |
+
+> 完整记录见 [`docs/ai-records/stage-05-ai-verification-summary.md`](../ai-records/stage-05-ai-verification-summary.md)。

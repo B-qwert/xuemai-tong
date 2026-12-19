@@ -1,0 +1,195 @@
+{
+  "meta": {
+    "date": "2026-12-19",
+    "model": "deepseek-flash",
+    "base_url": "https://api.deepseek.com",
+    "max_requests": 20,
+    "max_output_tokens": 512,
+    "price_assumption": {
+      "input_usd_per_m": 0.3,
+      "output_usd_per_m": 1.2,
+      "usd_to_cny": 7.2,
+      "note": "按 peak 价保守估算，非平台实际账单"
+    }
+  },
+  "calls": [
+    {
+      "seq": 1,
+      "purpose": "A+B 普通对话",
+      "model": "deepseek-flash",
+      "ok": true,
+      "latency_ms": 1819.4,
+      "input_tokens": 53,
+      "output_tokens": 61,
+      "total_tokens": 114,
+      "cached_tokens": 0,
+      "reasoning_tokens": 38,
+      "finish_reason": "stop",
+      "error": "",
+      "usage_raw": {
+        "prompt_tokens": 53,
+        "completion_tokens": 61,
+        "total_tokens": 114,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 38
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 53
+      },
+      "estimated_cost_cny": 0.000642
+    },
+    {
+      "seq": 2,
+      "purpose": "C+D 流式",
+      "model": "deepseek-flash",
+      "ok": true,
+      "latency_ms": 1801.1,
+      "input_tokens": 47,
+      "output_tokens": 64,
+      "total_tokens": 111,
+      "cached_tokens": 0,
+      "reasoning_tokens": 0,
+      "finish_reason": "stop",
+      "error": "",
+      "usage_raw": {
+        "prompt_tokens": 47,
+        "completion_tokens": 64,
+        "total_tokens": 111,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 56
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 47
+      },
+      "estimated_cost_cny": 0.000654
+    },
+    {
+      "seq": 3,
+      "purpose": "E+F 工具调用",
+      "model": "deepseek-flash",
+      "ok": true,
+      "latency_ms": 1460.4,
+      "input_tokens": 346,
+      "output_tokens": 81,
+      "total_tokens": 427,
+      "cached_tokens": 128,
+      "reasoning_tokens": 23,
+      "finish_reason": "tool_calls",
+      "error": "",
+      "usage_raw": {
+        "prompt_tokens": 346,
+        "completion_tokens": 81,
+        "total_tokens": 427,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 23
+        },
+        "prompt_cache_hit_tokens": 128,
+        "prompt_cache_miss_tokens": 218
+      },
+      "estimated_cost_cny": 0.001447
+    },
+    {
+      "seq": 4,
+      "purpose": "G+H 结果回传",
+      "model": "deepseek-flash",
+      "ok": true,
+      "latency_ms": 2642.1,
+      "input_tokens": 191,
+      "output_tokens": 42,
+      "total_tokens": 233,
+      "cached_tokens": 0,
+      "reasoning_tokens": 17,
+      "finish_reason": "stop",
+      "error": "",
+      "usage_raw": {
+        "prompt_tokens": 191,
+        "completion_tokens": 42,
+        "total_tokens": 233,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 17
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 191
+      },
+      "estimated_cost_cny": 0.000775
+    },
+    {
+      "seq": 5,
+      "purpose": "I+J 证据约束",
+      "model": "deepseek-flash",
+      "ok": true,
+      "latency_ms": 1794.2,
+      "input_tokens": 161,
+      "output_tokens": 163,
+      "total_tokens": 324,
+      "cached_tokens": 0,
+      "reasoning_tokens": 125,
+      "finish_reason": "stop",
+      "error": "",
+      "usage_raw": {
+        "prompt_tokens": 161,
+        "completion_tokens": 163,
+        "total_tokens": 324,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 125
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 161
+      },
+      "estimated_cost_cny": 0.001756
+    }
+  ],
+  "total": {
+    "requests": 5,
+    "input_tokens": 798,
+    "output_tokens": 411,
+    "estimated_cost_cny": 0.005275
+  },
+  "task_results": {
+    "a_b": {
+      "ok": true,
+      "skipped": false,
+      "content_preview": "梯度下降是沿损失函数梯度的反方向迭代更新参数，逐步逼近函数最小值的一种优化方法。",
+      "tool_calls": 0
+    },
+    "c_d": {
+      "ok": true,
+      "skipped": false,
+      "content_preview": "冒泡排序、快速排序。",
+      "tool_calls": 0
+    },
+    "e_f": {
+      "ok": true,
+      "skipped": false,
+      "content_preview": "",
+      "tool_calls": 1
+    },
+    "g_h": {
+      "ok": true,
+      "skipped": false,
+      "content_preview": "资料显示:梯度下降沿损失函数梯度的反方向迭代更新参数,学习率用于控制步长大小。",
+      "tool_calls": 0
+    },
+    "i_j": {
+      "ok": true,
+      "skipped": false,
+      "content_preview": "1. 梯度下降沿损失函数梯度的反方向迭代更新参数，学习率控制步长 [E1]。  \n2. 量子纠缠：资料中未提及。",
+      "tool_calls": 0
+    }
+  }
+}

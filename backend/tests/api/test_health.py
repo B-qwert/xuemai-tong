@@ -11,7 +11,11 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
+from app.services import health_service
 from fastapi.testclient import TestClient
 
 pytestmark = pytest.mark.api
@@ -74,8 +78,19 @@ class TestHealthEndpoint:
 class TestHealthHonesty:
     """★ 健康检查必须如实反映状态，不得谎报就绪。"""
 
-    def test_llm_not_configured_reported(self, client: TestClient) -> None:
-        """未配置 API Key 时，llm.configured 必须为 false 且 status=error。"""
+    def test_llm_not_configured_reported(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """未配置 API Key 时，llm.configured 必须为 false 且 status=error。
+
+        ★ 阶段五：本机 backend/.env 可能配置了真实 Key，
+          因此测试必须显式模拟"未配置"状态，不能依赖环境。
+        """
+        monkeypatch.setattr(
+            type(health_service.settings),
+            "has_deepseek_key",
+            property(lambda self: False),
+        )
         llm = client.get(HEALTH_PATH).json()["components"]["llm"]
         assert llm["configured"] is False
         assert llm["status"] == "error"
@@ -94,16 +109,35 @@ class TestHealthHonesty:
         assert vs["status"] in {"degraded", "error"}
         assert vs["status"] != "ok", "未安装向量库时不得声称 ok"
 
-    def test_embedding_model_not_verified(self, client: TestClient) -> None:
-        """★ 阶段四未验证 Embedding 调用能力，不得报告 ok。"""
-        emb = client.get(HEALTH_PATH).json()["components"]["embedding_model"]
-        assert emb["status"] in {"degraded", "error"}
-        assert emb["status"] != "ok", "未验证模型时不得声称 ok"
+    def test_embedding_status_reflects_verification(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """★ 阶段五：Embedding 状态必须与"是否有真实验证记录"一致。
 
-    def test_embedding_dim_not_faked(self, client: TestClient) -> None:
-        """★ 向量维度未实测时必须为 null，不得填 1024 冒充。"""
+        - 无验证记录 → degraded，且 dim 必须为 null（不得硬编码）
+        - 有验证记录 → ok，且 dim 等于记录中的实测值
+        """
+        from app.services import health_service
+
+        # 场景 A：无验证记录（模拟阶段四状态）
+        monkeypatch.setattr(health_service, "EMBEDDING_VERIFY_FILE", tmp_path / "nonexistent.json")
         emb = client.get(HEALTH_PATH).json()["components"]["embedding_model"]
-        assert emb["dim"] is None, "向量维度必须待实测，不得硬编码 1024"
+        # 若本机 Ollama 可达，状态为 degraded；不可达则为 error —— 都不是 ok
+        assert emb["status"] != "ok", "无验证记录时不得声称 ok"
+        assert emb["dim"] is None, "未实测时 dim 必须为 null，不得硬编码"
+
+        # 场景 B：有验证记录
+        vf = tmp_path / "verified.json"
+        vf.write_text(
+            json.dumps({"dim": 1024, "device": "cuda", "verified_at": "2026-12-19"}),
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(health_service, "EMBEDDING_VERIFY_FILE", vf)
+        emb2 = client.get(HEALTH_PATH).json()["components"]["embedding_model"]
+        # 若 Ollama 不可达则仍为 error；可达且模型存在才为 ok
+        if emb2["status"] == "ok":
+            assert emb2["dim"] == 1024
+            assert emb2["verified"] is True
 
     def test_overall_status_degraded_in_stage4(self, client: TestClient) -> None:
         """阶段四整体状态必须是 degraded（组件未全部就绪）。"""

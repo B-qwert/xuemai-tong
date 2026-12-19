@@ -56,10 +56,19 @@ class Settings(BaseSettings):
     # ---------------- DeepSeek（可选） ----------------
     DEEPSEEK_API_KEY: SecretStr | None = None
     DEEPSEEK_BASE_URL: str = "https://api.deepseek.com"
-    DEEPSEEK_MODEL: str = "deepseek-chat"
+    # ★ 2026-12-19 阶段五实测：GET /models 只返回 deepseek-flash 与 deepseek-v4-pro。
+    #   原默认值 "deepseek-chat" 已不在可用列表中，改用低成本模型 deepseek-flash。
+    DEEPSEEK_MODEL: str = "deepseek-flash"
     DEEPSEEK_TIMEOUT: int = 60
     DEEPSEEK_MAX_RETRIES: int = 2
     DEEPSEEK_DAILY_CALL_LIMIT: int = 200
+    # ★ 2026-12-19 阶段五实测：deepseek-flash 默认开启 thinking 模式（effort=high），
+    #   会消耗大量 reasoning token 并挤占工具调用的输出预算。
+    #   本项目为 RAG 问答场景，不需要深度推理，默认关闭以控成本与稳定工具调用。
+    #   设为 True 时通过 extra_body 传 {"thinking": {"type": "enabled"}}。
+    DEEPSEEK_THINKING_ENABLED: bool = False
+    # 思考强度（仅当 DEEPSEEK_THINKING_ENABLED=True 时生效）：low / high / max
+    DEEPSEEK_REASONING_EFFORT: str = "low"
 
     # ---------------- Embedding（Ollama 优先） ----------------
     EMBEDDING_PROVIDER: str = "ollama"

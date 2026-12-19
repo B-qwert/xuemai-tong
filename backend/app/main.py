@@ -1,11 +1,12 @@
 """FastAPI 应用入口。
 
-阶段四目标：最小可运行骨架。
+当前目标：最小可运行骨架（阶段五已完成 AI 技术验证）。
 - 应用初始化、CORS、日志、生命周期
 - 健康检查接口（与 OpenAPI 契约一致）
 - 启动自检（配置层面提示）
 
-**未实现**：数据库表、文档入库、RAG、智能体、知识图谱、认证。
+**未实现**：数据库表、文档入库、RAG 业务路由、智能体业务路由、知识图谱、认证。
+（阶段五已在 `app/rag/` 与 `app/agent/` 完成技术验证原型，尚未接入 API。）
 
 ★ 启动方式：
     推荐使用统一入口 `python -m app.launch`，它在调用 uvicorn 之前
@@ -39,7 +40,7 @@ def _log_startup_config() -> None:
         logger.info("未配置 DEEPSEEK_API_KEY：LLM 功能不可用，其余功能正常。")
 
     logger.info(
-        "Embedding provider=%s model=%s（阶段四不执行推理）",
+        "Embedding provider=%s model=%s（健康检查不执行推理）",
         settings.EMBEDDING_PROVIDER,
         settings.EMBEDDING_MODEL,
     )
@@ -66,8 +67,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     _log_startup_config()
 
     if settings.STARTUP_RECOVERY_ENABLED:
-        # 阶段四：数据库表尚未创建，跳过恢复逻辑
-        logger.info("启动恢复已启用（阶段四无数据库表，跳过实际清理）")
+        # 数据库表尚未创建，跳过恢复逻辑
+        logger.info("启动恢复已启用（无数据库表，跳过实际清理）")
 
     yield
 
@@ -81,7 +82,7 @@ def create_app() -> FastAPI:
         version=settings.APP_VERSION,
         description=(
             "学脉通——跨学期个人资料的RAG知识脉络引擎\n\n"
-            "**当前阶段**：阶段四工程初始化。\n"
+            "**当前阶段**：阶段五 AI 技术验证已完成，业务功能待开发。\n"
             "业务功能（入库、检索、智能体、图谱）尚未实现。"
         ),
         docs_url="/docs",
