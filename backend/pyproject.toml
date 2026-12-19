@@ -1,0 +1,141 @@
+[project]
+name = "xuemai-tong-backend"
+version = "0.1.0"
+description = "学脉通——跨学期个人资料的RAG知识脉络引擎 · 后端服务"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "UNLICENSED" }
+
+dependencies = [
+    # ---------- Web 框架 ----------
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.32,<1.0",
+    "python-multipart>=0.0.12",
+    # ---------- 配置与校验 ----------
+    "pydantic>=2.9,<3.0",
+    "pydantic-settings>=2.6,<3.0",
+    # ---------- 数据层 ----------
+    "sqlalchemy>=2.0,<2.1",
+    # ---------- 文档解析 ----------
+    "pypdf>=5.0,<6.0",
+    "python-docx>=1.1,<2.0",
+    "markdown-it-py>=3.0,<4.0",
+    # ---------- 检索 ----------
+    "rank-bm25>=0.2.2,<0.3",
+    "jieba>=0.42.1,<0.43",
+    "rapidfuzz>=3.10,<4.0",
+    # ---------- HTTP 客户端（Ollama / DeepSeek） ----------
+    "httpx>=0.27,<1.0",
+]
+
+# 阶段五 AI 依赖：本阶段不安装，避免 uv sync 自动下载重型包。
+# 启用方式：uv sync --extra ai
+[project.optional-dependencies]
+ai = [
+    "torch>=2.4,<3.0",
+    "transformers>=4.45,<5.0",
+    "sentence-transformers>=3.2,<4.0",
+    "chromadb>=0.5,<1.0",
+    "langchain-core>=0.3,<0.4",
+    "langgraph>=0.2,<0.3",
+]
+
+# P1 认证：本阶段不安装。
+auth = [
+    "pyjwt>=2.9,<3.0",
+    "argon2-cffi>=23.1,<24.0",
+]
+
+dev = [
+    "pytest>=8.3,<9.0",
+    "pytest-cov>=6.0,<7.0",
+    "pytest-asyncio>=0.24,<1.0",
+    "ruff>=0.7,<1.0",
+    # 契约校验（阶段四新增）
+    "pyyaml>=6.0,<7.0",
+    "openapi-spec-validator>=0.7,<1.0",
+    "jsonschema>=4.23,<5.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+# ============================================================
+# Ruff
+# ============================================================
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["app", "tests"]
+exclude = [
+    ".venv",
+    "__pycache__",
+    "data",
+    "storage",
+    "logs",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "B",    # flake8-bugbear
+    "UP",   # pyupgrade
+    "C4",   # flake8-comprehensions
+    "SIM",  # flake8-simplify
+    "PTH",  # flake8-use-pathlib
+    "RUF",  # ruff-specific
+]
+ignore = [
+    "E501",   # 行宽由 formatter 处理
+    "B008",   # FastAPI Depends() 在默认参数中是标准用法
+    "RUF001", # 允许中文全角标点
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+# ============================================================
+# pytest
+# ============================================================
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = [
+    "-q",
+    "--strict-markers",
+    "--tb=short",
+]
+markers = [
+    "unit: 单元测试",
+    "api: API 测试",
+    "slow: 慢测试",
+    "ai: 需要 AI 依赖或模型的测试（阶段五）",
+]
+
+[tool.coverage.run]
+source = ["app"]
+omit = [
+    "*/tests/*",
+    "*/__init__.py",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]
