@@ -1,0 +1,42 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, type Page } from '@playwright/test';
+
+const e2eDir = path.dirname(fileURLToPath(import.meta.url));
+
+/** 截图默认保存在仓库外，避免未经队长授权把大量截图提交进仓库。 */
+export const SCREENSHOT_DIR =
+  process.env.XUEMAI_SCREENSHOT_DIR ??
+  path.resolve(e2eDir, '..', '..', '..', 'stage-06-screenshots');
+
+export async function saveScreenshot(page: Page, name: string, fullPage = false): Promise<void> {
+  fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, `${name}.png`), fullPage });
+}
+
+export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+    bodyScrollWidth: document.body.scrollWidth,
+  }));
+  expect(metrics.scrollWidth, JSON.stringify(metrics)).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.bodyScrollWidth, JSON.stringify(metrics)).toBeLessThanOrEqual(
+    metrics.clientWidth + 1,
+  );
+}
+
+/** Chat 首次进入会弹出数据使用提示；只在它可见时点击确认。 */
+export async function acknowledgePrivacyIfNeeded(page: Page): Promise<void> {
+  await page.waitForTimeout(250);
+  const acknowledge = page.getByRole('button', { name: '我已了解，开始提问' });
+  if (await acknowledge.isVisible().catch(() => false)) {
+    await acknowledge.click();
+    await acknowledge.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => undefined);
+  }
+}
+
+export async function expectNoPageErrors(errors: string[]): Promise<void> {
+  expect(errors, `页面未捕获错误：\n${errors.join('\n')}`).toEqual([]);
+}
