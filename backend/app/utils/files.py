@@ -28,7 +28,7 @@ import shutil
 import tempfile
 import uuid
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import BinaryIO
 
 from app.core import constants as C
@@ -46,6 +46,8 @@ logger = get_logger(__name__)
 CHUNK_SIZE_BYTES = 8192
 #: 文件名长度上限（避免超长文件名导致存储/展示问题）
 MAX_FILENAME_LENGTH = 255
+#: NUL 字节（非法路径字符）
+_NUL = "\x00"
 
 
 @dataclass(frozen=True)
@@ -183,28 +185,132 @@ def storage_relative_path(sha256: str, ext: str) -> str:
     return f"documents/{sha256[:2]}/{sha256}.{ext}"
 
 
+def _reject_path(reason: str) -> ValidationFailedError:
+    """构造统一的路径拒绝异常（错误码稳定，便于测试与前端处理）。"""
+    return ValidationFailedError("文件路径非法", details={"reason": reason})
+
+
+def validate_storage_relative_path(relative_path: str) -> None:
+    r"""校验一个"存储相对路径"是否安全（**平台无关**）。
+
+    ★ 为什么需要这个函数（阶段六跨平台修复的核心）：
+      原实现直接用 `Path(root) / relative_path` 再 `resolve()`，
+      依赖**当前操作系统**的路径语义：
+
+        - Windows：`C:\evil.pdf` 被判为绝对路径 → `root / ...` 直接丢弃 `root`
+          → 逃出根目录 → 拒绝 ✅
+        - Linux：`C:\evil.pdf` 只是一个**普通文件名**（含冒号和反斜杠）
+          → 规范化后仍在根内 → **不拒绝** ❌
+
+      结果是同一个输入在不同平台得到不同的安全判定，CI（Linux）与
+      本地（Windows）行为不一致。本函数改用 `PureWindowsPath` 与
+      `PurePosixPath` **同时**校验，让规则与宿主操作系统无关。
+
+    ★ 校验顺序（先拒危险特征，再做规范化）：
+      1. 类型与空值
+      2. NUL 字符（截断攻击）
+      3. Windows 盘符（含 `C:` 绝对与 `Z:` 相对两种）
+      4. Windows 根相对 / UNC / 设备路径（`root` 非空，或扩展长度/设备命名空间前缀）
+      5. POSIX 绝对路径
+      6. 规范化后是否逃出根（`..` 穿越）
+
+    ★ 为什么不能只靠 `PureWindowsPath.is_absolute()`：
+      `PureWindowsPath("Z:relative.pdf").is_absolute()` 是 **False**
+      （有 drive 无 root，属"盘符相对路径"，可逃到当前盘任意位置）；
+      `PureWindowsPath(r"\\?\C:\x").is_absolute()` 也可能是 False。
+      因此必须显式检查 `drive` / `root` 与设备前缀。
+
+    Args:
+        relative_path: 数据库中的存储相对路径（如 `documents/ab/xxx.pdf`）。
+
+    Raises:
+        ValidationFailedError: 路径非法。
+    """
+    if not isinstance(relative_path, str) or not relative_path:
+        raise _reject_path("empty_path")
+
+    # ---- 1. NUL 字符：底层 C API 会在此截断，可能绕过后续所有检查 ----
+    if _NUL in relative_path:
+        raise _reject_path("nul_byte")
+
+    # ---- 2. Windows 设备路径前缀（`\\?\` 扩展长度、`\\.\` 设备命名空间）----
+    #   ★ 必须先于其它判断：`\\?\C:\x` 的 drive 解析结果不可靠。
+    if relative_path.startswith(("\\\\?\\", "\\\\.\\", "//?/", "//./")):
+        raise _reject_path("windows_device_path")
+
+    win = PureWindowsPath(relative_path)
+
+    # ---- 3. 任何盘符都拒绝 ----
+    #   覆盖 `C:\x`（绝对）、`C:/x`（正斜杠绝对）、`Z:relative.pdf`（盘符相对）。
+    #   盘符相对路径虽 is_absolute()==False，但会解析到"当前盘"的任意位置。
+    if win.drive:
+        raise _reject_path("windows_drive")
+
+    # ---- 4. Windows 根相对路径（`\evil.pdf`、`/evil.pdf`）与 UNC ----
+    #   UNC（`\\server\share\x`）的 drive 是 `\\server\share`，已被第 3 步拒绝；
+    #   此处兜住"只有 root 没有 drive"的根相对路径。
+    if win.root:
+        raise _reject_path("windows_root_relative")
+
+    # ---- 5. POSIX 绝对路径（`/etc/passwd`）----
+    #   ★ 与第 4 步重叠但语义不同：第 4 步用 Windows 语义，这里用 POSIX 语义。
+    #     两者都判，确保在任一平台上都拒绝。
+    if PurePosixPath(relative_path).is_absolute():
+        raise _reject_path("posix_absolute")
+
+    # ---- 6. 规范化后不得逃出根（`..` 穿越）----
+    #   ★ 用 POSIX 语义规范化：存储相对路径的**规范分隔符是 `/`**
+    #     （见 `storage_relative_path`），不受宿主平台影响。
+    #   ★ 反斜杠构造的穿越（`a\..\..\x`）已由第 3/4 步拦截（win.root 非空时拒绝），
+    #     但纯反斜杠相对形式（如 `a\..\b`）在 Windows 上等价于 `a/../b`，
+    #     因此这里把反斜杠统一视为分隔符后再规范化。
+    normalized_input = relative_path.replace("\\", "/")
+    parts: list[str] = []
+    for segment in PurePosixPath(normalized_input).parts:
+        if segment in ("", "."):
+            continue
+        if segment == "..":
+            if not parts:
+                # 试图上溯到根之上
+                raise _reject_path("path_traversal")
+            parts.pop()
+            continue
+        parts.append(segment)
+    if not parts:
+        raise _reject_path("empty_path")
+
+
 def resolve_storage_path(storage_root: Path, relative_path: str) -> Path:
     """把数据库中的相对路径解析为绝对路径，并做路径穿越校验。
 
     ★ 必须校验：数据库内容也可能被污染（如人工改库、迁移脚本错误）。
       只要最终路径逃出 `storage_root`，一律拒绝。
 
+    ★ 跨平台一致性（阶段六修复）：
+      先调用 `validate_storage_relative_path` 做**平台无关**的字符级校验，
+      再用宿主平台的 `Path` 做物理解析与根目录包含性复核（含符号链接）。
+      两层缺一不可：
+        - 字符级校验保证"同一输入在任何平台都得到同一判定"
+        - 物理校验保证"即使字符级校验漏判，也不会真的读写根外文件"
+
     Args:
         storage_root: 存储根目录（如 `backend/storage`）。
         relative_path: 数据库中的相对路径。
 
     Returns:
-        绝对路径。
+        绝对路径（已 `resolve()`，符号链接已展开）。
 
     Raises:
         ValidationFailedError: 路径非法或逃出根目录。
     """
+    validate_storage_relative_path(relative_path)
+
     root = Path(storage_root).resolve()
     candidate = (root / relative_path).resolve()
     try:
         candidate.relative_to(root)
     except ValueError as exc:
-        raise ValidationFailedError("文件路径非法", details={"reason": "path_traversal"}) from exc
+        raise _reject_path("path_traversal") from exc
     return candidate
 
 
@@ -421,4 +527,5 @@ __all__ = [
     "sha256_of_stream",
     "storage_relative_path",
     "validate_magic",
+    "validate_storage_relative_path",
 ]

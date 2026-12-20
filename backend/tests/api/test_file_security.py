@@ -34,6 +34,7 @@ from app.utils.files import (
     sanitize_filename,
     storage_relative_path,
     validate_magic,
+    validate_storage_relative_path,
 )
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -105,15 +106,29 @@ class TestPathTraversal:
             resolve_storage_path(tmp_path, str(absolute))
 
     def test_windows_drive_path_rejected(self, tmp_path: Path) -> None:
-        """★ Windows 盘符路径被拒绝。"""
+        """★ Windows 盘符路径被拒绝（**跨平台一致**）。
+
+        ★ 阶段六跨平台修复：
+          原实现依赖宿主平台的 `Path` 语义——在 Windows 上 `C:\\evil.pdf`
+          是绝对路径会逃出根目录被拒；但在 Linux 上它只是一个含冒号的
+          **普通文件名**，规范化后仍在根内，因此不报错，导致 CI 失败。
+          修复后由 `validate_storage_relative_path` 做平台无关校验，
+          两种平台都必须拒绝。
+        """
         for bad in ("C:\\evil.pdf", "C:/evil.pdf", "Z:relative.pdf"):
             with pytest.raises(ValidationFailedError):
                 resolve_storage_path(tmp_path, bad)
+            # 字符级校验函数本身也必须拒绝（不依赖文件系统）
+            with pytest.raises(ValidationFailedError):
+                validate_storage_relative_path(bad)
 
     def test_unc_path_rejected(self, tmp_path: Path) -> None:
-        """★ UNC 路径被拒绝。"""
-        with pytest.raises(ValidationFailedError):
-            resolve_storage_path(tmp_path, "\\\\server\\share\\evil.pdf")
+        """★ UNC 路径被拒绝（**跨平台一致**）。"""
+        for bad in ("\\\\server\\share\\evil.pdf", "//server/share/evil.pdf"):
+            with pytest.raises(ValidationFailedError):
+                resolve_storage_path(tmp_path, bad)
+            with pytest.raises(ValidationFailedError):
+                validate_storage_relative_path(bad)
 
     def test_nested_traversal_rejected(self, tmp_path: Path) -> None:
         """★ 多层 `../` 被拒绝。"""
@@ -130,6 +145,171 @@ class TestPathTraversal:
         """
         resolved = resolve_storage_path(tmp_path, "documents/../outside.pdf")
         assert resolved.is_relative_to(tmp_path.resolve())
+
+
+class TestCrossPlatformPathSafety:
+    """★ 跨平台统一路径安全规则（阶段六 CI 修复新增）。
+
+    ★ 设计目标：
+      存储相对路径的安全判定**必须与宿主操作系统无关**。
+      Windows、Linux、后续 Docker 环境对同一输入应得到同一结论。
+
+    ★ 为什么这些测试**不加平台跳过**：
+      项目要求"不得通过跳过测试获得绿色 CI"。
+      这些用例只调用纯字符串校验函数 `validate_storage_relative_path`，
+      不依赖文件系统语义，因此**在任何平台都必须通过**。
+    """
+
+    @pytest.mark.parametrize(
+        ("bad", "reason"),
+        [
+            # ---- Windows 绝对盘符路径 ----
+            ("C:\\evil.pdf", "windows_drive"),
+            ("C:\\", "windows_drive"),
+            ("D:\\storage\\x.pdf", "windows_drive"),
+            # ---- Windows 正斜杠盘符路径 ----
+            ("C:/evil.pdf", "windows_drive"),
+            ("C:/", "windows_drive"),
+            # ---- Windows 盘符相对路径（is_absolute() 为 False，极易漏判）----
+            ("Z:relative.pdf", "windows_drive"),
+            ("c:../outside.pdf", "windows_drive"),
+            # ---- UNC 路径 ----
+            ("\\\\server\\share\\evil.pdf", "windows_drive"),
+            ("//server/share/evil.pdf", "windows_drive"),
+            # ---- Windows 根相对路径 ----
+            ("\\evil.pdf", "windows_root_relative"),
+            ("/evil.pdf", "windows_root_relative"),
+            ("\\..\\outside.pdf", "windows_root_relative"),
+            # ---- Windows 设备路径 / 扩展长度前缀 ----
+            ("\\\\?\\C:\\evil.pdf", "windows_device_path"),
+            ("\\\\?\\UNC\\server\\share\\x.pdf", "windows_device_path"),
+            ("\\\\.\\PhysicalDrive0", "windows_device_path"),
+            ("//?/C:/evil.pdf", "windows_device_path"),
+            ("//./PhysicalDrive0", "windows_device_path"),
+            # ---- POSIX 绝对路径 ----
+            ("/etc/passwd", "windows_root_relative"),
+            ("/var/lib/x.pdf", "windows_root_relative"),
+            # ---- 目录穿越（正斜杠 / 反斜杠 / 混合）----
+            ("../outside.pdf", "path_traversal"),
+            ("../../etc/passwd", "path_traversal"),
+            ("a/b/../../../../outside.pdf", "path_traversal"),
+            ("a\\..\\..\\outside.pdf", "path_traversal"),
+            ("a/b\\../..\\../outside.pdf", "path_traversal"),
+            ("..", "path_traversal"),
+            # ---- NUL 字符（底层 C API 截断攻击）----
+            ("file\x00.pdf", "nul_byte"),
+            ("documents/\x00../outside.pdf", "nul_byte"),
+            # ---- 空值 ----
+            ("", "empty_path"),
+            (".", "empty_path"),
+            ("./", "empty_path"),
+        ],
+    )
+    def test_illegal_paths_rejected(self, bad: str, reason: str) -> None:
+        """★ 所有非法路径在**任何平台**都必须被拒绝，且原因码正确。"""
+        with pytest.raises(ValidationFailedError) as exc_info:
+            validate_storage_relative_path(bad)
+        assert exc_info.value.details is not None
+        assert exc_info.value.details.get("reason") == reason, (
+            f"{bad!r} 的拒绝原因应为 {reason}，实际 {exc_info.value.details}"
+        )
+
+    @pytest.mark.parametrize(
+        "good",
+        [
+            # ---- 合法内容寻址路径（数据库真实格式）----
+            "documents/ab/" + "a" * 64 + ".pdf",
+            "documents/00/" + "0" * 64 + ".docx",
+            "documents/ff/" + "f" * 64 + ".md",
+            "documents/1a/" + "1" * 64 + ".txt",
+            # ---- 合法嵌套相对路径 ----
+            "documents/ab/x.pdf",
+            "a/b/c/d.txt",
+            "documents/../outside.pdf",
+            "documents/ab/./x.pdf",
+            # ---- 合法中文路径 ----
+            "文档/中文名.pdf",
+            "documents/ab/中文 名称.docx",
+            "资料/2024-2025学年/高等数学/讲义.pdf",
+            # ---- 含空格与常见符号 ----
+            "documents/ab/my file (1).pdf",
+            "documents/ab/x_y-z.md",
+        ],
+    )
+    def test_legal_paths_accepted(self, good: str) -> None:
+        """★ 合法路径不得被误拒（中文、空格、内容寻址、内部 `..`）。"""
+        validate_storage_relative_path(good)
+
+    def test_content_addressed_path_accepted(self) -> None:
+        """★ 真实内容寻址路径必须通过（防止修复破坏现有存储契约）。"""
+        sha = hashlib.sha256(b"real content").hexdigest()
+        for ext in ("pdf", "docx", "md", "txt"):
+            rel = storage_relative_path(sha, ext)
+            validate_storage_relative_path(rel)
+            assert rel == f"documents/{sha[:2]}/{sha}.{ext}"
+
+    def test_platform_independent_same_result(self) -> None:
+        """★ 同一输入在 Windows 与 POSIX 语义下结论必须一致。
+
+        ★ 这是本次 CI 失败的**直接回归测试**：
+          修复前，`C:\\evil.pdf` 在 Windows 上被拒、在 Linux 上被放行。
+        """
+        from pathlib import PurePosixPath, PureWindowsPath
+
+        # 这些输入在两种纯路径语义下都"不是绝对路径"或"难以判定"，
+        # 因此不能只依赖 is_absolute()，必须由显式规则拒绝。
+        tricky = [
+            "C:\\evil.pdf",
+            "Z:relative.pdf",
+            "\\evil.pdf",
+            "\\\\server\\share\\x.pdf",
+            "\\\\?\\C:\\evil.pdf",
+        ]
+        for bad in tricky:
+            win_abs = PureWindowsPath(bad).is_absolute()
+            posix_abs = PurePosixPath(bad).is_absolute()
+            # 前提断言：证明"仅靠 is_absolute 不足以判定"
+            assert not (win_abs and posix_abs), (
+                f"{bad!r} 在两种语义下都是绝对路径，该用例无法证明修复必要性"
+            )
+            # 核心断言：无论平台语义如何，我们的校验都必须拒绝
+            with pytest.raises(ValidationFailedError):
+                validate_storage_relative_path(bad)
+
+    def test_resolver_still_guards_storage_root(self, tmp_path: Path) -> None:
+        """★ 保留原有存储根目录包含性检查（字符校验之外的第二层）。"""
+        # 合法路径解析后必须在根内
+        ok = resolve_storage_path(tmp_path, "documents/ab/x.pdf")
+        assert ok.is_relative_to(tmp_path.resolve())
+
+        # 逃逸路径必须被拒绝
+        with pytest.raises(ValidationFailedError):
+            resolve_storage_path(tmp_path, "../../../etc/passwd")
+
+    def test_no_platform_skip_markers(self) -> None:
+        """★ 本测试类**不得**含平台跳过标记（防止用跳过换绿色 CI）。"""
+        import sys
+
+        # ★ 通过 pytest 自身的标记元数据检查（而非源码文本匹配，
+        #   否则会匹配到断言里的字面量本身）。
+        cls_mark = getattr(type(self), "pytestmark", [])
+        for mark in cls_mark:
+            assert mark.name not in ("skip", "skipif"), (
+                f"测试类含 {mark.name} 标记，违反本轮修复原则"
+            )
+
+        # 逐个测试函数检查其 pytestmark
+        for name in dir(type(self)):
+            if not name.startswith("test_"):
+                continue
+            method = getattr(type(self), name)
+            for mark in getattr(method, "pytestmark", []):
+                assert mark.name not in ("skip", "skipif"), (
+                    f"{name} 含 {mark.name} 标记，违反本轮修复原则"
+                )
+
+        # 当前平台确实在执行（不是被整体跳过）
+        assert sys.platform in ("win32", "linux", "darwin")
 
 
 class TestFilenameSanitization:
