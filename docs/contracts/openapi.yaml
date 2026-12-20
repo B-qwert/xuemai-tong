@@ -1029,12 +1029,27 @@ paths:
           required: true
           schema:
             type: string
-            enum: [semester, course, concept, document]
+            enum: [semester, course, concept, document, overview]
+          description: |
+            图谱根节点类型。
+
+            - `semester` / `course` / `concept` / `document`：以该实体为根展开子图
+            - `overview`：**全局概览**（★ 阶段六新增）。
+              此时 `root_id` 被忽略，返回用户全部资料的汇总骨架。
+
+            ★ 为什么需要 `overview`：
+              原契约强制要求 `root_type` + `root_id`，导致前端"知识脉络"首页
+              （尚无选中节点）**无法调用**该接口，只能拿第一个课程冒充全局视图——
+              这是错误的产品行为。`overview` 明确表达"全局视图"语义。
         - name: root_id
           in: query
-          required: true
+          required: false
           schema:
-            type: string
+            type: [string, 'null']
+          description: |
+            根节点 ID。
+            ★ `root_type=overview` 时**必须省略或传 null**；
+              其他类型时**必须提供**（条件必填，OpenAPI 无法表达，由服务端校验）。
         - name: depth
           in: query
           schema:
@@ -2322,7 +2337,12 @@ components:
           required: [version_id, task_type, attempt, created_at]
           properties:
             version_id: {type: string}
-            document_id: {type: string}
+            document_id:
+              type: [string, 'null']
+              description: |
+                所属文档 ID。
+                ★ 可为 null：`reindex` 等任务可能只带 `version_id`，
+                  实现层 `TaskOut.document_id` 允许为空（见阶段六契约修订）。
             task_type:
               $ref: '#/components/schemas/TaskType'
             attempt:
@@ -2577,25 +2597,33 @@ components:
         chunk_id:
           type: [string, 'null']
         document:
-          type: object
+          type: [object, 'null']
+          description: |
+            来源文档。
+            ★ 可为 null：文档被**硬删除**后，`citations.document_id` 被外键
+              `ON DELETE SET NULL` 置空，此时引用快照仍保留（`document_title` 等），
+              但不再指向任何文档。前端必须处理 null，不得假设一定存在。
           properties:
             id: {type: string}
             title: {type: string}
             doc_type:
               $ref: '#/components/schemas/DocType'
         version:
-          type: object
+          type: [object, 'null']
+          description: 来源版本。★ 可为 null（同 `document`，硬删除后被置空）。
           properties:
             id: {type: string}
             version_no: {type: integer}
             file_ext: {type: string}
         semester:
-          type: object
+          type: [object, 'null']
+          description: 所属学期。★ 可为 null（学期被删除时置空）。
           properties:
             id: {type: string}
             name: {type: string}
         course:
-          type: object
+          type: [object, 'null']
+          description: 所属课程。★ 可为 null（课程被删除时置空）。
           properties:
             id: {type: string}
             name: {type: string}
@@ -2616,11 +2644,36 @@ components:
             历史引用可能为 null（早期数据无此字段）。
         is_valid:
           type: boolean
+          description: |
+            证据是否仍然有效（来源块/版本仍存在且可用）。
+            ★ 语义边界：`is_valid=true` 只表示"引用 ID 合法且来源仍可用"，
+              **不表示**内容在语义上支持该结论。
+              语义核验状态见 `semantic_support`。
         file_available:
           type: boolean
+          description: |
+            原始文件当前是否可下载。
+            ★ 与 `is_valid` **分别表达**：
+              - `is_valid=false` + `file_available=false`：来源已删，文件也没了
+              - `is_valid=false` + `file_available=true`：来源块已删，但原文件仍可下载
+              - `is_valid=true` + `file_available=true`：完全可用
         file_url:
           type: [string, 'null']
           description: 文件预览 URL，前端拼接 `#page=N` 跳转
+        semantic_support:
+          type: string
+          enum: [not_checked]
+          default: not_checked
+          description: |
+            **语义支持状态**（★ 阶段六新增，对齐 `app/services/knowledge_ports.py`）。
+
+            - `not_checked`：**尚未做语义核验**（当前唯一取值）。
+
+            ★ 关键约束（AGENTS.md §2.6）：
+              **引用合法性 ≠ 语义支持**。引用 ID 合法、`is_valid=true`
+              都**不代表**内容真的支持该结论。
+              在实现真实语义核验前，本字段**必须**恒为 `not_checked`，
+              **禁止**宣称"已核验""可信""已证实"。
         created_at:
           type: string
           format: date-time
@@ -2670,6 +2723,62 @@ components:
         created_at:
           type: string
           format: date-time
+        citation_status:
+          type: [string, 'null']
+          enum: [none, valid, invalid, mixed, null]
+          description: |
+            **引用合法性状态**（★ 阶段六新增，对齐 `app/agent/minimal_agent.py`）。
+
+            - `none`：回答中无引用标记
+            - `valid`：全部引用 ID 合法
+            - `invalid`：全部引用 ID 非法（该回答**必须**被拒绝）
+            - `mixed`：部分合法（**必须**安全降级，不得标记 completed）
+            - `null`：历史数据或非问答消息
+
+            ★ 与 `semantic_support` **分开表达**：
+              本字段只说明"引用 ID 是否合法"，不说明"内容是否被语义支持"。
+          default: null
+        semantic_support:
+          type: [string, 'null']
+          enum: [not_checked, null]
+          description: |
+            **语义支持状态**（★ 阶段六新增）。
+
+            - `not_checked`：尚未做语义核验（**当前唯一取值**）
+            - `null`：历史数据或非问答消息
+
+            ★ 硬约束（AGENTS.md §2.6）：引用合法性 ≠ 语义支持。
+              在实现真实语义核验前**禁止**取其他值。
+          default: null
+        evidence_supported:
+          type: [boolean, 'null']
+          description: |
+            是否有**证据支撑**该回答（★ 阶段六新增）。
+
+            ★ 语义边界：`true` 表示"检索到了证据且引用合法"，
+              **不等于**"事实已核验"——后者需要 `semantic_support != not_checked`，
+              当前不具备该能力。
+          default: null
+        invalid_citations:
+          type: array
+          items: {type: string}
+          description: |
+            非法的引用 ID 列表（★ 阶段六新增）。
+            ★ 这些 ID **不得**出现在用户可见正文中（INV-1）。
+          default: []
+        degraded_reason:
+          type: [string, 'null']
+          description: |
+            降级原因（★ 阶段六新增）。可能取值：
+
+            - `fallback_invalid_citations`：全部引用非法，拒绝该回答
+            - `fallback_mixed_citations`：部分引用非法，安全降级
+            - `fallback_uncited_answer`：有证据但无引用，安全降级
+            - `fallback_no_evidence`：检索无足够证据
+            - `null`：未降级
+
+            ★ 降级回答**不得**标记为 `completed`。
+          default: null
         citations:
           type: array
           items:
@@ -2906,8 +3015,10 @@ components:
           properties:
             root_type:
               type: string
-              enum: [semester, course, concept, document]
-            root_id: {type: string}
+              enum: [semester, course, concept, document, overview]
+            root_id:
+              type: [string, 'null']
+              description: 根节点 ID；`root_type=overview` 时为 null。
             depth: {type: integer}
             node_count: {type: integer}
             edge_count: {type: integer}
@@ -3295,7 +3406,7 @@ components:
         data: {"highlight_ids":["cpt_9f3a2b1c","doc_010","doc_025"],"mode":"highlight"}
 
         event: citation
-        data: {"citation_index":1,"citation_id":"cit_01HQ0000000000000000001","document_title":"最优化方法讲义","semester_name":"2024-2025学年第一学期","course_name":"最优化方法","page_no":18,"quote":"梯度下降法是最基础的一阶迭代优化方法...","relevance":"high"}
+        data: {"citation_index":1,"citation_id":"cit_01HQ0000000000000000001","document_title":"最优化方法讲义","semester_name":"2024-2025学年第一学期","course_name":"最优化方法","page_no":18,"quote":"梯度下降法是最基础的一阶迭代优化方法...","relevance":"high","is_valid":true,"file_available":true,"semantic_support":"not_checked"}
 
         event: answer_delta
         data: {"delta":"根据你的资料，梯度下降最早出现在"}
@@ -3304,4 +3415,10 @@ components:
         data: {"delta":"2024-2025学年第一学期的《最优化方法》课程[1]。"}
 
         event: done
-        data: {"run_id":"run_01HQ0000000000000000001","message_id":"msg_01HQ0000000000000000002","status":"succeeded","total_latency_ms":8420,"total_tokens":3120,"tool_call_count":1,"degraded":false}
+        data: {"run_id":"run_01HQ0000000000000000001","message_id":"msg_01HQ0000000000000000002","status":"succeeded","total_latency_ms":8420,"total_tokens":3120,"tool_call_count":1,"degraded":false,"citation_status":"valid","semantic_support":"not_checked"}
+
+        # ★ 阶段六新增：`error` 事件（流中途出错时发送，随后关闭流）
+        #   - 出现 `error` 后**不得**再发 `done`
+        #   - 错误体与同步接口的统一错误信封一致（error.code/message/details/request_id）
+        event: error
+        data: {"error":{"code":"EMBEDDING_MODEL_UNAVAILABLE","message":"向量模型服务不可用","details":null,"request_id":"req_01HQ0000000000000000003"}}

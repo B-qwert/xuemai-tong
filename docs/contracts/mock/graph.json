@@ -210,8 +210,8 @@
       {
         "data": {
           "id": "rel_e007",
-          "source": "cpt_5a6b7c8d9e0f1a2b",
-          "target": "cpt_9f3a2b1c4d5e6f70",
+          "source": "cpt_9f3a2b1c4d5e6f70",
+          "target": "cpt_5a6b7c8d9e0f1a2b",
           "label": "前置知识",
           "type": "prerequisite_of",
           "confidence": 0.85,

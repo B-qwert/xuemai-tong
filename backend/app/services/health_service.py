@@ -31,6 +31,7 @@ from typing import Any
 
 from app.core.config import BACKEND_DIR, settings
 from app.core.logging import get_logger
+from app.core.schema_check import CORE_TABLES
 from app.schemas.health import (
     ComponentState,
     DatabaseStatus,
@@ -53,17 +54,15 @@ VECTOR_TIMEOUT = 3.0
 OLLAMA_TIMEOUT = 3.0
 LLM_TIMEOUT = 1.0
 
-# ★ 阶段五：业务表尚未实现，因此 initialized 的判定基准是"关键表齐全"。
-#   当前 0 张表 → initialized=False（诚实状态）。
-REQUIRED_TABLES: dict[str, set[str]] = {
-    # 表名 -> 必须存在的列（子集校验）
-    "users": {"id", "created_at"},
-    "semesters": {"id", "user_id", "name"},
-    "courses": {"id", "user_id", "semester_id", "name"},
-    "documents": {"id", "user_id", "course_id", "title"},
-    "document_versions": {"id", "document_id", "status"},
-    "chunks": {"id", "document_version_id", "content"},
-}
+# ★ initialized 的判定基准是"6 张核心表及其关键列齐全"（H-01），
+#   不要求 18 张表全部存在——这样局部迁移未跑完时也能给出可诊断的结论。
+#   阶段六已建 18 张表，本集合是它们的子集，因此正常初始化后必为 True。
+#
+# ★ 唯一来源：本常量直接引用 `app.core.schema_check.CORE_TABLES`，
+#   避免"健康检查的列名"与"结构检查的列名"各写一份而再次漂移
+#   （历史上曾把 `version_id` 误写成 `document_version_id`）。
+#   18 张表的完整检查见 `schema_check.evaluate_schema()` 的 L3 层。
+REQUIRED_TABLES: dict[str, set[str]] = CORE_TABLES
 
 # ★ Embedding 验证记录（由阶段五验证脚本写入；不存在则视为"未实测"）
 EMBEDDING_VERIFY_FILE = BACKEND_DIR / "data" / ".embedding_verified.json"
