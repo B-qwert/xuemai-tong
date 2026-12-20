@@ -1,1 +1,105 @@
-"""parsers 包。"""
+"""parsers 包：统一文档解析、文本清洗与文件版本识别入口。"""
+
+from __future__ import annotations
+
+from app.parsers.base import (
+    BaseParser,
+    FileTooLargeError,
+    FileType,
+    ParseBinaryError,
+    ParsedDocument,
+    ParsedParagraph,
+    ParsedWarning,
+    ParseEmptyError,
+    ParseEncodingError,
+    ParseEncryptedError,
+    ParseError,
+    ParseFailedError,
+    ParseFormatMismatchError,
+    ParseNoTextLayerError,
+    UnsupportedFormatError,
+)
+from app.parsers.cleaner import (
+    CleanedDocument,
+    CleaningStats,
+    CleanResult,
+    clean_document,
+    clean_paragraph,
+    clean_text,
+    detect_repeated_page_lines,
+    is_page_number_line,
+    strip_page_noise,
+)
+from app.parsers.docx_parser import DocxParser
+from app.parsers.markdown_parser import MarkdownParser
+from app.parsers.pdf_parser import PdfParser
+from app.parsers.registry import (
+    DEFAULT_MAX_UPLOAD_BYTES,
+    EXTENSION_TO_TYPE,
+    ParserRegistry,
+    detect_file_type,
+    normalize_extension,
+    parse,
+    parse_bytes,
+    parse_file,
+)
+from app.parsers.text_parser import TextParser
+from app.parsers.versioning import (
+    CompareResult,
+    DetectionReport,
+    FileRecord,
+    compare_records,
+    detect_version_relations,
+    extract_version_marker,
+    normalize_file_name,
+    sha256_bytes,
+    sha256_stream,
+)
+
+__all__ = [
+    "DEFAULT_MAX_UPLOAD_BYTES",
+    "EXTENSION_TO_TYPE",
+    "BaseParser",
+    "CleanResult",
+    "CleanedDocument",
+    "CleaningStats",
+    "CompareResult",
+    "DetectionReport",
+    "DocxParser",
+    "FileRecord",
+    "FileTooLargeError",
+    "FileType",
+    "MarkdownParser",
+    "ParseBinaryError",
+    "ParseEmptyError",
+    "ParseEncodingError",
+    "ParseEncryptedError",
+    "ParseError",
+    "ParseFailedError",
+    "ParseFormatMismatchError",
+    "ParseNoTextLayerError",
+    "ParsedDocument",
+    "ParsedParagraph",
+    "ParsedWarning",
+    "ParserRegistry",
+    "PdfParser",
+    "TextParser",
+    "UnsupportedFormatError",
+    "clean_document",
+    "clean_paragraph",
+    "clean_text",
+    "compare_records",
+    "detect_file_type",
+    "detect_repeated_page_lines",
+    "detect_version_relations",
+    "extract_version_marker",
+    "is_page_number_line",
+    "normalize_extension",
+    "normalize_file_name",
+    "parse",
+    "parse_bytes",
+    "parse_file",
+    "sha256_bytes",
+    "sha256_stream",
+    "strip_page_noise",
+]
