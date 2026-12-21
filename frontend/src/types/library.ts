@@ -82,6 +82,17 @@ export interface DocumentVersionSummary {
   error_message?: string | null;
   created_at: ISODateTime;
   ready_at?: ISODateTime | null;
+  /**
+   * 该版本**自己**当前处理任务的状态；无任务记录时为 `null`/缺失。
+   *
+   * ★ 阶段六发布前新增（最小兼容方案）：
+   *   `status` 只描述版本所处阶段，无法区分"正在分块"与"分块已完成、
+   *   等待建立索引"。阶段六不做真实 embedding，版本会停在 `chunking`，
+   *   前端必须结合本字段才能正确展示（见 `docStatusDisplay()`）。
+   *
+   *   只反映本版本的任务，不使用其他版本的历史任务。
+   */
+  current_task_status?: TaskStatus | null;
 }
 
 export interface DocumentListItem {

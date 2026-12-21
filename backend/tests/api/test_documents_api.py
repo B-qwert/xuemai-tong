@@ -740,7 +740,23 @@ class TestDelete:
     def test_hard_delete_removes_chunks_and_versions(
         self, api_client: TestClient, db_engine: object
     ) -> None:
-        """`hard=true` 删除版本记录与原始文件。"""
+        """`hard=true` 删除版本记录；原始文件**保留**（在线路径不 unlink）。
+
+        ★★ 总协调授权的安全策略调整（不是放宽断言）★★
+
+          原断言："`hard=true` 删除版本记录与原始文件"（`assert not stored.exists()`）。
+          新策略：阶段六优先保证原始文件安全，在线业务请求路径**禁止**执行
+                  无法证明安全的物理 unlink。文件作为可识别孤儿保留，
+                  由离线工具 `scripts/cleanup_orphans.py` 在服务停止后清理。
+
+          原因（详见 `app/services/deferred_cleanup.py` 模块 docstring）：
+            - 重新查引用之后、实际 unlink 之前，相同内容上传仍可能建立新引用
+              （内容寻址 → 同一物理路径，无互斥）；
+            - 取消/删除任务记录不能证明已运行的 worker 停止访问文件；
+            - SQLite 与文件系统无跨存储事务。
+
+          新断言：数据库记录（版本）**确实**删除 + 原始文件**保留**。
+        """
         from app.core.config import settings
         from app.models import DocumentVersion
         from sqlalchemy.orm import Session
@@ -761,7 +777,8 @@ class TestDelete:
             api_client.delete(f"{DOCUMENTS}/{document_id}", params={"hard": True}).status_code
             == 204
         )
-        assert not stored.exists()
+        # ★ 在线路径不删除物理文件（总协调安全策略）
+        assert stored.exists(), "在线删除路径不得 unlink 原始文件"
 
         session = Session(bind=db_engine)  # type: ignore[arg-type]
         try:

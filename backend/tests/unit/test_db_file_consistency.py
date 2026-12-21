@@ -224,13 +224,23 @@ class TestFileDeletionFailure:
         assert db_session.get(Document, document_id) is None
 
     def test_orphan_file_after_hard_delete_is_acceptable(self, db_session: Session) -> None:
-        """★ 硬删除后文件被删（正常路径，★ 阶段六：提交后清理）。
+        """★ 硬删除后物理文件**保留**为可识别孤儿（在线路径不 unlink）。
 
-        注意：若同一内容被多份文档引用，删其中一份会删掉共用文件——
-        这是内容寻址的**已知副作用**。本测试记录当前行为。
+        ★★ 总协调授权的安全策略调整（不是放宽断言）★★
 
-        ★ 阶段六变更：文件删除推迟到**事务提交之后**。
-          未提交时文件必须仍在（这是"提交失败不丢文件"的保证）。
+          原预期："硬删除后（提交后清理）文件被删掉"。
+          新策略："在线业务请求路径**禁止**执行无法证明安全的物理 unlink"，
+                  文件作为**可识别孤儿**保留，由离线工具在服务停止后清理。
+
+          原因（详见 `app/services/deferred_cleanup.py` 模块 docstring）：
+            - 重新查引用之后、实际 unlink 之前，相同内容上传仍可能建立新引用；
+            - 取消/删除任务记录不能证明已运行的 worker 停止访问文件；
+            - SQLite 与文件系统无跨存储事务。
+
+          断言因此从"文件必须消失"改为：
+            1. 数据库记录**确实**被删除（删除逻辑本身生效）；
+            2. 物理文件**保留**（安全优先）；
+            3. 文件被登记为待清理孤儿（可追踪、可后续安全清理）。
         """
         from app.services.deferred_cleanup import run_pending_cleanup
 
@@ -246,10 +256,17 @@ class TestFileDeletionFailure:
         # ★ 提交前：文件仍在（防止提交失败丢文件）
         assert stored.exists(), "提交前不得删除物理文件"
 
-        # ★ 提交后：文件被清理
         db_session.commit()
-        run_pending_cleanup(db_session)
-        assert not stored.exists(), "提交后应删掉文件"
+        report = run_pending_cleanup(db_session)
+
+        # 1. 数据库记录已删除
+        assert db_session.get(Document, document_id) is None
+        # 2. 物理文件保留
+        assert stored.exists(), "在线路径不得 unlink 物理文件（总协调安全策略）"
+        # 3. 已登记为待清理孤儿
+        assert report.deleted == []
+        recorded = report.retained + report.kept_referenced + report.kept_active_task
+        assert recorded, f"保留文件必须被登记，实际 report={report}"
 
 
 class TestDuplicateRace:

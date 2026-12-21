@@ -38,6 +38,26 @@ class DocumentVersionSummary(ApiModel):
     error_message: str | None = Field(default=None, description="已脱敏，不含文件路径")
     created_at: str
     ready_at: str | None = None
+    #: ★ 阶段六发布前新增（最小兼容方案）：
+    #: **该版本当前对应的处理任务状态**（`queued` / `running` / `succeeded` /
+    #: `failed` / `canceled`），无活跃或最近任务时为 `None`。
+    #:
+    #: 为什么需要：`status`（`pending`/`parsing`/`chunking`/`embedding`/`ready`/
+    #: `failed`）只描述**版本**所处的阶段，不区分"正在分块"与"分块已完成、
+    #: 等待阶段七建索引"。阶段六不做真实 embedding，版本会停在 `chunking`，
+    #: 若前端只看 `status` 就无法区分"处理中"与"已完成本阶段工作"。
+    #:
+    #: 取值只反映**该版本自己**的任务，不使用其他版本的历史成功任务，
+    #: 避免把旧版本的成功误判为当前版本已完成。
+    current_task_status: Literal["queued", "running", "succeeded", "failed", "canceled"] | None = (
+        Field(
+            default=None,
+            description=(
+                "该版本当前处理任务的状态；无任务时为 null。"
+                "仅代表本版本，不使用其他版本的历史任务。"
+            ),
+        )
+    )
 
 
 class DocumentListItem(ApiModel):

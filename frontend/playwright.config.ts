@@ -30,12 +30,14 @@ export default defineConfig({
   projects: [
     {
       name: 'mock',
-      testIgnore: /stage06-real\.spec\.ts/,
+      // Mock 组排除所有真实模式用例（含补充验证）
+      testIgnore: /stage06-real(-supp)?\.spec\.ts/,
       use: { baseURL: process.env.XUEMAI_E2E_BASE_URL ?? 'http://127.0.0.1:5174' },
     },
     {
       name: 'real',
-      testMatch: /stage06-real\.spec\.ts/,
+      // 真实组包含 stage06-real.spec.ts 与 stage06-real-supp.spec.ts
+      testMatch: /stage06-real(-supp)?\.spec\.ts/,
       use: { baseURL: process.env.XUEMAI_REAL_BASE_URL ?? 'http://127.0.0.1:5175' },
     },
   ],

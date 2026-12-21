@@ -324,8 +324,21 @@ class TestHardDeleteRemovesSource:
         )
         assert remaining == 0
 
-    def test_file_deleted(self, db_session: Session, tmp_path: Path) -> None:
-        """★ 原始文件被删除（★ 阶段六：提交后清理）。"""
+    def test_file_retained_online(self, db_session: Session, tmp_path: Path) -> None:
+        """★ 硬删除后原始文件**保留**（在线路径不 unlink）。
+
+        ★★ 总协调授权的安全策略调整（不是放宽断言）★★
+
+          原预期："提交后删除原始文件"。
+          新策略：阶段六优先保证原始文件安全，在线业务请求路径**禁止**执行
+                  无法证明安全的物理 unlink。文件作为可识别孤儿保留，
+                  由离线工具 `scripts/cleanup_orphans.py` 在服务停止后清理。
+
+          断言因此改为：
+            1. 数据库记录与引用快照处理正确（删除逻辑本身生效）；
+            2. 原始文件保留（安全优先）；
+            3. 文件被登记为待清理孤儿。
+        """
         from app.core.config import settings
         from app.services.deferred_cleanup import run_pending_cleanup
 
@@ -349,8 +362,16 @@ class TestHardDeleteRemovesSource:
         assert stored.exists(), "提交前不得删除原始文件"
 
         db_session.commit()
-        run_pending_cleanup(db_session)
-        assert not stored.exists(), "提交后应删除原始文件"
+        report = run_pending_cleanup(db_session)
+
+        # 1. 数据库记录已删除
+        assert db_session.get(Document, ids["document_id"]) is None
+        # 2. 原始文件保留
+        assert stored.exists(), "在线路径不得 unlink 原始文件（总协调安全策略）"
+        # 3. 已登记为待清理孤儿
+        assert report.deleted == []
+        recorded = report.retained + report.kept_referenced + report.kept_active_task
+        assert recorded, f"保留文件必须被登记，实际 report={report}"
 
     def test_download_after_hard_delete_404(self, db_session: Session) -> None:
         """★ 硬删除后下载 → 404。"""

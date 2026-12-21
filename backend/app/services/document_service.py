@@ -112,9 +112,19 @@ def _max_upload_bytes() -> int:
 
 
 def _version_summary(
-    version: DocumentVersion, *, include_sha: bool = False
+    version: DocumentVersion,
+    *,
+    include_sha: bool = False,
+    task_status: str | None = None,
 ) -> DocumentVersionSummary:
-    """把 ORM 版本转换为响应模型。"""
+    """把 ORM 版本转换为响应模型。
+
+    Args:
+        version: 版本 ORM 对象。
+        include_sha: 是否返回 sha256（仅创建响应需要）。
+        task_status: **该版本自己**的处理任务状态；由调用方批量查询后传入。
+            为 `None` 表示没有该版本的任务记录，前端应显示中性文案。
+    """
     return DocumentVersionSummary(
         id=version.id,
         version_no=version.version_no,
@@ -131,7 +141,51 @@ def _version_summary(
         error_message=version.error_message,
         created_at=version.created_at,
         ready_at=version.ready_at,
+        current_task_status=task_status,  # type: ignore[arg-type]
     )
+
+
+def _task_status_by_version(
+    session: Session, version_ids: list[str], *, user_id: str
+) -> dict[str, str]:
+    """批量查询每个版本**当前**处理任务的状态。
+
+    ★ 为什么需要：`DocumentVersion.status` 只描述版本所处阶段，不区分
+      "正在分块"与"分块已完成、等待阶段七建索引"。前端需要任务状态才能
+      正确展示（见 `schemas/document.py` 的 `current_task_status`）。
+
+    ★ 关键约束（总协调要求）：
+      - **只使用该版本自己的任务**，不使用其他版本的历史成功任务。
+      - 同一版本可能有多个历史任务；取**最新**的一个（按创建时间倒序）。
+      - 批量查询（一次 SQL），避免列表页 N+1。
+
+    Args:
+        session: 数据库会话。
+        version_ids: 版本 ID 列表。
+        user_id: 当前用户 ID（★ 必须过滤，见 03 §16.6.1 用户隔离要求）。
+            虽然 `version_ids` 已由上层（`_get_owned_document` 校验过的文档）
+            限定，但**不依赖上层正确性**是本项目的强制约定：
+            所有业务查询必须自带 `user_id` 过滤。
+
+    Returns:
+        `{version_id: task_status}`；没有任务的版本不出现在结果中。
+    """
+    if not version_ids:
+        return {}
+    rows = session.execute(
+        select(ProcessingTask.version_id, ProcessingTask.status, ProcessingTask.created_at)
+        .where(
+            ProcessingTask.version_id.in_(version_ids),
+            ProcessingTask.user_id == user_id,
+        )
+        .order_by(ProcessingTask.version_id, ProcessingTask.created_at.desc())
+    ).all()
+    result: dict[str, str] = {}
+    for version_id, status, _created_at in rows:
+        # 已按 created_at 倒序，每个版本第一次出现的即最新任务
+        if version_id not in result:
+            result[version_id] = status
+    return result
 
 
 def _document_list_item(
@@ -141,6 +195,7 @@ def _document_list_item(
     semester_id: str | None = None,
     semester_name: str | None = None,
     current_version: DocumentVersion | None = None,
+    current_version_task_status: str | None = None,
 ) -> DocumentListItem:
     """把 ORM 文档转换为列表项。"""
     return DocumentListItem(
@@ -154,7 +209,9 @@ def _document_list_item(
         description=document.description,
         version_count=document.version_count,
         current_version=(
-            _version_summary(current_version) if current_version is not None else None
+            _version_summary(current_version, task_status=current_version_task_status)
+            if current_version is not None
+            else None
         ),
         deleted_at=document.deleted_at,
         created_at=document.created_at,
@@ -300,17 +357,23 @@ def list_documents(
 
     context = _context_for_courses(session, list({row.course_id for row in rows}))
     current = _current_versions(session, [row.current_version_id or "" for row in rows])
+    # ★ 阶段六发布前：列表页也要能区分"正在分块"与"分块完成待建索引"
+    task_map = _task_status_by_version(session, [v.id for v in current.values()], user_id=user_id)
 
     items = []
     for row in rows:
         course_name, sem_id, sem_name = context.get(row.course_id, (None, None, None))
+        current_version = current.get(row.current_version_id or "")
         items.append(
             _document_list_item(
                 row,
                 course_name=course_name,
                 semester_id=sem_id,
                 semester_name=sem_name,
-                current_version=current.get(row.current_version_id or ""),
+                current_version=current_version,
+                current_version_task_status=(
+                    task_map.get(current_version.id) if current_version is not None else None
+                ),
             )
         )
     return Page.build(items, total=int(total), page=page, page_size=page_size)
@@ -364,17 +427,30 @@ def get_document(session: Session, *, user_id: str, document_id: str) -> Documen
     current = next(
         (version for version in versions if version.id == document.current_version_id), None
     )
+    # ★ 阶段六发布前：批量取"每个版本自己的"任务状态，供前端区分
+    #   "正在分块"与"分块已完成、待建立索引"。
+    _task_status_map = _task_status_by_version(session, [v.id for v in versions], user_id=user_id)
     base = _document_list_item(
         document,
         course_name=course_name,
         semester_id=semester_id,
         semester_name=semester_name,
         current_version=current,
+        # ★ 阶段六发布前修复：`current_version` 也必须带上任务状态。
+        #   否则详情页顶部状态会落到"待确认处理进度"兜底文案，
+        #   而"版本记录"标签页里同一版本却显示"分块完成，待建立索引"——
+        #   同一版本两处不一致，属真实 UI 缺陷。
+        current_version_task_status=(
+            _task_status_map.get(current.id) if current is not None else None
+        ),
     )
     return DocumentDetail(
         **base.model_dump(),
         current_version_id=document.current_version_id,
-        versions=[_version_summary(version) for version in versions],
+        versions=[
+            _version_summary(version, task_status=_task_status_map.get(version.id))
+            for version in versions
+        ],
         concept_count=int(concept_count),
         citation_count=int(citation_count),
     )
@@ -403,8 +479,9 @@ def list_versions(
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
+    task_map = _task_status_by_version(session, [row.id for row in rows], user_id=user_id)
     return VersionPage.build(
-        [_version_summary(row) for row in rows],
+        [_version_summary(row, task_status=task_map.get(row.id)) for row in rows],
         total=int(total),
         page=page,
         page_size=page_size,
@@ -939,14 +1016,21 @@ def delete_document(
         #      内容寻址意味着不同用户/不同资料可能有相同 `sha256`；
         #      原实现无条件删除，会误删他人仍在使用的文件（跨用户数据破坏）。
         #
-        # ★ 阶段六修复（文件删除安全）：**不再在此处删除物理文件**。
-        #   原实现在事务提交**之前**删文件，若随后 commit 失败：
-        #     - 数据库记录回滚恢复
-        #     - 但物理文件已永久消失
-        #     - 下载返回 410 FILE_MISSING，**永久无法恢复**
-        #   现改为：此处只**登记**待清理路径，由 `get_db()` 在 commit 成功
-        #   之后调用 `run_pending_cleanup()` 执行删除（含二次引用检查与
-        #   活跃任务检查，缓解 TOCTOU）。
+        # ★ 阶段六发布前安全策略（总协调最终决定）：**在线路径不删除物理文件**。
+        #
+        #   演进：
+        #     第一版：事务提交**前**删文件 → commit 失败则文件永久丢失（不可接受）。
+        #     第二版：提交后清理 + 重新查引用 + 查活跃任务 → 当时认为"缓解 TOCTOU"。
+        #     ★ 当前：第二版仍**不安全**，因为
+        #       (1) 重新查引用之后、实际 unlink 之前，相同内容上传仍可能建立新引用
+        #           （内容寻址 → 同一物理路径，无互斥）；
+        #       (2) 取消/删除任务记录不能证明已运行的 worker 停止访问文件；
+        #       (3) SQLite 与文件系统无跨存储事务。
+        #
+        #   因此：数据库记录照常删除（硬删除）、任务照常取消、引用快照保留，
+        #   但物理文件**有意保留**为可识别孤儿，由离线工具
+        #   `scripts/cleanup_orphans.py` 在**服务停止后**清理。
+        #   这里只把路径登记给 `deferred_cleanup`，由它记录到 CleanupReport。
         #   提交失败 → 登记被丢弃 → 文件从未被删 → 数据完整。
         for version in session.scalars(
             select(DocumentVersion).where(DocumentVersion.document_id == document.id)

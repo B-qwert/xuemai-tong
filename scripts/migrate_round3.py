@@ -17,7 +17,31 @@ cd backend
   - 不传 `--execute` 时默认**演练**（只读检测）。
   - 正式执行必须显式 `--execute` **且**提供 `--backup-dir`。
   - 归属无法确定时停止，不猜测、不丢弃记录。
-  - 单事务执行，失败自动回滚。
+
+  - 事务边界（阶段六发布前已实测复核）：
+      迁移在**单个显式事务**中执行（`isolation_level=None` +
+      `BEGIN IMMEDIATE` … `COMMIT`）。在该配置下 SQLite 的 DDL
+      （`ALTER/CREATE/DROP TABLE`）**是可回滚的**，已用
+      Python 3.12.10 / SQLite 3.49.1 实测验证。
+
+      ★ 此前"Python 3.12 sqlite3 执行 DDL 会隐式提交"的说法**不成立**，
+        已从代码与文档中删除。
+
+  - 备份兜底：失败发生在事务内 → `ROLLBACK` 恢复；
+      失败发生在 `COMMIT` **之后**的事后校验（行数 / integrity_check /
+      foreign_key_check），或进程在提交与校验之间崩溃 → 事务已结束，
+      无法回滚，此时**用迁移前备份整体恢复**（SQLite backup API）。
+      因此"迁移未成功" ⟺ "数据库仍是迁移前状态"。
+
+  ★★ 执行前提（强制）：必须在**无其他业务写入的安全维护条件**下运行。
+      - 后端服务已停止，没有请求在写库；
+      - 没有后台 worker 在运行；
+      - 没有其他进程持有该 SQLite 文件的写锁；
+      - 已在维护窗口内，并已生成迁移前备份。
+
+      `BEGIN IMMEDIATE` 的写锁能阻止迁移期间并发写入，但**不能**保证
+      迁移前读取一致、也不能保证迁移后业务语义正确。
+      写锁是必要条件，**不是**充分条件。
 """
 
 from __future__ import annotations

@@ -19,15 +19,35 @@ r"""孤儿文件识别与清理（第三轮 · 任务四）。
 ★ 同时识别"反向孤儿"（记录存在但文件缺失），这类**不自动修复**，
   只报告，因为无法凭空恢复文件内容。
 
+★★ 使用前提（强制，阶段六发布前明确）★★
+
+  本工具是**离线**清理手段。它与在线写入**没有互斥机制**，
+  因此 `--delete` 只能在以下条件下执行：
+
+    1. 后端服务**已停止**（`uvicorn` 进程已退出）；
+    2. 没有后台 worker 在运行；
+    3. 没有其他进程正在上传/写入该存储目录；
+    4. 已在维护窗口内。
+
+  为什么必须如此：
+    阶段六已**禁止**在在线业务请求路径执行物理 unlink
+    （见 `backend/app/services/deferred_cleanup.py`），因为
+    "查询引用 → unlink" 之间无法与并发上传互斥，且取消任务记录
+    不能证明已运行的 worker 停止访问文件。
+    离线工具同理——它安全的前提是**没有并发写入者**。
+
+  ★ 默认行为是只报告。在服务运行期间执行**只报告**模式是安全的，
+    但**不要**在服务运行期间加 `--delete`。
+
 用法：
 
 ```powershell
 cd backend
 
-# 1. 只报告（默认）
+# 1. 只报告（默认；服务运行期间也可安全执行）
 .\.venv\Scripts\python.exe ..\scripts\cleanup_orphans.py --db data\xuemai.db
 
-# 2. 真正删除（需显式 --delete）
+# 2. 真正删除（需显式 --delete；★ 必须先停止后端与 worker）
 .\.venv\Scripts\python.exe ..\scripts\cleanup_orphans.py --db data\xuemai.db --delete
 ```
 """

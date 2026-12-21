@@ -44,8 +44,9 @@ from pathlib import Path
 
 import pytest
 from app.core import constants as C
-from app.models import Course, Document, DocumentVersion, Semester
+from app.models import Chunk, Course, Document, DocumentVersion, Semester
 from app.services import document_service
+from app.services.deferred_cleanup import CleanupReport
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -108,17 +109,39 @@ def _upload(
     )
 
 
-def _commit_and_cleanup(session: Session) -> None:
-    """模拟 `get_db()` 的提交后行为：先 commit，再执行登记的文件清理。
+def _commit_and_cleanup(session: Session) -> CleanupReport:
+    """模拟 `get_db()` 的提交后行为：先 commit，再处理登记的待清理路径。
 
-    ★ 阶段六：物理文件删除被推迟到提交之后。
-      测试若要断言"文件已被删除"，必须先走这一步。
-      若只想断言"提交失败时文件保留"，则**不要**调用本函数（直接 rollback）。
+    ★ 阶段六发布前安全策略（总协调决定）：
+      在线路径**不再删除物理文件**，`run_pending_cleanup()` 只把路径
+      记录为"可识别孤儿"（`CleanupReport.retained`）。
+      因此测试不应再断言"文件已被删除"，而应断言
+      "文件被安全保留 + 被登记 + 数据库记录确实删除"。
+
+    Returns:
+        CleanupReport，供测试断言保留清单。
     """
     from app.services.deferred_cleanup import run_pending_cleanup
 
     session.commit()
-    run_pending_cleanup(session)
+    report: CleanupReport = run_pending_cleanup(session)
+    return report
+
+
+def _second_user(session: Session, *, suffix: str = "2") -> str:
+    """创建第二个用户并返回其 ID（用于跨用户共享物理文件的测试）。
+
+    ★ 用 `uuid4()` 显式给主键赋值：`User.id` 没有 Python/SQLAlchemy 侧默认值，
+      不传会触发 SAWarning 并写入 NULL。
+    """
+    import uuid
+
+    from app.models import User
+
+    user_id = str(uuid.uuid4())
+    session.add(User(id=user_id, username=f"other-user-{suffix}", display_name="另一用户"))
+    session.flush()
+    return user_id
 
 
 class TestSharedPhysicalFile:
@@ -174,8 +197,26 @@ class TestSharedPhysicalFile:
         assert path.exists()
         assert version.user_id == second_user.id
 
-    def test_last_reference_deletes_file(self, db_session: Session) -> None:
-        """★ 最后一个引用被删除时，物理文件才删除（提交后清理）。"""
+    def test_last_reference_keeps_file_online(self, db_session: Session) -> None:
+        """★ 最后一个引用被删除后，物理文件**仍被安全保留**（在线路径不 unlink）。
+
+        ★★ 这是总协调明确授权的**安全策略调整**，不是放宽断言 ★★
+
+          原预期："最后一个引用删除后立即清理文件"。
+          该预期基于"提交后重新查引用 + 查活跃任务"即可安全删除的判断，
+          但该判断**不成立**：
+            - 重新查引用之后、实际 unlink 之前，相同内容上传仍可能建立新引用
+              （内容寻址 → 同一物理路径，无互斥）；
+            - 取消/删除任务记录不能证明已运行的 worker 停止访问文件；
+            - SQLite 与文件系统无跨存储事务。
+
+          新策略：阶段六**优先保证原始文件安全**，在线路径不执行物理 unlink。
+          文件作为**可识别孤儿**保留，由离线工具 `scripts/cleanup_orphans.py`
+          在**服务停止后**清理。
+
+          断言因此从"文件必须消失"改为"文件必须保留 + 必须被登记为待清理孤儿"，
+          并要求数据库记录确实已删除（证明删除逻辑本身正确）。
+        """
         course = _setup(db_session, suffix="a3")
         result = _upload(db_session, course=course)
 
@@ -188,11 +229,20 @@ class TestSharedPhysicalFile:
             document_id=result.response.document.id,
             hard=True,
         )
-        # ★ 阶段六：删除是"提交后清理"，未提交时文件仍在
+        # 提交前文件必须仍在
         assert stored.exists(), "提交前不得删除物理文件（阶段六安全约束）"
 
-        _commit_and_cleanup(db_session)
-        assert not stored.exists(), "提交后应清理最后一个引用"
+        report = _commit_and_cleanup(db_session)
+        # ★ 在线路径不删除：文件必须保留
+        assert stored.exists(), "在线删除路径不得 unlink 物理文件（总协调安全策略）"
+        assert report.deleted == [], "在线路径不应报告任何已删除文件"
+        # ★ 必须被登记为"待后续安全清理"的可识别孤儿
+        retained = set(report.retained) | set(report.kept_referenced) | set(report.kept_active_task)
+        assert retained, f"保留的文件必须被登记，实际 report={report}"
+        # ★ 数据库记录必须真的删除了（证明删除逻辑本身生效）
+        assert db_session.scalar(select(func.count(Document.id))) == 0
+        assert db_session.scalar(select(func.count(DocumentVersion.id))) == 0
+        assert db_session.scalar(select(func.count(Chunk.id))) == 0
 
     def test_same_user_two_documents_same_content(self, db_session: Session) -> None:
         """同一用户重复上传同内容 → 判重（只有一份文档与一份文件）。"""
@@ -340,23 +390,40 @@ class TestHardDeleteThenCommitFailure:
 class TestDbDeleteThenFileDeleteFailure:
     """3. 数据库删除成功但文件删除失败（★ 阶段六：失败发生在提交后清理阶段）。"""
 
-    def test_file_delete_failure_logged_not_raised(
+    def test_online_cleanup_never_unlinks(
         self, db_session: Session, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """★ 文件删除失败只记 WARNING，不中断数据库删除，也不抛给调用方。"""
+        """★ 在线清理**绝不**调用物理删除，也不抛异常给调用方。
+
+        ★★ 总协调授权的安全策略调整 ★★
+
+          原测试 `test_file_delete_failure_logged_not_raised` 验证的是
+          "物理删除失败只记 WARNING 不抛异常"。该测试的前提（在线路径会尝试
+          删除物理文件）已被安全策略**禁止**，因此改为验证更强的不变量：
+
+          **`run_pending_cleanup()` 在任何情况下都不得触碰文件系统删除接口。**
+
+          做法：把 `app.utils.files.delete_stored_file` 与
+          `os.unlink`/`Path.unlink` 都替换为"一旦被调用就立即失败"的哨兵，
+          然后执行完整的硬删除 + 提交后清理流程。
+          若在线路径仍尝试删除，测试会立即失败。
+        """
         from app.services import deferred_cleanup
 
         course = _setup(db_session, suffix="e1")
         result = _upload(db_session, course=course)
         document_id = result.response.document.id
 
-        def _boom(*args, **kwargs):
-            raise OSError("模拟文件删除失败（如被占用）")
+        calls: list[str] = []
 
-        # ★ 阶段六：删除动作在 `deferred_cleanup` 中执行，patch 该模块的引用。
-        monkeypatch.setattr(deferred_cleanup, "delete_stored_file", _boom)
+        def _sentinel(*args, **kwargs):
+            calls.append(repr(args[:1]))
+            raise AssertionError("在线清理路径不得执行物理删除")
 
-        # ★ 删除登记阶段不应抛异常
+        # 即便模块里还残留引用，也不允许被调用
+        monkeypatch.setattr(deferred_cleanup, "delete_stored_file", _sentinel, raising=False)
+        monkeypatch.setattr(Path, "unlink", _sentinel)
+
         document_service.delete_document(
             db_session,
             user_id=C.DEFAULT_USER_ID,
@@ -364,40 +431,41 @@ class TestDbDeleteThenFileDeleteFailure:
             hard=True,
         )
         db_session.flush()
-
-        # 数据库记录已删除
         assert db_session.get(Document, document_id) is None
 
-        # ★ 提交后清理也不应抛异常（内部捕获，只记 WARNING）
         db_session.commit()
         report = deferred_cleanup.run_pending_cleanup(db_session)
-        assert report.failed, "删除失败应被记录到 failed 列表"
 
-    def test_orphan_file_remains_after_delete_failure(
-        self, db_session: Session, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """★ 删除失败后残留孤儿文件（可识别、可清理）。"""
+        assert calls == [], f"在线清理不得调用物理删除，实际调用: {calls}"
+        assert report.deleted == [], "在线清理不应报告任何已删除文件"
+        assert report.failed == [], "在线清理不应产生删除失败（根本没尝试删除）"
+        assert report.retained or report.kept_referenced or report.kept_active_task
+
+    def test_orphan_file_remains_and_is_recorded(self, db_session: Session) -> None:
+        """★ 硬删除后文件保留，并被登记为可识别孤儿（供离线工具清理）。
+
+        ★★ 总协调授权的安全策略调整 ★★
+          原测试 `test_orphan_file_remains_after_delete_failure` 依赖
+          "模拟删除失败 → 残留孤儿"。现在在线路径**从不尝试删除**，
+          孤儿是**策略性保留**的结果而非失败结果。
+          断言因此改为：文件保留 + 无记录引用（可识别）+ 被登记到报告。
+        """
         from app.services import deferred_cleanup
 
         course = _setup(db_session, suffix="e2")
         result = _upload(db_session, course=course)
         document_id = result.response.document.id
 
-        def _boom(*args, **kwargs):
-            raise OSError("模拟删除失败")
-
-        monkeypatch.setattr(deferred_cleanup, "delete_stored_file", _boom)
         document_service.delete_document(
             db_session, user_id=C.DEFAULT_USER_ID, document_id=document_id, hard=True
         )
         db_session.flush()
 
-        # ★ 提交 + 清理（删除会失败）
         db_session.commit()
-        deferred_cleanup.run_pending_cleanup(db_session)
+        report = deferred_cleanup.run_pending_cleanup(db_session)
 
         stored = _stored_path(PDF)
-        assert stored.exists(), "删除失败应残留文件"
+        assert stored.exists(), "在线路径应保留文件（安全策略）"
 
         # ★ 可识别：无记录引用它
         referencing = db_session.scalar(
@@ -406,6 +474,11 @@ class TestDbDeleteThenFileDeleteFailure:
             )
         )
         assert referencing == 0
+
+        # ★ 已登记为待清理孤儿
+        recorded = report.retained + report.kept_referenced + report.kept_active_task
+        assert recorded, f"孤儿文件必须被登记，实际 report={report}"
+        assert any(stored.name in p for p in recorded)
 
 
 class TestDeleteVerifiesReferences:
@@ -605,3 +678,195 @@ class TestSoftDeleteFilePolicy:
         )
         assert version.id == result.response.version.id
         assert path.exists()
+
+
+class TestOnlineCleanupSafetyPolicy:
+    """★ 阶段六发布前：在线物理删除安全策略（总协调最终决定的 6 项验证）。
+
+    策略：**在线业务请求路径禁止执行无法证明安全的物理 unlink。**
+    数据库记录照常删除、任务照常取消、引用快照保留、物理文件保留为
+    可识别孤儿，由离线工具 `scripts/cleanup_orphans.py` 在服务停止后清理。
+
+    理由：重新查引用之后、实际 unlink 之前，相同内容上传仍可能建立新引用
+    （内容寻址 → 同一物理路径，无互斥）；取消/删除任务记录不能证明已运行的
+    worker 停止访问文件；SQLite 与文件系统无跨存储事务。
+    """
+
+    def test_1_rollback_keeps_file(self, db_session: Session) -> None:
+        """① 删除事务回滚后文件仍存在。"""
+        course = _setup(db_session, suffix="s1")
+        result = _upload(db_session, course=course)
+        # ★ 先提交上传，让"删除"成为一个独立事务（否则 rollback 会把上传也回滚掉）
+        db_session.commit()
+        stored = _stored_path(PDF)
+        assert stored.exists()
+
+        document_service.delete_document(
+            db_session,
+            user_id=C.DEFAULT_USER_ID,
+            document_id=result.response.document.id,
+            hard=True,
+        )
+        # 模拟事务失败
+        db_session.rollback()
+
+        assert stored.exists(), "回滚后文件必须仍存在"
+        # 数据库记录也回滚恢复（上传已提交，删除被回滚）
+        assert db_session.get(Document, result.response.document.id) is not None
+        assert db_session.get(DocumentVersion, result.response.version.id) is not None
+
+    def test_2_other_user_reference_keeps_file(self, db_session: Session) -> None:
+        """② 其他用户仍引用时文件不会被删除。"""
+        other_id = _second_user(db_session, suffix="s2")
+
+        course_a = _setup(db_session, suffix="s2a")
+        course_b = _setup(db_session, user_id=other_id, suffix="s2b")
+
+        # 相同内容 → 共享物理路径
+        up_a = _upload(db_session, course=course_a)
+        up_b = _upload(db_session, course=course_b, user_id=other_id)
+        db_session.commit()
+
+        stored = _stored_path(PDF)
+        assert stored.exists()
+
+        # A 硬删除
+        document_service.delete_document(
+            db_session,
+            user_id=C.DEFAULT_USER_ID,
+            document_id=up_a.response.document.id,
+            hard=True,
+        )
+        report = _commit_and_cleanup(db_session)
+
+        assert stored.exists(), "B 仍引用时文件不得被删除"
+        assert report.deleted == []
+        # B 仍可正常解析文件
+        _version, path = document_service.resolve_version_file(
+            db_session,
+            user_id=other_id,
+            document_id=up_b.response.document.id,
+            version_id=up_b.response.version.id,
+        )
+        assert path.exists()
+        assert path.read_bytes() == PDF
+
+    def test_3_last_reference_keeps_file_online(self, db_session: Session) -> None:
+        """③ 在线删除最后一个引用后，文件被**安全保留**（无法可靠协调时不删）。"""
+        course = _setup(db_session, suffix="s3")
+        result = _upload(db_session, course=course)
+        stored = _stored_path(PDF)
+        assert stored.exists()
+
+        document_service.delete_document(
+            db_session,
+            user_id=C.DEFAULT_USER_ID,
+            document_id=result.response.document.id,
+            hard=True,
+        )
+        report = _commit_and_cleanup(db_session)
+
+        assert stored.exists(), "在线路径不得删除最后一个引用的文件"
+        assert report.deleted == [], "不应报告任何物理删除"
+        recorded = report.retained + report.kept_referenced + report.kept_active_task
+        assert recorded, "必须登记为可识别孤儿，供离线清理"
+        # 数据库记录确实删除
+        assert db_session.scalar(select(func.count(Document.id))) == 0
+        assert db_session.scalar(select(func.count(DocumentVersion.id))) == 0
+
+    def test_4_reupload_same_content_after_delete_works(self, db_session: Session) -> None:
+        """④ 删除过程中相同内容重新上传不会产生缺失文件。"""
+        course = _setup(db_session, suffix="s4")
+        first = _upload(db_session, course=course, name="a.pdf")
+        stored = _stored_path(PDF)
+        assert stored.exists()
+
+        # 硬删除（在线路径保留文件）
+        document_service.delete_document(
+            db_session,
+            user_id=C.DEFAULT_USER_ID,
+            document_id=first.response.document.id,
+            hard=True,
+        )
+        _commit_and_cleanup(db_session)
+        assert stored.exists(), "文件应被保留"
+
+        # 重新上传相同内容 → 必须成功且文件可用
+        second = _upload(db_session, course=course, name="b.pdf")
+        db_session.commit()
+
+        assert stored.exists(), "重新上传后文件必须存在"
+        _version, path = document_service.resolve_version_file(
+            db_session,
+            user_id=C.DEFAULT_USER_ID,
+            document_id=second.response.document.id,
+            version_id=second.response.version.id,
+        )
+        assert path.exists()
+        assert path.read_bytes() == PDF
+
+    def test_5_running_worker_file_not_lost(self, db_session: Session) -> None:
+        """⑤ 正在运行的 worker 不会因在线清理而丢失源文件。
+
+        场景：worker 已领取任务并开始读取文件；此时另一请求硬删除同一资料。
+        在线路径不 unlink，因此 worker 的源文件仍然存在、可读。
+        """
+        from app.services import task_service
+
+        course = _setup(db_session, suffix="s5")
+        result = _upload(db_session, course=course)
+        db_session.commit()
+        stored = _stored_path(PDF)
+        assert stored.exists()
+
+        # ★ 上传已自动入队一个 ingest 任务；直接把它置为 running（模拟 worker 正在运行）
+        task = task_service.find_active_task(db_session, result.response.version.id)
+        assert task is not None, "上传后应存在活跃任务"
+        task_service.start_task(db_session, task_id=task.id, user_id=C.DEFAULT_USER_ID)
+        db_session.commit()
+
+        # 此时硬删除同一资料（任务会被取消并删除记录）
+        document_service.delete_document(
+            db_session,
+            user_id=C.DEFAULT_USER_ID,
+            document_id=result.response.document.id,
+            hard=True,
+        )
+        _commit_and_cleanup(db_session)
+
+        # worker 仍能读到源文件（这是"不丢源文件"的直接证据）
+        assert stored.exists(), "worker 运行期间源文件不得消失"
+        assert stored.read_bytes() == PDF, "源文件内容必须完整可读"
+
+    def test_6_retained_file_not_visible_in_queries(self, db_session: Session) -> None:
+        """⑥ 保留文件不会导致已删除资料重新出现在普通查询中。"""
+        course = _setup(db_session, suffix="s6")
+        result = _upload(db_session, course=course)
+        stored = _stored_path(PDF)
+
+        document_service.delete_document(
+            db_session,
+            user_id=C.DEFAULT_USER_ID,
+            document_id=result.response.document.id,
+            hard=True,
+        )
+        _commit_and_cleanup(db_session)
+
+        # 文件保留
+        assert stored.exists()
+
+        # ★ 但普通列表/详情查询必须看不到该资料
+        listed = document_service.list_documents(
+            db_session, user_id=C.DEFAULT_USER_ID, page=1, page_size=100
+        )
+        ids = [item.document.id for item in listed.items]
+        assert result.response.document.id not in ids, "已删除资料不得出现在列表中"
+
+        from app.core.exceptions import DocumentNotFoundError
+
+        with pytest.raises(DocumentNotFoundError):
+            document_service.get_document(
+                db_session,
+                user_id=C.DEFAULT_USER_ID,
+                document_id=result.response.document.id,
+            )

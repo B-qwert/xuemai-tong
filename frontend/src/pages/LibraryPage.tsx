@@ -149,7 +149,12 @@ export function LibraryPage(): React.ReactElement {
     () => courses.find((item) => item.id === selectedCourseId) ?? null,
     [courses, selectedCourseId],
   );
-  const hasProcessing = documents.some((doc) => isProcessingStatus(doc.current_version?.status));
+  // ★ 阶段六发布前修正：是否继续轮询必须结合该版本自己的任务状态。
+  //   `chunking` + `succeeded` 已结束（阶段六完成态），不应继续每 5s 刷新；
+  //   `chunking` + `running`/`queued` 仍在处理，需要继续轮询。
+  const hasProcessing = documents.some((doc) =>
+    isProcessingStatus(doc.current_version?.status, doc.current_version?.current_task_status),
+  );
 
   // 有非 ready 文档时每 5 s 静默刷新当前资料列表，离开页面或全部 ready 后停止。
   useEffect(() => {
@@ -703,7 +708,10 @@ export function LibraryPage(): React.ReactElement {
                         <div className={styles.docInfo}>
                           <div className={styles.docTitleRow}>
                             <h3 className={styles.docTitle}>{doc.title}</h3>
-                            <DocumentStatusBadge status={status} />
+                            <DocumentStatusBadge
+                              status={status}
+                              taskStatus={version?.current_task_status}
+                            />
                           </div>
                           <div className={styles.docMeta}>
                             <Tag className={styles.typeTag}>{DOC_TYPE_LABEL[doc.doc_type]}</Tag>

@@ -2158,6 +2158,22 @@ components:
         ready_at:
           type: [string, 'null']
           format: date-time
+        current_task_status:
+          type: [string, 'null']
+          enum: [queued, running, succeeded, failed, canceled, null]
+          description: |
+            该版本**自己**当前处理任务的状态；无任务记录时为 `null`。
+
+            - 只反映本版本的任务，**不使用**其他版本的历史任务，
+              避免把旧版本的成功误判为当前版本已完成。
+            - 同一版本有多个历史任务时取最新一个。
+            - 用途：`status` 只描述版本所处阶段，无法区分"正在分块"与
+              "分块已完成、等待建立索引"。阶段六不做真实 embedding，
+              版本会停在 `chunking`，前端必须结合本字段才能正确展示：
+              `chunking` + `running` → 正在分块；
+              `chunking` + `succeeded` → 分块完成，待建立索引；
+              `chunking` + `null` → 待确认（不伪造成功）。
+            - **不是**新的数据库状态枚举，只是响应层的任务状态透传。
 
     DocumentListItem:
       type: object

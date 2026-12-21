@@ -411,6 +411,23 @@ def migrate(
 
     ★ 默认 `dry_run=True`：只检测与报告，**不修改任何数据**。
 
+    ★★ 执行前提（强制）：必须在**无其他业务写入的安全维护条件**下运行。
+
+       具体要求：
+         1. 后端服务**已停止**（或至少没有请求在写库）；
+         2. 没有后台 worker 在运行（`TaskWorker`）；
+         3. 没有其他进程持有该 SQLite 文件的写锁；
+         4. 已生成迁移前备份（非 dry_run 时由本函数强制要求 `backup_dir`）。
+
+       本函数用 `BEGIN IMMEDIATE` 获取**写锁**，能阻止迁移期间的并发写入
+       （并发写会得到 `SQLITE_BUSY` 而不是破坏结构）。但写锁**不能**保证：
+         - 迁移前的读取是一致的（若外部进程在 BEGIN 之前已写入）；
+         - 迁移后立刻有写入进来时业务语义仍正确。
+
+       因此"写锁"是必要条件，**不是**充分条件。运维必须自行保证维护窗口。
+       本函数**不**自动检测服务是否在运行——那需要跨进程协调，
+       超出阶段六范围（总协调明确不新增清理调度系统）。
+
     Args:
         db_path: 数据库文件路径。
         dry_run: 是否只演练（不写入）。
@@ -507,24 +524,36 @@ def migrate(
 
             connection.execute("COMMIT")
         except BaseException as exc:
-            # ★ 阶段六收尾修复：SQLite 的 DDL **不受事务保护**。
+            # ★ 事务边界（阶段六发布前已实测复核，不再依赖传闻）：
             #
-            #   Python `sqlite3` 在执行 `CREATE TABLE` / `DROP TABLE` /
-            #   `ALTER TABLE ... RENAME` 等 DDL 前会**隐式提交**当前事务
-            #   （历史行为，见 CPython sqlite3 文档与 issue #10740）。
-            #   因此本迁移中的 `_rename_all_targets()` 一旦执行，
-            #   后续任何 `ROLLBACK` 都**无法撤销**已提交的结构变更。
+            #   本函数用 `sqlite3.connect(..., isolation_level=None)` 打开连接
+            #   （见第 432 行）——这是**自动提交模式**，Python 层不会隐式开启
+            #   事务。因此第 485 行**显式** `BEGIN IMMEDIATE` 开启事务，
+            #   第 508 行显式 `COMMIT`，此处显式 `ROLLBACK`。
             #
-            #   实测证据（SQLite 3.49.1 / Python 3.12）：
-            #     构造旧结构（18 列，无 user_id）→ 触发失败 →
-            #     ROLLBACK 后列数变为 19（user_id 已被加上），
-            #     即"失败但结构已部分迁移"，与脚本声称的
-            #     "单事务执行，失败自动回滚"不符。
+            #   在此配置下，SQLite 的 DDL（`ALTER TABLE RENAME` / `CREATE TABLE`
+            #   / `DROP TABLE`）**是可回滚的**。实测（Python 3.12.10 /
+            #   SQLite 3.49.1，`_tmp_ddl_probe.py`）：
             #
-            #   修复策略：ROLLBACK 之后**用迁移前备份整体恢复**。
-            #   备份由 `backup_database()` 在 BEGIN 之前生成（一致性备份），
-            #   恢复即回到迁移前的完整状态。
-            # 已无活动事务时 ROLLBACK 会报错，忽略即可（DDL 已隐式提交）
+            #     A. isolation_level=None + 显式 BEGIN IMMEDIATE
+            #        → DDL 后 ROLLBACK：列从 [id,a,b] 恢复为 [id,a] ✓ 可回滚
+            #     B. 默认 isolation_level + 显式 BEGIN IMMEDIATE
+            #        → 同样可回滚 ✓
+            #     C. isolation_level=None 但**未**显式 BEGIN
+            #        → 逐条自动提交，ROLLBACK 报 "no transaction is active"，
+            #          结构已变更 ✗ 不可回滚
+            #
+            #   ★ 重要更正：此前代码注释曾断言"Python 3.12 sqlite3 执行 DDL
+            #     会隐式提交"，该说法**未经证实且与实测不符**，已删除。
+            #
+            #   那为什么仍然需要备份恢复？因为**失败可能发生在 COMMIT 之后**：
+            #   第 540 行起的事后校验（行数、integrity_check、
+            #   foreign_key_check）在 COMMIT 之后运行，此时事务已结束，
+            #   无法 ROLLBACK。若校验不通过，只能靠备份整体恢复。
+            #   另外若进程在 COMMIT 与校验之间崩溃，也需备份兜底。
+            #
+            #   因此这里的 ROLLBACK 处理**事务内**异常，备份恢复处理
+            #   **已提交但校验失败/中途崩溃**的情形，两者互补。
             with contextlib.suppress(sqlite3.Error):
                 connection.execute("ROLLBACK")
             restored = _restore_from_backup(db_path, backup_path)

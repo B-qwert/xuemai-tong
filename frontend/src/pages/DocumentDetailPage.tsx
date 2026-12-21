@@ -266,7 +266,10 @@ export function DocumentDetailPage(): React.ReactElement {
       ? versions?.find((version) => version.id === doc.current_version_id)?.status
       : undefined);
   const processingWithoutTask =
-    Boolean(doc) && isProcessingStatus(pollingStatus) && !activeTask && !pollingTaskId;
+    Boolean(doc) &&
+    isProcessingStatus(pollingStatus, doc?.current_version?.current_task_status) &&
+    !activeTask &&
+    !pollingTaskId;
   useEffect(() => {
     if (!processingWithoutTask) return;
     const timer = window.setInterval(() => setReloadTick((value) => value + 1), 5_000);
@@ -347,6 +350,22 @@ export function DocumentDetailPage(): React.ReactElement {
     doc.current_version ??
     null;
   const currentStatus = current?.status;
+  // ★ 阶段六发布前修复：当前版本的任务状态必须显式取得。
+  //
+  //   上面 `current` **优先**取独立版本接口（`versions`）里的对象，
+  //   而该接口在早期实现中可能不含 `current_task_status`，
+  //   导致 `current.current_task_status` 为 `undefined`，
+  //   顶部状态徽标落到"待确认处理进度"兜底文案，
+  //   与右下"当前版本"卡片（直接用 `doc.current_version`）显示不一致。
+  //
+  //   因此任务状态单独取值，优先用 `doc.current_version`（详情接口
+  //   已保证携带），再回退到 `current` 自身。
+  const currentTaskStatus =
+    (doc.current_version && doc.current_version.id === currentVersionId
+      ? doc.current_version.current_task_status
+      : undefined) ??
+    current?.current_task_status ??
+    null;
   const versionList = mergeDocumentVersions(versions ?? [], doc.versions ?? []);
 
   const handleSaveDocument = async (payload: DocumentUpdate): Promise<void> => {
@@ -568,7 +587,10 @@ export function DocumentDetailPage(): React.ReactElement {
                   <div className={styles.versionTitle}>
                     <strong>v{version.version_no}</strong>
                     {isCurrent && <Tag color="blue">当前版本</Tag>}
-                    <DocumentStatusBadge status={version.status} />
+                    <DocumentStatusBadge
+                      status={version.status}
+                      taskStatus={version.current_task_status}
+                    />
                   </div>
                   <div className={styles.versionActions}>
                     {mode === 'real' ? (
@@ -834,7 +856,7 @@ export function DocumentDetailPage(): React.ReactElement {
         </div>
         <div className={shared.headerActions}>
           {currentStatus ? (
-            <DocumentStatusBadge status={currentStatus} />
+            <DocumentStatusBadge status={currentStatus} taskStatus={currentTaskStatus} />
           ) : (
             <Tag>当前版本状态未提供</Tag>
           )}
@@ -1055,7 +1077,7 @@ export function DocumentDetailPage(): React.ReactElement {
               <>
                 <div className={styles.currentVersionHead}>
                   <strong>v{current.version_no}</strong>
-                  <DocumentStatusBadge status={current.status} />
+                  <DocumentStatusBadge status={current.status} taskStatus={currentTaskStatus} />
                 </div>
                 <p className={styles.currentFile}>{current.file_name}</p>
                 <dl className={styles.summaryList}>

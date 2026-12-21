@@ -337,7 +337,15 @@ test('真实联调 4：真实解析失败的任务反馈', async ({ page }) => {
   // 构造"合法上传但无法解析"的合成资料：扩展名 .pdf，内容非 PDF
   const badFile = path.join(SCREENSHOT_DIR, 'synthetic-broken.pdf');
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
-  fs.writeFileSync(badFile, Buffer.from('%PDF-1.4\nthis is not a real pdf body\n%%EOF'));
+  // ★ 内容必须**每次唯一**：真实后端按 `(user_id, sha256)` 去重，
+  //   若内容固定，同一临时库上重复运行第二次就会命中"该文件已存在"，
+  //   从而等不到"上传完成：资料已创建"，测试变成不可重复。
+  //   这里加入时间戳，仍保持"扩展名是 .pdf 但内容不是合法 PDF"的特征，
+  //   以确保后台解析必然失败。
+  fs.writeFileSync(
+    badFile,
+    Buffer.from(`%PDF-1.4\nthis is not a real pdf body\nrun=${Date.now()}\n%%EOF`),
+  );
 
   await page.getByRole('button', { name: '上传资料' }).first().click();
   const dialog = page.getByRole('dialog').filter({ hasText: '上传学习资料' });

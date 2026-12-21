@@ -1,7 +1,7 @@
 import { Progress } from 'antd';
 
 import type { DocumentStatus, Task, TaskBrief } from '@/types/library';
-import { DOC_STATUS_LABEL, taskStageLabel } from '@/utils/labels';
+import { docStatusLabel, taskStageLabel } from '@/utils/labels';
 
 import { DocumentStatusBadge, TaskStatusBadge } from './StatusBadge';
 import styles from './TaskProgress.module.css';
@@ -57,7 +57,7 @@ export function TaskProgress({
         {documentStatus && (
           <span>
             索引状态：
-            <DocumentStatusBadge status={documentStatus} />
+            <DocumentStatusBadge status={documentStatus} taskStatus={task.status} />
           </span>
         )}
       </div>
@@ -65,7 +65,7 @@ export function TaskProgress({
         <p className={styles.indexNote} role="status">
           {documentStatus === 'failed'
             ? '处理任务已完成，但当前资料版本处理失败，尚不可检索。'
-            : `处理任务已完成，但资料索引状态为“${DOC_STATUS_LABEL[documentStatus]}”，尚未可检索。`}
+            : `处理任务已完成，但资料索引状态为“${docStatusLabel(documentStatus, task.status)}”，尚未可检索。`}
         </p>
       )}
     </div>

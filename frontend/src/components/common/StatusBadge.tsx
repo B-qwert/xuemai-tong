@@ -9,32 +9,51 @@ import {
 } from 'lucide-react';
 
 import type { DocumentStatus, TaskStatus } from '@/types/library';
-import { DOC_STATUS_LABEL, TASK_STATUS_LABEL, docStatusTone } from '@/utils/labels';
+import { TASK_STATUS_LABEL, docStatusDisplay } from '@/utils/labels';
 
 import styles from './StatusBadge.module.css';
 
-export function DocumentStatusBadge({ status }: { status: DocumentStatus }): React.ReactElement {
+/**
+ * 资料版本状态徽标。
+ *
+ * ★ 阶段六发布前修正：必须结合该版本**自己**的任务状态判断，
+ *   否则无法区分"正在分块"（`chunking` + `running`）与
+ *   "分块完成，待建立索引"（`chunking` + `succeeded`）。
+ *
+ * @param status 版本状态。
+ * @param taskStatus 该版本当前任务状态；缺失时使用中性文案（不伪造成功）。
+ */
+export function DocumentStatusBadge({
+  status,
+  taskStatus,
+}: {
+  status: DocumentStatus;
+  taskStatus?: TaskStatus | null;
+}): React.ReactElement {
+  const display = docStatusDisplay(status, taskStatus);
   const Icon =
-    status === 'ready'
+    display.tone === 'success'
       ? CheckCircle2
-      : status === 'failed'
+      : display.tone === 'error'
         ? XCircle
-        : status === 'pending'
+        : display.label === '等待处理' || display.label === '待处理'
           ? Clock3
-          : LoaderCircle;
+          : display.label === '处理已取消'
+            ? CircleSlash
+            : LoaderCircle;
   return (
     <Tag
-      color={docStatusTone(status)}
+      color={display.tone}
       icon={
         <Icon
           size={13}
           aria-hidden="true"
-          className={status === 'ready' || status === 'failed' ? undefined : styles.spin}
+          className={display.processing ? styles.spin : undefined}
         />
       }
       className={styles.tag}
     >
-      {DOC_STATUS_LABEL[status]}
+      {display.label}
     </Tag>
   );
 }

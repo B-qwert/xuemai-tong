@@ -27,7 +27,12 @@ export const DOC_STATUS_LABEL: Record<DocumentStatus, string> = {
   //   阶段六止于分块，**不做真实向量嵌入**，版本不会变成 ready。
   //   `chunking` 在阶段六语义下是"分块已完成、等待阶段七建索引"的**稳定终态**，
   //   而不是"正在进行中"。原文案"切分中"会让用户以为一直在处理、无限加载。
-  chunking: '分块完成，待建立索引',
+  // ★ 阶段六发布前修正：这是**兜底**文案。
+  //   上一轮把所有 `chunking` 一律显示为"分块完成，待建立索引"是**误导**——
+  //   任务仍在 `queued`/`running` 时分块并未完成。
+  //   正确做法：结合该版本自己的任务状态判断，见 `docStatusDisplay()`。
+  //   这里保留中性文案，仅在**拿不到任务状态**时使用（不伪造成功）。
+  chunking: '处理中，待确认进度',
   embedding: '向量化中',
   ready: '可检索',
   failed: '处理失败',
@@ -35,25 +40,134 @@ export const DOC_STATUS_LABEL: Record<DocumentStatus, string> = {
 
 export type Tone = 'success' | 'processing' | 'error' | 'default' | 'warning';
 
-export function docStatusTone(status: DocumentStatus): Tone {
-  if (status === 'ready') return 'success';
-  if (status === 'failed') return 'error';
-  // ★ 阶段六：`chunking` 是稳定终态（分块完成、待建索引），用中性/成功态，
-  //   不用 processing 动画，避免"永远在转圈"的误导。
-  if (status === 'chunking') return 'default';
-  return 'processing';
+/** 任务状态（与契约 `current_task_status` 一致）。 */
+export type CurrentTaskStatus = TaskStatus | null | undefined;
+
+/** 资料版本的真实展示状态。 */
+export interface DocStatusDisplay {
+  /** 展示文案。 */
+  label: string;
+  /** 色调（决定颜色与是否转圈）。 */
+  tone: Tone;
+  /** 是否仍在处理中（决定是否显示 loading / 继续轮询）。 */
+  processing: boolean;
 }
 
 /**
- * 是否为**仍在进行中**的状态（会显示 loading 动画）。
+ * 资料版本的**真实展示状态**（★ 阶段六发布前修正）。
  *
- * ★ 阶段六决策：`chunking` **不**算进行中。
- *   阶段六不产出向量，`chunking` 即本阶段的完成态；
- *   把它当"进行中"会让前端持续轮询与显示加载动画，属于误导。
- *   `embedding` 属阶段七，仍视为进行中。
+ * 必须结合**当前版本自己**的真实任务状态，不能只看 `DocumentStatus`。
+ *
+ * | 版本 status | 任务状态 | 展示 |
+ * | --- | --- | --- |
+ * | `ready` | 任意 | 可检索 |
+ * | `failed` | 任意 | 处理失败 |
+ * | 任意 | `failed` | 处理失败 |
+ * | 任意 | `canceled` | 处理已取消 |
+ * | 任意 | `queued` | 等待处理 |
+ * | `parsing` | `running` | 正在解析 |
+ * | `chunking` | `running` | **正在分块** |
+ * | `chunking` | `succeeded` | **分块完成，待建立索引** |
+ * | `chunking` | `null`/未知 | 待确认（**不伪造成功**） |
+ *
+ * ★ 关键：`chunking` + `running` 与 `chunking` + `succeeded` 必须区分。
  */
-export function isProcessingStatus(status?: DocumentStatus | null): boolean {
-  return status === 'pending' || status === 'parsing' || status === 'embedding';
+export function docStatusDisplay(
+  status: DocumentStatus,
+  taskStatus?: CurrentTaskStatus,
+): DocStatusDisplay {
+  // 1. 版本已就绪 / 已失败：任务状态不改变结论
+  if (status === 'ready') {
+    return { label: '可检索', tone: 'success', processing: false };
+  }
+  if (status === 'failed') {
+    return { label: '处理失败', tone: 'error', processing: false };
+  }
+
+  // 2. 任务终态优先
+  if (taskStatus === 'failed') {
+    return { label: '处理失败', tone: 'error', processing: false };
+  }
+  if (taskStatus === 'canceled') {
+    return { label: '处理已取消', tone: 'default', processing: false };
+  }
+  if (taskStatus === 'queued') {
+    return { label: '等待处理', tone: 'default', processing: true };
+  }
+
+  // 3. 任务运行中：按真实阶段显示
+  if (taskStatus === 'running') {
+    if (status === 'chunking') {
+      return { label: '正在分块', tone: 'processing', processing: true };
+    }
+    if (status === 'parsing') {
+      return { label: '正在解析', tone: 'processing', processing: true };
+    }
+    if (status === 'embedding') {
+      return { label: '向量化中', tone: 'processing', processing: true };
+    }
+    return { label: '处理中', tone: 'processing', processing: true };
+  }
+
+  // 4. 任务成功：阶段六的完成态（版本停在 chunking，等阶段七建索引）
+  if (taskStatus === 'succeeded') {
+    if (status === 'chunking') {
+      return { label: '分块完成，待建立索引', tone: 'default', processing: false };
+    }
+    if (status === 'parsing') {
+      return { label: '解析完成，待分块', tone: 'default', processing: false };
+    }
+    if (status === 'embedding') {
+      return { label: '向量化中', tone: 'processing', processing: true };
+    }
+    return { label: '处理完成，待建立索引', tone: 'default', processing: false };
+  }
+
+  // 5. 拿不到任务状态：中性文案，**不伪造成功**
+  if (status === 'parsing') {
+    return { label: '正在解析', tone: 'processing', processing: true };
+  }
+  if (status === 'embedding') {
+    return { label: '向量化中', tone: 'processing', processing: true };
+  }
+  if (status === 'pending') {
+    return { label: '待处理', tone: 'default', processing: true };
+  }
+  // chunking 但无任务状态：待确认，不宣称已完成
+  return { label: '待确认处理进度', tone: 'default', processing: false };
+}
+
+/**
+ * 是否为**仍在进行中**的版本状态（决定是否继续轮询 / 显示 loading）。
+ *
+ * ★ 阶段六发布前修正：`chunking` 是否算进行中**取决于任务状态**。
+ *   - `chunking` + `running`/`queued` → 进行中
+ *   - `chunking` + `succeeded`/`failed`/`canceled` → 已结束
+ *   - `chunking` + 无任务状态 → 保守视为进行中
+ *     （继续轮询以获取真实状态，而不是直接宣称"已完成"）
+ *
+ *   上一轮"`chunking` 一律不算进行中"是**误判**，已修正。
+ */
+export function isProcessingStatus(
+  status?: DocumentStatus | null,
+  taskStatus?: CurrentTaskStatus,
+): boolean {
+  if (!status) return false;
+  if (status === 'ready' || status === 'failed') return false;
+  if (taskStatus === 'failed' || taskStatus === 'canceled') return false;
+  if (taskStatus === 'succeeded') {
+    // 成功但版本仍在 embedding：阶段七才可能推进，仍视为进行中
+    return status === 'embedding';
+  }
+  return true;
+}
+
+export function docStatusTone(status: DocumentStatus, taskStatus?: CurrentTaskStatus): Tone {
+  return docStatusDisplay(status, taskStatus).tone;
+}
+
+export function docStatusLabel(status: DocumentStatus, taskStatus?: CurrentTaskStatus): string {
+  return docStatusDisplay(status, taskStatus).label;
 }
 
 export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {

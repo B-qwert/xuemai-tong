@@ -258,7 +258,12 @@ export function DashboardPage(): React.ReactElement {
                               {formatDateTime(doc.updated_at)}
                             </span>
                           </span>
-                          {version ? <DocumentStatusBadge status={version.status} /> : null}
+                          {version ? (
+                            <DocumentStatusBadge
+                              status={version.status}
+                              taskStatus={version.current_task_status}
+                            />
+                          ) : null}
                         </Link>
                       </li>
                     );
