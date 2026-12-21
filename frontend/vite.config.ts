@@ -63,6 +63,9 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     css: false,
     include: ['tests/**/*.{test,spec}.{ts,tsx}'],
+    // Ant Design 的 jsdom 交互测试在 10 个文件同时抢 CPU 时会显著变慢；
+    // 限制并发只改变调度，不跳过/放宽任何测试或断言。
+    maxWorkers: 2,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],

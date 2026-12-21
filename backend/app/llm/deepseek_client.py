@@ -132,12 +132,23 @@ class DeepSeekClient:
     # -- 内部 -----------------------------------------------------------
 
     def _api_key(self) -> str:
-        """读取密钥（不落日志、不进异常消息）。"""
-        key = settings.DEEPSEEK_API_KEY
-        if key is None:
+        """读取密钥（不落日志、不进异常消息）。
+
+        Raises:
+            UpstreamCallError: 未配置或配置为空字符串。
+
+        ★ 必须用 `settings.has_deepseek_key` 而不是 `key is None`：
+          `.env` 里写 `DEEPSEEK_API_KEY=`（空值）或环境变量被置空时，
+          `SecretStr` 不是 `None` 而是空字符串。只判 `None` 会让空 Key
+          一路穿透到 httpx，最终抛出一个与"未配置"无关的协议错误
+          （`LocalProtocolError`），掩盖真实原因。
+        """
+        if not settings.has_deepseek_key:
             msg = "DEEPSEEK_API_KEY 未配置，无法发起请求"
             raise UpstreamCallError(msg)
-        return key.get_secret_value()
+        key = settings.DEEPSEEK_API_KEY
+        assert key is not None
+        return key.get_secret_value().strip()
 
     def _reserve(self, purpose: str) -> tuple[int | None, int | None]:
         """★ 先预留（批次 → 任务），任一失败都拒绝请求。

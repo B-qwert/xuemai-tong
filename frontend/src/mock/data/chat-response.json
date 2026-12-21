@@ -1,0 +1,294 @@
+{
+  "_comment": "Mock 数据：非流式问答完整响应。所有文本为虚构示例，引用指向虚构文档。",
+  "run_id": "run_01HQ0000000000000000001",
+  "session_id": "ses_01HQ0000000000000000001",
+  "user_message": {
+    "id": "msg_01HQ0000000000000000001",
+    "role": "user",
+    "content": "我在大三学机器学习时用到的梯度下降，最早是在哪门课学的？",
+    "status": "completed",
+    "agent_run_id": null,
+    "created_at": "2026-12-19T05:21:59Z"
+  },
+  "assistant_message": {
+    "id": "msg_01HQ0000000000000000002",
+    "role": "assistant",
+    "content": "根据你的资料，梯度下降最早出现在 2024-2025 学年第一学期的《最优化方法》课程中[1]。该讲义在第 2 章「无约束优化」里给出了梯度下降的更新规则 θ := θ - α∇J(θ)，并讨论了学习率与收敛性的关系。\n\n到了 2025-2026 学年第一学期，你在《机器学习》课程中再次接触到它[2]，这次侧重学习率的工程选择策略（固定、衰减、余弦退火、自适应）。\n\n从时间线看，这是一个典型的「先学原理、后用工具」的跨学期知识复用：最优化方法提供了数学基础，机器学习课程把它作为训练手段使用。",
+    "status": "completed",
+    "agent_run_id": "run_01HQ0000000000000000001",
+    "token_count": 514,
+    "latency_ms": 6980,
+    "created_at": "2026-12-19T05:22:07Z",
+    "citations": [
+      {
+        "citation_index": 1,
+        "citation_id": "cit_01HQ0000000000000000001",
+        "document_title": "最优化方法讲义",
+        "semester_name": "2024-2025学年第一学期",
+        "course_name": "最优化方法",
+        "page_no": 18,
+        "quote": "梯度下降法是最基础的一阶迭代优化方法，其更新规则为 θ := θ - α∇J(θ)，其中 α 为学习率。",
+        "relevance": "high"
+      },
+      {
+        "citation_index": 2,
+        "citation_id": "cit_01HQ0000000000000000002",
+        "document_title": "机器学习课件",
+        "semester_name": "2025-2026学年第一学期",
+        "course_name": "机器学习",
+        "page_no": 42,
+        "quote": "梯度下降是一种一阶优化算法，通过沿负梯度方向迭代更新参数。学习率决定了每次更新的步长。",
+        "relevance": "high"
+      }
+    ]
+  },
+  "citations": [
+    {
+      "id": "cit_01HQ0000000000000000001",
+      "message_id": "msg_01HQ0000000000000000002",
+      "citation_index": 1,
+      "chunk_id": "a1b2c3d4_00018_child",
+      "document": {
+        "id": "doc_01HQ0000000000000000010",
+        "title": "最优化方法讲义",
+        "doc_type": "note"
+      },
+      "version": {
+        "id": "ver_01HQ0000000000000000010",
+        "version_no": 1,
+        "file_ext": "pdf"
+      },
+      "semester": {
+        "id": "sem_01HQ0000000000000000001",
+        "name": "2024-2025学年第一学期"
+      },
+      "course": {
+        "id": "crs_01HQ0000000000000000003",
+        "name": "最优化方法"
+      },
+      "page_no": 18,
+      "section_path": "第2章 无约束优化 > 2.4 梯度下降法",
+      "quote": "梯度下降法是最基础的一阶迭代优化方法，其更新规则为 θ := θ - α∇J(θ)，其中 α 为学习率。",
+      "char_offset_start": 1280,
+      "char_offset_end": 1312,
+      "is_valid": true,
+      "file_available": true,
+      "file_url": "/api/v1/documents/doc_01HQ0000000000000000010/versions/ver_01HQ0000000000000000010/file",
+      "created_at": "2026-12-19T05:22:07Z",
+      "relevance": "high"
+    },
+    {
+      "id": "cit_01HQ0000000000000000002",
+      "message_id": "msg_01HQ0000000000000000002",
+      "citation_index": 2,
+      "chunk_id": "c4e8a1b2_00042_child",
+      "document": {
+        "id": "doc_01HQ0000000000000000025",
+        "title": "机器学习课件",
+        "doc_type": "slide"
+      },
+      "version": {
+        "id": "ver_01HQ0000000000000000025",
+        "version_no": 2,
+        "file_ext": "pdf"
+      },
+      "semester": {
+        "id": "sem_01HQ0000000000000000003",
+        "name": "2025-2026学年第一学期"
+      },
+      "course": {
+        "id": "crs_01HQ0000000000000000011",
+        "name": "机器学习"
+      },
+      "page_no": 42,
+      "section_path": "第5章 优化算法 > 5.3 梯度下降",
+      "quote": "梯度下降是一种一阶优化算法，通过沿负梯度方向迭代更新参数。学习率决定了每次更新的步长。",
+      "char_offset_start": 2040,
+      "char_offset_end": 2098,
+      "is_valid": true,
+      "file_available": true,
+      "file_url": "/api/v1/documents/doc_01HQ0000000000000000025/versions/ver_01HQ0000000000000000025/file",
+      "created_at": "2026-12-19T05:22:07Z",
+      "relevance": "high"
+    }
+  ],
+  "agent_run": {
+    "id": "run_01HQ0000000000000000001",
+    "session_id": "ses_01HQ0000000000000000001",
+    "user_message_id": "msg_01HQ0000000000000000001",
+    "assistant_message_id": "msg_01HQ0000000000000000002",
+    "intent": "trace",
+    "status": "succeeded",
+    "tool_call_count": 1,
+    "retry_count": 0,
+    "llm_call_count": 2,
+    "total_tokens": 3120,
+    "total_latency_ms": 8420,
+    "degraded_reason": null,
+    "created_at": "2026-12-19T05:21:59Z",
+    "finished_at": "2026-12-19T05:22:07Z",
+    "steps": [
+      {
+        "step_index": 0,
+        "step_type": "node",
+        "node_name": "analyze_intent",
+        "node_label": "分析问题意图",
+        "tool_name": null,
+        "tool_label": null,
+        "input_json": null,
+        "output_summary": null,
+        "status": "succeeded",
+        "latency_ms": 820,
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "summary": null,
+        "error_message": null
+      },
+      {
+        "step_index": 1,
+        "step_type": "llm",
+        "node_name": "analyze_intent",
+        "node_label": "识别意图",
+        "tool_name": null,
+        "tool_label": null,
+        "input_json": null,
+        "output_summary": null,
+        "status": "succeeded",
+        "latency_ms": 820,
+        "prompt_tokens": 420,
+        "completion_tokens": 86,
+        "summary": "意图: trace (0.88)",
+        "error_message": null
+      },
+      {
+        "step_index": 2,
+        "step_type": "tool",
+        "node_name": null,
+        "node_label": null,
+        "tool_name": "trace_knowledge",
+        "tool_label": "跨学期脉络追踪",
+        "input_json": {
+          "concept_name": "梯度下降",
+          "include_related": true
+        },
+        "output_summary": "找到 2 个学期、3 门课程的 10 次出现",
+        "status": "succeeded",
+        "latency_ms": 620,
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "summary": "找到 2 个学期、3 门课程的 10 次出现",
+        "error_message": null
+      },
+      {
+        "step_index": 3,
+        "step_type": "node",
+        "node_name": "check_evidence",
+        "node_label": "检查证据充分性",
+        "tool_name": null,
+        "tool_label": null,
+        "input_json": null,
+        "output_summary": null,
+        "status": "succeeded",
+        "latency_ms": 3,
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "summary": "证据充分 (score=0.041)",
+        "error_message": null
+      },
+      {
+        "step_index": 4,
+        "step_type": "llm",
+        "node_name": "generate_answer",
+        "node_label": "生成答案",
+        "tool_name": null,
+        "tool_label": null,
+        "input_json": null,
+        "output_summary": null,
+        "status": "succeeded",
+        "latency_ms": 6980,
+        "prompt_tokens": 2100,
+        "completion_tokens": 514,
+        "summary": null,
+        "error_message": null
+      },
+      {
+        "step_index": 5,
+        "step_type": "node",
+        "node_name": "finalize",
+        "node_label": "完成",
+        "tool_name": null,
+        "tool_label": null,
+        "input_json": null,
+        "output_summary": null,
+        "status": "succeeded",
+        "latency_ms": 2,
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "summary": null,
+        "error_message": null
+      }
+    ]
+  },
+  "steps": [
+    {
+      "step_index": 0,
+      "step_type": "node",
+      "node_name": "analyze_intent",
+      "status": "succeeded",
+      "latency_ms": 820
+    },
+    {
+      "step_index": 1,
+      "step_type": "llm",
+      "node_name": "analyze_intent",
+      "prompt_tokens": 420,
+      "completion_tokens": 86,
+      "latency_ms": 820
+    },
+    {
+      "step_index": 2,
+      "step_type": "tool",
+      "tool_name": "trace_knowledge",
+      "input_json": {
+        "concept_name": "梯度下降"
+      },
+      "output_summary": "找到 2 个学期、3 门课程的 10 次出现",
+      "status": "succeeded",
+      "latency_ms": 620
+    },
+    {
+      "step_index": 3,
+      "step_type": "llm",
+      "node_name": "generate_answer",
+      "prompt_tokens": 2100,
+      "completion_tokens": 514,
+      "latency_ms": 6980
+    }
+  ],
+  "degraded_variant": {
+    "_comment": "降级响应示例：LLM 不可用时返回检索结果直出",
+    "run_id": "run_01HQ0000000000000000002",
+    "session_id": "ses_01HQ0000000000000000001",
+    "assistant_message": {
+      "id": "msg_01HQ0000000000000000003",
+      "role": "assistant",
+      "content": "> ⚠️ AI 生成服务当前不可用（原因：网络超时）。以下为检索到的原始资料片段，未经过 AI 总结。\n\n**检索到 2 条相关资料：**\n\n**1.** 《最优化方法讲义》· 2024-2025学年第一学期 · 最优化方法 · P18\n> 梯度下降法是最基础的一阶迭代优化方法，其更新规则为 θ := θ - α∇J(θ)，其中 α 为学习率。\n\n**2.** 《机器学习课件》· 2025-2026学年第一学期 · 机器学习 · P42\n> 梯度下降是一种一阶优化算法，通过沿负梯度方向迭代更新参数。学习率决定了每次更新的步长。",
+      "status": "degraded",
+      "agent_run_id": "run_01HQ0000000000000000002",
+      "token_count": 0,
+      "latency_ms": 640,
+      "created_at": "2026-12-19T05:22:07Z"
+    },
+    "agent_run": {
+      "id": "run_01HQ0000000000000000002",
+      "intent": "search",
+      "status": "degraded",
+      "tool_call_count": 1,
+      "retry_count": 0,
+      "llm_call_count": 0,
+      "total_tokens": 0,
+      "total_latency_ms": 640,
+      "degraded_reason": "llm_timeout"
+    }
+  }
+}

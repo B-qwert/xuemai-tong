@@ -1,0 +1,78 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 279 >>
+stream
+BT /F1 20 Tf 60 770 Td (XueMaiTong - PDF.js preview fixture) Tj ET
+BT /F1 12 Tf 60 736 Td (This is a synthetic English sample for local PDF.js testing.) Tj ET
+BT /F1 12 Tf 60 702 Td (It is NOT the original source of any citation.) Tj ET
+BT /F1 10 Tf 60 40 Td (Page 1 of 4) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 267 >>
+stream
+BT /F1 20 Tf 60 770 Td (Synthetic sample - Page 2) Tj ET
+BT /F1 12 Tf 60 736 Td (Use the page controls to jump or move between pages.) Tj ET
+BT /F1 12 Tf 60 702 Td (No Chinese course content is stored in this fixture.) Tj ET
+BT /F1 10 Tf 60 40 Td (Page 2 of 4) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 256 >>
+stream
+BT /F1 20 Tf 60 770 Td (Synthetic sample - Page 3) Tj ET
+BT /F1 12 Tf 60 736 Td (Zoom in and out to test local rendering.) Tj ET
+BT /F1 12 Tf 60 702 Td (The worker script is bundled by Vite from pdfjs-dist.) Tj ET
+BT /F1 10 Tf 60 40 Td (Page 3 of 4) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 260 >>
+stream
+BT /F1 20 Tf 60 770 Td (Synthetic sample - Page 4) Tj ET
+BT /F1 12 Tf 60 736 Td (Last page of the local preview fixture.) Tj ET
+BT /F1 12 Tf 60 702 Td (Mock answers are scripted; this file is only a UI fixture.) Tj ET
+BT /F1 10 Tf 60 40 Td (Page 4 of 4) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 10 0 R >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000140 00000 n 
+0000000210 00000 n 
+0000000539 00000 n 
+0000000665 00000 n 
+0000000982 00000 n 
+0000001108 00000 n 
+0000001414 00000 n 
+0000001540 00000 n 
+0000001851 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R >>
+startxref
+1979
+%%EOF

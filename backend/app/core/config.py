@@ -106,6 +106,20 @@ class Settings(BaseSettings):
     STARTUP_RECOVERY_ENABLED: bool = True
     AUTO_RETRY_ON_STARTUP: bool = False
 
+    # ---------------- 后台任务执行（★ 阶段六新增）----------------
+    #: 是否启用内置后台任务执行器。
+    #:  - True（默认）：上传/重建提交后由进程内单线程 worker 消费任务
+    #:  - False：任务只入队不执行（用于纯 API 测试、或外部执行器接管）
+    #: ★ 这是**单进程**方案，不引入 Celery/Redis（见 AGENTS.md §2.1）。
+    TASK_WORKER_ENABLED: bool = True
+
+    #: worker 轮询间隔（秒）。取 0.5~2 之间的小值即可：
+    #: 提交后会主动唤醒，轮询只用于兜底遗漏任务。
+    TASK_WORKER_POLL_SECONDS: float = 1.0
+
+    #: 单次执行的最长秒数（协作式，无法强制中断同步解析）。
+    TASK_WORKER_TIMEOUT_SECONDS: float = 300.0
+
     # ---------------- 派生属性 ----------------
     @property
     def cors_origin_list(self) -> list[str]:

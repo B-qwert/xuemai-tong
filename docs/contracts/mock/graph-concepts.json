@@ -154,15 +154,15 @@
   },
   "relation_detail": {
     "id": "rel_e007",
-    "source": { "id": "cpt_5a6b7c8d9e0f1a2b", "name": "反向传播", "type": "concept" },
-    "target": { "id": "cpt_9f3a2b1c4d5e6f70", "name": "梯度下降", "type": "concept" },
+    "source": { "id": "cpt_9f3a2b1c4d5e6f70", "name": "梯度下降", "type": "concept" },
+    "target": { "id": "cpt_5a6b7c8d9e0f1a2b", "name": "反向传播", "type": "concept" },
     "relation_type": "prerequisite_of",
     "confidence": 0.85,
     "judge_method": "llm",
     "cross_semester": true,
     "cross_course": true,
     "evidence": {
-      "chunk_id": "b2c3d4e5_00031_child",
+      "chunk_id": "b2c3d4e5-0000-4000-8000-000000000031_00031_child",
       "quote": "在理解反向传播之前，需要先掌握梯度下降的基本原理与链式法则。",
       "document": { "id": "doc_01HQ0000000000000000060", "title": "深度学习导论课件" },
       "semester": { "id": "sem_01HQ0000000000000000003", "name": "2025-2026学年第一学期" },
