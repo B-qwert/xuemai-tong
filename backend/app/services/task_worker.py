@@ -66,6 +66,7 @@ ERR_PARSER_INIT_FAILED: Final[str] = "PARSER_INIT_FAILED"
 ERR_FILE_MISSING: Final[str] = "FILE_MISSING"
 ERR_TASK_CANCELED: Final[str] = "TASK_CANCELED"
 ERR_DOCUMENT_DELETED: Final[str] = "DOCUMENT_DELETED"
+ERR_UNSUPPORTED_FORMAT: Final[str] = "UNSUPPORTED_FORMAT"
 ERR_INTERNAL: Final[str] = "INTERNAL_ERROR"
 
 #: 面向用户的脱敏消息（★ 不含路径、密钥、堆栈）
@@ -74,6 +75,7 @@ MSG_PARSER_UNAVAILABLE: Final[str] = "文档解析模块尚未就绪"
 MSG_PARSER_INIT_FAILED: Final[str] = "文档解析模块初始化失败，请联系维护者"
 MSG_FILE_MISSING: Final[str] = "原始文件已丢失，请重新上传"
 MSG_DOCUMENT_DELETED: Final[str] = "资料已删除，任务终止"
+MSG_UNSUPPORTED_FORMAT: Final[str] = "不支持的文件格式"
 MSG_INTERNAL: Final[str] = "处理过程中发生内部错误"
 
 
@@ -410,6 +412,17 @@ class TaskWorker:
 
         ★ 只返回**稳定码**与**固定文案**：
           不包含文件路径、密钥、原始异常文本、堆栈。
+
+        ★ 阶段六收尾修复（两套解析异常层级）：
+          `app.core.exceptions.ParseError` 与 `app.parsers.base.ParseError`
+          是**两个互不相关的类**（后者不是前者的子类）。
+          原实现只 `isinstance` 前者，导致 B 抛出的所有解析异常
+          （`ParseFailedError` / `EncryptedDocumentError` /
+          `NoTextLayerError` / `EncodingError`）全部落到兜底分支，
+          用户只看到笼统的 `INTERNAL_ERROR · 处理过程中发生内部错误`，
+          无法判断是文件损坏、加密还是扫描件。
+
+          现在两套层级都识别，并按异常类名细分错误码与文案。
         """
         from app.core.exceptions import (
             DocumentNotFoundError,
@@ -437,7 +450,53 @@ class TaskWorker:
             return (ERR_PARSE_FAILED, self._parse_message(exc))
         if isinstance(exc, ParseError):
             return (ERR_PARSE_FAILED, MSG_PARSE_FAILED)
+        # ★ B 的解析异常层级（`app.parsers.base`），与 core 的层级无关。
+        parser_code = self._classify_parser_error(exc)
+        if parser_code is not None:
+            return parser_code
         return (ERR_INTERNAL, MSG_INTERNAL)
+
+    @staticmethod
+    def _classify_parser_error(exc: Exception) -> tuple[str, str] | None:
+        """识别 `app.parsers.base` 的解析异常层级。
+
+        ★ 用**类名**而非 `isinstance` 判定：
+          该模块可能不存在（B 未合入时），用 `import` 会引入硬依赖；
+          类名判定对"模块不存在"与"类被重命名"都安全降级为 None。
+
+        ★ B 的真实异常层级（`app.parsers.base`，全部继承 `ParseError`）：
+          `FileTooLargeError` / `ParseBinaryError` / `ParseEmptyError` /
+          `ParseEncodingError` / `ParseEncryptedError` / `ParseFailedError` /
+          `ParseFormatMismatchError` / `ParseNoTextLayerError` /
+          `UnsupportedFormatError`
+
+        Returns:
+            (code, message) 或 None（非 B 解析异常）。
+        """
+        names = {cls.__name__ for cls in type(exc).__mro__}
+        if "ParseError" not in names:
+            return None
+
+        # 具体子类优先，给出可操作文案
+        if "ParseEncryptedError" in names:
+            return (ERR_PARSE_FAILED, "文档已加密，无法解析")
+        if "ParseNoTextLayerError" in names:
+            return (ERR_PARSE_FAILED, "文档没有可提取的文本层（可能是扫描件）")
+        if "ParseEncodingError" in names:
+            return (ERR_PARSE_FAILED, "文档编码无法识别")
+        if "UnsupportedFormatError" in names:
+            return (ERR_UNSUPPORTED_FORMAT, MSG_UNSUPPORTED_FORMAT)
+        if "ParseFormatMismatchError" in names:
+            return (ERR_UNSUPPORTED_FORMAT, "文件内容与扩展名不匹配")
+        if "FileTooLargeError" in names:
+            return (ERR_UNSUPPORTED_FORMAT, "文件超过大小限制")
+        if "ParseEmptyError" in names:
+            return (ERR_PARSE_FAILED, "文件内容为空，无可解析文本")
+        if "ParseBinaryError" in names:
+            return (ERR_PARSE_FAILED, "文件为二进制内容，无法作为文本解析")
+        if "ParseFailedError" in names:
+            return (ERR_PARSE_FAILED, "文档已损坏或无法读取，请检查文件是否完整")
+        return (ERR_PARSE_FAILED, MSG_PARSE_FAILED)
 
     @staticmethod
     def _parse_message(exc: Exception) -> str:

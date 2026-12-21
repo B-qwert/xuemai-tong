@@ -238,16 +238,46 @@ def repo_root() -> Path:
 
 
 @pytest.fixture
-def db_engine() -> Iterator[object]:
-    """函数级内存 SQLite Engine（已建表 + 已插入默认用户）。
+def db_engine(tmp_path: Path) -> Iterator[object]:
+    """函数级 SQLite Engine（已建表 + 已插入默认用户）。
 
-    ★ 使用 `sqlite://` + StaticPool：同一连接被所有 session 复用，
-      否则内存库会在不同连接间"丢失"表结构。
+    ★★ 阶段六收尾修复：从"内存库 + StaticPool"改为"临时**文件**库" ★★
+
+       **原实现的问题**（这是偶发测试失败的真正根因）：
+
+       `build_engine("sqlite://")` 会为内存库选用 `StaticPool`，
+       即**所有 Session 共用同一个底层 sqlite3 连接**
+       （目的是让内存库的表结构在多次连接间存活）。
+
+       但 SQLite 的事务是**连接级**的。`StaticPool` 下单连接被两个 Session
+       共用，会出现：
+
+           s1 写入未提交 → s2 写入 → s2.commit()
+           → s2 的 commit 把 s1 的未提交数据**一并提交**
+
+       实测证据（本轮 `_tmp_probe_pool.py`）：
+           两个 Session 底层连接相同 = True
+           s1 写入未提交，s2 写入并 commit 后，最终行数 2 → 3
+           （s2 的 commit 连带提交了 s1 的数据）
+
+       后果：测试的"提交/回滚边界"失效，`TaskWorker` 用
+       `get_session_factory()` 开的**独立会话**可能读到半提交状态，
+       表现为**随机某个**依赖 `_claim_one()` 的测试失败。
+       实测 5~6 轮全量运行中出现过 3 个**不同**测试各失败一次
+       （`test_success_marks_task_succeeded` /
+       `test_claim_skips_terminal_tasks` /
+       `test_loop_executes_queued_task`），符合"非确定性"特征。
+
+       **修复**：改用 `tmp_path` 下的临时**文件**库。
+       - 表结构天然在连接间存活（不再需要 StaticPool）
+       - 每个 Session 从连接池取**独立连接**，事务边界互不干扰
+       - 仍是函数级隔离（每个测试一个新文件），且位于临时目录
     """
     from app.core.database import build_engine
     from app.core.schema_init import initialize_database
 
-    engine = build_engine("sqlite://")
+    db_file = tmp_path / "test.db"
+    engine = build_engine(f"sqlite:///{db_file}")
     initialize_database(engine)
     try:
         yield engine

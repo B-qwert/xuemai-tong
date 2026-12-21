@@ -128,7 +128,23 @@ def register_exception_handlers(app: FastAPI) -> None:
 
         ★ 保留原始状态码；错误码按状态码映射到契约枚举，
           避免出现契约外的 `code`。
+
+        ★ 阶段六收尾修复（路由不存在 ≠ 资源不存在）：
+          原实现把所有 404 一律映射为 `DOCUMENT_NOT_FOUND`，
+          导致**路由不存在**（例如阶段七才实现的
+          `GET /documents/{id}/citations`）也返回业务错误码。
+          前端 `isCitationsEndpointUnavailable()` 依赖"裸 404 / 无业务信封"
+          来判断"接口尚未接入"，因此永远无法命中，
+          用户看到的是误导性的"引用记录加载失败 · DOCUMENT_NOT_FOUND"，
+          而不是应有的"引用记录功能尚未接入"。
+
+          现在：Starlette 在**路由匹配失败**时抛出的 404 没有 `detail`
+          （或 detail 为默认的 "Not Found"），此类归为 `ENDPOINT_NOT_FOUND`；
+          业务层显式抛出的 404（带自定义 detail）仍归为 `DOCUMENT_NOT_FOUND`。
         """
+        is_route_missing = exc.status_code == 404 and (
+            exc.detail in (None, "Not Found") or exc.detail == "Not Found"
+        )
         mapping = {
             400: C.ERR_VALIDATION,
             401: C.ERR_UNAUTHORIZED,
@@ -142,6 +158,8 @@ def register_exception_handlers(app: FastAPI) -> None:
             503: C.ERR_VECTOR_STORE,
         }
         code = mapping.get(exc.status_code, C.ERR_INTERNAL)
+        if is_route_missing:
+            code = C.ERR_ENDPOINT_NOT_FOUND
         message = exc.detail if isinstance(exc.detail, str) else "请求无法处理"
         return _error_response(status_code=exc.status_code, code=code, message=message)
 

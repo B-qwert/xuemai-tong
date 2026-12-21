@@ -792,6 +792,16 @@ def upload_version(
 
     document.version_count = int(max_no) + 1
     document.updated_at = now
+    # ★ 阶段六收尾修复：上传新版本后必须推进"当前版本"指针。
+    #
+    #   原实现只更新了 `version_count` 与 `updated_at`，**没有**更新
+    #   `document.current_version_id`，导致：
+    #     1. 资料详情永远显示 v1 为"当前版本"，新上传的 v2/v3 不可见为当前版本；
+    #     2. `reindex_document` 在未显式指定 version_id 时取
+    #        `document.current_version_id`，会**重建旧版本**而不是最新版本。
+    #   首次上传（`upload_document`）本就设置了该字段，新版本上传却遗漏，
+    #   属于同一语义的两处实现不一致。
+    document.current_version_id = version.id
     session.flush()
 
     task = task_service.enqueue_ingest_task(

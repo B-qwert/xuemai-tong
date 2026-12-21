@@ -713,7 +713,19 @@ class TestMigrationPreconditions:
 
         report = round3.migrate(path, dry_run=False, backup_dir=tmp_path / "backups")
         assert report.ok is False
-        assert any("回滚" in error for error in report.errors)
+        # ★ 阶段六收尾：SQLite 的 DDL 不受事务保护（`ALTER/CREATE/DROP TABLE`
+        #   在 Python sqlite3 中执行前会隐式提交），仅靠 ROLLBACK 无法撤销
+        #   已提交的结构变更。因此失败路径改为"ROLLBACK + 用备份整体恢复"。
+        #   这里断言**恢复语义**而非具体措辞：
+        #     1. 报告明确记录了失败与恢复动作；
+        #     2. `restored_from_backup` 为真（证明真的恢复了，不只是声称回滚）。
+        assert any(
+            ("回滚" in error) or ("备份恢复" in error) or ("从备份恢复" in error)
+            for error in report.errors
+        ), f"应记录回滚/恢复动作，实际: {report.errors}"
+        assert report.restored_from_backup is True, (
+            "迁移失败后必须实际从备份恢复（DDL 隐式提交，ROLLBACK 不足）"
+        )
 
         # ★ 回滚后应仍是旧结构
         connection = sqlite3.connect(str(path))

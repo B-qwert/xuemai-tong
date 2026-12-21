@@ -23,7 +23,11 @@ export const DOC_TYPE_LABEL: Record<DocType, string> = {
 export const DOC_STATUS_LABEL: Record<DocumentStatus, string> = {
   pending: '待处理',
   parsing: '解析中',
-  chunking: '切分中',
+  // ★ 阶段六收尾（总协调技术决策 6.1）：
+  //   阶段六止于分块，**不做真实向量嵌入**，版本不会变成 ready。
+  //   `chunking` 在阶段六语义下是"分块已完成、等待阶段七建索引"的**稳定终态**，
+  //   而不是"正在进行中"。原文案"切分中"会让用户以为一直在处理、无限加载。
+  chunking: '分块完成，待建立索引',
   embedding: '向量化中',
   ready: '可检索',
   failed: '处理失败',
@@ -34,13 +38,22 @@ export type Tone = 'success' | 'processing' | 'error' | 'default' | 'warning';
 export function docStatusTone(status: DocumentStatus): Tone {
   if (status === 'ready') return 'success';
   if (status === 'failed') return 'error';
+  // ★ 阶段六：`chunking` 是稳定终态（分块完成、待建索引），用中性/成功态，
+  //   不用 processing 动画，避免"永远在转圈"的误导。
+  if (status === 'chunking') return 'default';
   return 'processing';
 }
 
+/**
+ * 是否为**仍在进行中**的状态（会显示 loading 动画）。
+ *
+ * ★ 阶段六决策：`chunking` **不**算进行中。
+ *   阶段六不产出向量，`chunking` 即本阶段的完成态；
+ *   把它当"进行中"会让前端持续轮询与显示加载动画，属于误导。
+ *   `embedding` 属阶段七，仍视为进行中。
+ */
 export function isProcessingStatus(status?: DocumentStatus | null): boolean {
-  return (
-    status === 'pending' || status === 'parsing' || status === 'chunking' || status === 'embedding'
-  );
+  return status === 'pending' || status === 'parsing' || status === 'embedding';
 }
 
 export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {

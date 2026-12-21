@@ -310,6 +310,10 @@ ERR_FILE_MISSING: Final[str] = "FILE_MISSING"
 ERR_TASK_CONFLICT: Final[str] = "TASK_CONFLICT"
 ERR_TASK_NOT_RETRYABLE: Final[str] = "TASK_NOT_RETRYABLE"
 ERR_NOT_IMPLEMENTED: Final[str] = "NOT_IMPLEMENTED"
+#: 路由不存在（框架层 404，非业务资源不存在）。
+#: ★ 与 `ERR_DOCUMENT_NOT_FOUND` 区分开：前者表示"该接口未实现/路径写错"，
+#:   后者表示"资源确实不存在"。前端据此决定展示"功能尚未接入"还是"资源不存在"。
+ERR_ENDPOINT_NOT_FOUND: Final[str] = "ENDPOINT_NOT_FOUND"
 
 __all__ = [
     "CONTENT_TYPES",

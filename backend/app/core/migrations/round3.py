@@ -40,6 +40,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -89,6 +90,9 @@ class MigrationReport:
         foreign_key_violations: `PRAGMA foreign_key_check` 结果。
         integrity_ok: `PRAGMA integrity_check` 是否为 ok。
         backup_path: 备份文件路径（若已备份）。
+        restored_from_backup: 迁移失败后是否已从备份成功恢复。
+            ★ 因 SQLite 的 DDL 不受事务保护，失败后仅靠 ROLLBACK
+              无法撤销已提交的结构变更，必须用备份整体恢复。
     """
 
     needed: bool = False
@@ -100,6 +104,7 @@ class MigrationReport:
     foreign_key_violations: list[tuple] = field(default_factory=list)
     integrity_ok: bool = False
     backup_path: str | None = None
+    restored_from_backup: bool = False
 
     @property
     def ok(self) -> bool:
@@ -333,6 +338,59 @@ def backup_database(db_path: Path, backup_dir: Path) -> Path:
     return backup_path
 
 
+def _restore_from_backup(db_path: Path, backup_path: Path) -> bool:
+    """用迁移前备份**整体恢复**数据库（失败回滚的兜底）。
+
+    ★ 为什么需要这个函数：
+      SQLite 的 DDL（`CREATE/DROP/ALTER TABLE`）在 Python `sqlite3` 中
+      执行前会**隐式提交**当前事务，因此 `ROLLBACK` 无法撤销已完成的
+      结构变更。实测（SQLite 3.49.1 / Python 3.12）：
+      迁移失败后旧结构的 18 列变成 19 列（`user_id` 已被加上），
+      即"失败但已部分迁移"。
+
+      用备份整体覆盖是唯一可靠的恢复手段。
+
+    ★ 实现要点：
+      - 用 SQLite **官方 backup API**（`Connection.backup`）反向复制，
+        而不是文件覆盖：避免 WAL 残留导致的不一致，也避免 Windows 上
+        目标文件被占用时无法覆盖。
+      - 恢复后校验 `integrity_check`，失败则明确返回 False，
+        由调用方决定是否人工介入。
+
+    Args:
+        db_path: 目标数据库路径（被恢复方）。
+        backup_path: 备份文件路径（恢复来源）。
+
+    Returns:
+        True 表示恢复成功且完整性检查通过。
+    """
+    if not backup_path.is_file():
+        logger.error("备份文件不存在，无法恢复: %s", backup_path)
+        return False
+    try:
+        source = sqlite3.connect(str(backup_path))
+        try:
+            target = sqlite3.connect(str(db_path))
+            try:
+                source.backup(target)
+                target.commit()
+                integrity = target.execute("PRAGMA integrity_check").fetchone()
+            finally:
+                target.close()
+        finally:
+            source.close()
+    except sqlite3.Error:
+        logger.exception("从备份恢复失败: %s", backup_path)
+        return False
+
+    ok = bool(integrity and integrity[0] == "ok")
+    if ok:
+        logger.info("已从备份恢复数据库: %s", backup_path)
+    else:
+        logger.error("恢复后完整性检查未通过: %s", integrity)
+    return ok
+
+
 # ---------------------------------------------------------------------------
 # 迁移执行
 # ---------------------------------------------------------------------------
@@ -449,9 +507,34 @@ def migrate(
 
             connection.execute("COMMIT")
         except BaseException as exc:
-            connection.execute("ROLLBACK")
-            report.errors.append(f"迁移失败并已回滚: {type(exc).__name__}: {exc}")
-            logger.exception("迁移失败，已回滚")
+            # ★ 阶段六收尾修复：SQLite 的 DDL **不受事务保护**。
+            #
+            #   Python `sqlite3` 在执行 `CREATE TABLE` / `DROP TABLE` /
+            #   `ALTER TABLE ... RENAME` 等 DDL 前会**隐式提交**当前事务
+            #   （历史行为，见 CPython sqlite3 文档与 issue #10740）。
+            #   因此本迁移中的 `_rename_all_targets()` 一旦执行，
+            #   后续任何 `ROLLBACK` 都**无法撤销**已提交的结构变更。
+            #
+            #   实测证据（SQLite 3.49.1 / Python 3.12）：
+            #     构造旧结构（18 列，无 user_id）→ 触发失败 →
+            #     ROLLBACK 后列数变为 19（user_id 已被加上），
+            #     即"失败但结构已部分迁移"，与脚本声称的
+            #     "单事务执行，失败自动回滚"不符。
+            #
+            #   修复策略：ROLLBACK 之后**用迁移前备份整体恢复**。
+            #   备份由 `backup_database()` 在 BEGIN 之前生成（一致性备份），
+            #   恢复即回到迁移前的完整状态。
+            # 已无活动事务时 ROLLBACK 会报错，忽略即可（DDL 已隐式提交）
+            with contextlib.suppress(sqlite3.Error):
+                connection.execute("ROLLBACK")
+            restored = _restore_from_backup(db_path, backup_path)
+            report.errors.append(f"迁移失败，已从备份恢复: {type(exc).__name__}: {exc}")
+            report.restored_from_backup = restored
+            logger.exception(
+                "迁移失败，%s（备份：%s）",
+                "已从备份恢复" if restored else "★ 备份恢复失败，请人工处理",
+                backup_path,
+            )
             return report
 
         # -- 事后校验 --
@@ -469,6 +552,21 @@ def migrate(
             report.errors.append(f"integrity_check 失败: {integrity}")
         if report.foreign_key_violations:
             report.errors.append(f"外键检查发现 {len(report.foreign_key_violations)} 条违规")
+
+        # ★ 阶段六收尾修复：事后校验失败时也必须恢复备份。
+        #   此时 COMMIT 已经执行，结构变更已落盘，仅靠"报告失败"会留下
+        #   一个**已迁移但校验不通过**的库（例如存在外键违规），
+        #   比未迁移更危险。用备份整体恢复，确保失败语义一致：
+        #   "迁移未成功" ⟺ "数据库仍是迁移前状态"。
+        if report.errors:
+            restored = _restore_from_backup(db_path, backup_path)
+            report.restored_from_backup = restored
+            report.errors.append("已从备份恢复" if restored else "★ 备份恢复失败，请人工处理")
+            logger.error(
+                "迁移事后校验失败，%s（备份：%s）",
+                "已从备份恢复" if restored else "★ 备份恢复失败，请人工处理",
+                backup_path,
+            )
 
         report.steps.append(
             MigrationStep(

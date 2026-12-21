@@ -428,6 +428,101 @@ class TestExecuteFailure:
         assert refreshed.status == C.DocumentStatus.FAILED.value
         assert refreshed.chunk_count == 0
 
+    @pytest.mark.parametrize(
+        ("exc_name", "expected_code", "expected_keyword"),
+        [
+            ("ParseFailedError", "PARSE_FAILED", "损坏"),
+            ("ParseEncryptedError", "PARSE_FAILED", "加密"),
+            ("ParseNoTextLayerError", "PARSE_FAILED", "文本层"),
+            ("ParseEncodingError", "PARSE_FAILED", "编码"),
+            ("ParseEmptyError", "PARSE_FAILED", "为空"),
+            ("ParseBinaryError", "PARSE_FAILED", "二进制"),
+            ("UnsupportedFormatError", "UNSUPPORTED_FORMAT", "格式"),
+            ("ParseFormatMismatchError", "UNSUPPORTED_FORMAT", "不匹配"),
+            ("FileTooLargeError", "UNSUPPORTED_FORMAT", "大小"),
+        ],
+    )
+    def test_parser_errors_get_specific_code(
+        self,
+        db_session: Session,
+        monkeypatch: pytest.MonkeyPatch,
+        exc_name: str,
+        expected_code: str,
+        expected_keyword: str,
+    ) -> None:
+        """★ 回归：B 的解析异常必须映射为具体错误码，不得降级为 INTERNAL_ERROR。
+
+        背景（阶段六收尾实测缺陷）：
+            `app.parsers.base.ParseError` 与 `app.core.exceptions.ParseError`
+            是**两个互不相关的类**。原 `_classify` 只识别后者，
+            导致 B 抛出的所有解析异常都落到兜底分支，
+            任务记录为 `INTERNAL_ERROR · 处理过程中发生内部错误`，
+            用户无法区分"文件损坏 / 加密 / 扫描件 / 格式不支持"。
+        """
+        parser_base = pytest.importorskip("app.parsers.base", reason="需要队员 B 的解析模块")
+        exc_cls = getattr(parser_base, exc_name, None)
+        if exc_cls is None:  # pragma: no cover - 模块存在但类被重命名
+            pytest.skip(f"app.parsers.base 无 {exc_name}")
+
+        # ★ suffix 必须**唯一**：`ParseEncryptedError` 与 `ParseEncodingError`
+        #   前 8 字符相同（都是 `ParseEnc`），截断会产生冲突的 seed 数据。
+        #   这里用完整类名（长度可控，均为 ≤24 字符的固定标识）。
+        _document, version = _seed(db_session, suffix=f"pe_{exc_name}")
+        task = task_service.enqueue_ingest_task(
+            db_session, user_id=C.DEFAULT_USER_ID, version_id=version.id
+        )
+        db_session.commit()
+
+        def boom(session: Session, *, user_id: str, version_id: str) -> PipelineResult:
+            raise exc_cls("原始异常文本不得进入用户可见字段")
+
+        monkeypatch.setattr(task_worker, "run_pipeline", boom)
+
+        worker = task_worker.TaskWorker(enabled=False)
+        claimed = worker._claim_one()
+        assert claimed is not None
+        worker._execute(claimed)
+
+        db_session.expire_all()
+        refreshed = db_session.get(ProcessingTask, task.id)
+        assert refreshed is not None
+        assert refreshed.status == C.TaskStatus.FAILED.value
+        assert refreshed.error_code == expected_code, (
+            f"{exc_name} 应映射为 {expected_code}，实际 {refreshed.error_code}"
+        )
+        assert refreshed.error_code != task_worker.ERR_INTERNAL
+        message = refreshed.error_message or ""
+        assert expected_keyword in message, f"文案应含「{expected_keyword}」，实际：{message}"
+        # 脱敏：不得泄露原始异常文本
+        assert "原始异常文本" not in message
+
+    def test_core_parse_error_still_classified(
+        self, db_session: Session, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A 的 `core.ParseError` 仍映射为 PARSE_FAILED（不因新增分支而回退）。"""
+        from app.core.exceptions import ParseError as CoreParseError
+
+        _document, version = _seed(db_session, suffix="core_pe")
+        task = task_service.enqueue_ingest_task(
+            db_session, user_id=C.DEFAULT_USER_ID, version_id=version.id
+        )
+        db_session.commit()
+
+        def boom(session: Session, *, user_id: str, version_id: str) -> PipelineResult:
+            raise CoreParseError("核心解析错误")
+
+        monkeypatch.setattr(task_worker, "run_pipeline", boom)
+
+        worker = task_worker.TaskWorker(enabled=False)
+        claimed = worker._claim_one()
+        assert claimed is not None
+        worker._execute(claimed)
+
+        db_session.expire_all()
+        refreshed = db_session.get(ProcessingTask, task.id)
+        assert refreshed is not None
+        assert refreshed.error_code == task_worker.ERR_PARSE_FAILED
+
 
 class TestCancelRace:
     """取消与执行的竞态（★ 不得让已取消任务写入数据）。"""

@@ -77,6 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"已迁移过: {report.already_migrated}")
     if report.backup_path:
         print(f"备份文件: {report.backup_path}")
+    if report.restored_from_backup:
+        print("★ 迁移未成功，已从备份恢复数据库（数据库回到迁移前状态）")
     print()
     for step in report.steps:
         mark = "PASS" if step.ok else "FAIL"

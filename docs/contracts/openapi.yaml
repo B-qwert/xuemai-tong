@@ -2253,6 +2253,15 @@ components:
           enum: [parent, child]
         parent_id:
           type: [string, 'null']
+          description: |
+            父块的**完整 `chunk_id`**（与 `chunks.id` 完全一致，不得截断）。
+
+            - `chunk_type=parent` 时为 `null`（父块没有父块）。
+            - `chunk_type=child` 时指向同一版本内的父块 `id`。
+            - 取值形如 `<version_id>_00000_p`，长度与 `id` 相同；
+              **禁止**截断为短前缀，否则无法与 `id` 关联。
+            - 语义为"该子块归属哪个父块"，用于父子块检索时的上下文扩展，
+              不是版本号、不是文档 ID、也不是 `version_id`。
         content: {type: string}
         char_count: {type: integer}
         page_start:
