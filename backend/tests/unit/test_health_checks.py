@@ -17,6 +17,24 @@ from app.schemas.health import ComponentState
 from app.services import health_service
 
 
+@pytest.fixture(autouse=True)
+def _restore_global_settings() -> object:
+    """★ 恢复全局配置，避免测试间相互污染。
+
+    本文件多个用例直接给 `health_service.settings` 的 `SQLITE_PATH` /
+    `CHROMA_PERSIST_DIR` 赋临时路径（pydantic 模型允许属性赋值）。
+    若不还原，后续依赖 lifespan 的测试会指向已删除的临时库
+    （`unable to open database file`），或误读到本文件建出的向量集合。
+    """
+    original_db = health_service.settings.SQLITE_PATH
+    original_chroma = health_service.settings.CHROMA_PERSIST_DIR
+    try:
+        yield
+    finally:
+        health_service.settings.SQLITE_PATH = original_db
+        health_service.settings.CHROMA_PERSIST_DIR = original_chroma
+
+
 class TestDatabaseHealth:
     """H-01：SQLite 初始化状态判定。"""
 

@@ -1,12 +1,17 @@
 """FastAPI 应用入口。
 
-当前目标：最小可运行骨架（阶段五已完成 AI 技术验证）。
+当前阶段（阶段六）：核心后端业务基础设施已实现。
 - 应用初始化、CORS、日志、生命周期
-- 健康检查接口（与 OpenAPI 契约一致）
-- 启动自检（配置层面提示）
+- 数据库基础设施（18 张表、外键、WAL 探测、幂等初始化）
+- 本地单用户与数据归属隔离
+- 学期 / 课程管理 API
+- 资料管理与安全上传（PDF/DOCX/MD/TXT）
+- 处理任务状态机与重启恢复
+- 健康检查、统计概览、配置状态（脱敏）
 
-**未实现**：数据库表、文档入库、RAG 业务路由、智能体业务路由、知识图谱、认证。
-（阶段五已在 `app/rag/` 与 `app/agent/` 完成技术验证原型，尚未接入 API。）
+**尚未实现**（阶段六明确不做，契约已定义）：
+RAG 检索 API、智能体问答（SSE）、会话管理、引用查询、知识图谱、
+版本对比、认证。
 
 ★ 启动方式：
     推荐使用统一入口 `python -m app.launch`，它在调用 uvicorn 之前
@@ -25,7 +30,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.core.error_handlers import register_exception_handlers
 from app.core.logging import get_logger, setup_logging
+from app.core.middleware import RequestContextMiddleware
+from app.core.startup import run_startup_checks
 
 logger = get_logger(__name__)
 
@@ -53,10 +61,10 @@ def _log_startup_config() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """应用生命周期。
+    """应用生命周期：启动自检 + 关闭清理。
 
-    启动：初始化日志、打印配置、（阶段五）启动恢复。
-    关闭：释放资源（阶段五补充）。
+    ★ 数据库初始化失败会**抛异常阻止启动**——带着损坏的库运行
+      只会产生更多脏数据，且问题会更晚暴露。
     """
     setup_logging(to_file=False)
     logger.info("=" * 60)
@@ -66,12 +74,37 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     _log_startup_config()
 
-    if settings.STARTUP_RECOVERY_ENABLED:
-        # 数据库表尚未创建，跳过恢复逻辑
-        logger.info("启动恢复已启用（无数据库表，跳过实际清理）")
+    report = run_startup_checks()
+    app.state.startup_report = report
+    logger.info(
+        "启动自检完成：表 %d 张、缺表 %d、缺列 %d、中断任务 %d、临时文件清理 %d",
+        len(report.schema.existing_tables),
+        len(report.schema.missing_tables),
+        len(report.schema.missing_columns),
+        report.interrupted_tasks,
+        report.cleaned_temp_files,
+    )
+
+    # ★ 阶段六：启动内置任务执行器（单进程，无外部依赖）
+    #   必须在启动自检（含中断任务恢复）**之后**启动，
+    #   否则会把上次遗留的 running 任务当成活跃任务。
+    from app.services.task_worker import start_worker, stop_worker
+
+    worker = start_worker()
+    app.state.task_worker = worker
 
     yield
 
+    # 关闭：先停 worker（不再领取新任务），再释放数据库连接池
+    try:
+        stop_worker()
+    except Exception:
+        logger.exception("停止任务执行器时出错")
+
+    # 关闭：释放数据库连接池
+    from app.core.database import reset_engine
+
+    reset_engine()
     logger.info("%s 已关闭", settings.APP_NAME)
 
 
@@ -82,8 +115,10 @@ def create_app() -> FastAPI:
         version=settings.APP_VERSION,
         description=(
             "学脉通——跨学期个人资料的RAG知识脉络引擎\n\n"
-            "**当前阶段**：阶段五 AI 技术验证已完成，业务功能待开发。\n"
-            "业务功能（入库、检索、智能体、图谱）尚未实现。"
+            "**当前阶段**：阶段六核心后端开发中。\n"
+            "已实现：数据库基础设施、本地用户隔离、学期/课程管理、"
+            "资料管理与安全上传、处理任务状态机。\n"
+            "未实现：检索、问答（SSE）、会话、引用、知识图谱、版本对比、认证。"
         ),
         docs_url="/docs",
         redoc_url="/redoc",
@@ -102,9 +137,16 @@ def create_app() -> FastAPI:
             allow_credentials=True,
             allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
             allow_headers=["*"],
+            expose_headers=["X-Request-ID", "X-Process-Time-Ms"],
         )
     elif "*" in origins:
         logger.warning("检测到 CORS 通配符，已拒绝启用 CORS 中间件（安全优先）")
+
+    # ★ 顺序：RequestContextMiddleware 必须在外层，
+    #   这样异常处理器里 get_request_id() 才能拿到正确值。
+    application.add_middleware(RequestContextMiddleware)
+
+    register_exception_handlers(application)
 
     # 业务路由
     application.include_router(api_router, prefix=settings.API_PREFIX)
