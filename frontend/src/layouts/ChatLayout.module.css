@@ -1,0 +1,148 @@
+.shell {
+  display: flex;
+  height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  background: var(--xm-canvas);
+}
+
+.workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex: none;
+  height: 56px;
+  padding: 0 20px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--xm-line);
+}
+
+.titleWrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.titleIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 29px;
+  height: 29px;
+  flex: none;
+  border-radius: 8px;
+  background: #e8f3ff;
+  color: #0f5fbd;
+}
+
+.titleWrap h1 {
+  margin: 0;
+  color: var(--xm-ink);
+  font-size: 17px;
+  font-weight: 680;
+  white-space: nowrap;
+}
+
+.subtitle {
+  padding-left: 10px;
+  margin-left: 4px;
+  border-left: 1px solid var(--xm-line);
+  color: var(--xm-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.panelToggle {
+  display: none !important;
+}
+
+.bannerSlot {
+  flex: none;
+  padding: 10px 16px 0;
+}
+
+.columns {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  padding-top: 10px;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  background: #ffffff;
+  border-top: 1px solid var(--xm-line);
+}
+
+.side {
+  flex: 0 0 312px;
+  width: 312px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.footer {
+  flex: none;
+  padding: 7px 16px 9px;
+  background: #ffffff;
+  border-top: 1px solid var(--xm-line);
+}
+
+.drawerBody {
+  height: 100%;
+}
+
+.drawerBody > div {
+  height: 100%;
+  padding: 0;
+  border-left: 0;
+  background: transparent;
+}
+
+@media (max-width: 1250px) {
+  .side {
+    display: none;
+  }
+  .panelToggle {
+    display: inline-flex !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .subtitle {
+    display: none;
+  }
+  .topbar {
+    padding-inline: 12px;
+  }
+  .bannerSlot {
+    padding-inline: 10px;
+  }
+  .footer {
+    display: none;
+  }
+}

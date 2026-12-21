@@ -1,0 +1,206 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.summary {
+  padding: 13px 14px;
+  border: 1px solid var(--xm-line);
+  border-radius: 10px;
+  background: #fbfdff;
+}
+
+.summaryTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.summaryTitle h3 {
+  margin: 0;
+  color: var(--xm-ink);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.summaryTitle :global(.ant-tag) {
+  margin: 0;
+}
+
+.summary p {
+  margin: 7px 0 0;
+  color: #536b84;
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.summary strong {
+  color: #274c72;
+}
+
+.sourceNote {
+  color: #6a7e93 !important;
+  font-size: 11.5px !important;
+}
+
+.timelineList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.semesterBlock {
+  padding: 12px 14px 13px;
+  border: 1px solid var(--xm-line);
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.semesterHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.timelineDot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  background: #e9f3ff;
+  color: #0f5fbd;
+}
+
+.semesterHead h4 {
+  margin: 2px 0 1px;
+  color: var(--xm-ink);
+  font-size: 14px;
+  font-weight: 680;
+}
+
+.semesterHead p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin: 0;
+  color: #6e8196;
+  font-size: 11.5px;
+}
+
+.firstBadge {
+  display: inline-flex;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e8f6ee;
+  color: #20713c;
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.courseList {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 9px 0 0 34px;
+}
+
+.courseBlock {
+  min-width: 0;
+}
+
+.courseBlock h5 {
+  margin: 0 0 5px;
+  color: #2f5f8f;
+  font-size: 12.5px;
+  font-weight: 680;
+}
+
+.docBlock {
+  padding: 9px 10px;
+  border: 1px solid var(--xm-line-soft);
+  border-radius: 8px;
+  background: #fbfdff;
+}
+
+.docHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+}
+
+.docHead strong {
+  color: var(--xm-ink-soft);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.docLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #0f4c9c;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.docLink:hover {
+  text-decoration: underline;
+}
+
+.occurrence + .occurrence {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--xm-line-soft);
+}
+
+.occurrence blockquote {
+  margin: 0;
+  padding: 7px 9px;
+  border-left: 3px solid #8bbcf4;
+  border-radius: 0 6px 6px 0;
+  background: #f3f8fe;
+  color: #3d536b;
+  font-size: 12.5px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.occurrenceMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 5px;
+  color: #667c93;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.occurrenceMeta code {
+  font-family: Consolas, monospace;
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+
+.nextSemester {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 10px 0 0;
+  color: #6d849a;
+  font-size: 11px;
+}

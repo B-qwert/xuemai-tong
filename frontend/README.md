@@ -1,203 +1,124 @@
-# 学脉通 · 前端
+# 学脉通 · 前端（阶段六）
 
-> 学脉通——跨学期个人资料的RAG知识脉络引擎 · React 前端
+> 学脉通——跨学期个人资料的 RAG 知识脉络引擎 · React 19 + TypeScript + Vite 前端
 
 ## 当前状态
 
-**阶段四骨架 + 阶段五未改动**。本目录包含：
+阶段六已实现 P0 业务页面与交互，为后续正式后端联调做好准备。
 
-| 类别 | 内容 | 状态 |
-| --- | --- | --- |
-| 工程配置 | Vite 6、TypeScript strict、ESLint 9、Prettier | ✅ |
-| 布局 | Ant Design 5 主布局（侧边栏 + 内容区） | ✅ |
-| 路由 | 4 个页面 + 404 | ✅ |
-| 页面 | 首页（健康状态卡片） | ✅ 有内容 |
-| 页面 | 资料库 / 问答 / 知识图谱 | ⚠️ **占位页** |
-| API 客户端 | Axios 封装 + 健康检查接口 | ✅ |
-| 状态管理 | Zustand | ✅ |
-| 测试 | Vitest + Testing Library（13 项） | ✅ |
+| 能力                                                                | 状态 |
+| ------------------------------------------------------------------- | ---- |
+| 统一工作台、主导航、Chat 三栏布局、404、错误边界                    | ✅   |
+| 首页统计、最近资料、系统状态、知识脉络预览、隐私声明                | ✅   |
+| 学期 / 课程 CRUD、筛选、删除确认与失败反馈                          | ✅   |
+| 资料列表、筛选、拖拽上传、进度、任务轮询、重试、详情                | ✅   |
+| 智能问答、范围选择、Markdown 安全渲染、停止 / 重试                  | ✅   |
+| Fetch + ReadableStream SSE 客户端（跨分片、UTF-8、取消、done 校验） | ✅   |
+| 智能体公开执行轨迹（不展示隐藏推理）                                | ✅   |
+| 引用抽屉、合法性 / 语义未核验提示、页级 PDF.js 预览                 | ✅   |
+| Cytoscape.js 图谱（先修有向且需证据 / 相关无向）、节点与边详情      | ✅   |
+| 跨学期概念时间线、学期与课程筛选、文字版图谱                        | ✅   |
+| Mock 模式与真实 API 模式显式区分，真实失败不回退到 Mock             | ✅   |
+| Vitest / Testing Library、Playwright（Edge）                        | ✅   |
 
-**尚未实现**：文档上传、检索问答、引用展示、图谱可视化、PDF 定位。
+**未验证**：与正式后端路由的真实联调、真实文件（PDF/DOCX/MD/TXT）分析与上传任务。
+当前仓库的后端业务接口仍未完整实现；Mock 展示成功不代表真实业务已联通。
 
-> 本阶段（阶段五）**未修改任何前端文件**。
+## 环境与安装
 
----
-
-## 环境要求
-
-| 项 | 版本 | 实测 |
-| --- | --- | --- |
-| Node.js | ≥ 20 | v24.16.0 |
-| npm | ≥ 10 | 11.17.0 |
-
-**必须使用 npm**（禁止 pnpm / yarn）。
-
----
-
-## 安装
+- Node.js ≥ 20（CI 使用 Node 22；本机验证 Node 24.16.0）。
+- npm ≥ 10（本机验证 npm 11.13.0；必须使用 npm，不使用 pnpm / yarn）。
+- 浏览器验证使用系统安装的 Microsoft Edge（Playwright `channel: 'msedge'`，不需要额外下载浏览器）。
 
 ```powershell
 cd frontend
-npm ci          # 严格按 package-lock.json 安装
+npm ci                # 严格按 package-lock.json 安装，不改动锁定文件
+npm run lint          # ESLint，--max-warnings 0
+npm run typecheck     # tsc -b --noEmit
+npm run test:run      # Vitest 单次运行（默认进入 Mock，不访问真实后端）
+npm run build         # 生产构建（默认真实 API 模式）
+npm run dev           # 默认 http://127.0.0.1:5173，代理 /api 到 127.0.0.1:8000
 ```
 
-> ⚠️ 首次克隆时用 `npm ci`，不要用 `npm install`。
-> `npm ci` 会严格按锁定文件安装，不会改动 `package-lock.json`。
+### Mock 演示模式
 
-### 关于 `package-lock.json` 的完整性
-
-当前锁定文件中 **504/564 个包缺少 `resolved` 与 `integrity` 字段**。
-
-| 项 | 结论 |
-| --- | --- |
-| `npm ci` 能否安装 | ✅ 可以（已在干净目录实测） |
-| 版本是否确定 | ✅ 504 个包版本与锁定记录 100% 一致 |
-| CI 是否通过 | ✅ GitHub Actions `npm ci` 步骤 success |
-| 风险 | ⚠️ 缺失 integrity 意味着无法做**内容哈希校验**，供应链完整性校验弱化 |
-
-**阶段五专项调查结论**（2026-12-19）：
-
-- 在干净目录执行 `npm install --package-lock-only` → 结果与现有文件**完全相同**（仍 60/564）
-- 删除 lock 后从 `package.json` 全新生成 → **564/564 完整**，但会产生 **6 处版本变化**：
-  `react-is`、`@ant-design/colors`、`@ant-design/fast-color`、`glob`、`eslint`、`@testing-library/jest-dom`
-- 按"不得无授权升级前端依赖"的要求，**未替换**正式锁定文件
-- **需队长决定**是否接受这 6 处版本变化
-
----
-
-## 开发
+在终端临时设置环境变量（或在被 Git 忽略的 `.env.local` 中设置）：
 
 ```powershell
-npm run dev          # http://127.0.0.1:5173
+$env:VITE_USE_MOCK = 'true'
+$env:VITE_MOCK_DELAY = '220'
+$env:VITE_MOCK_STREAM_SPEED = '1'
+npm run dev
 ```
 
-开发服务器会把 `/api` 代理到 `http://127.0.0.1:8000`（见 `vite.config.ts`）。
+- 页面顶部和侧栏会显示“Mock 模拟模式 / Mock 模拟”；所有样例、上传、任务、问答、图谱均为模拟。
+- Mock 数据是 `src/mock/data/` 下对 `docs/contracts/mock` 的只读副本（来源：`develop@1a02b01`），
+  仅由 `src/mock/` 内存适配器消费，不修改共享 Mock，也不是正式后端契约。
+- 真实模式（`VITE_USE_MOCK=false` 或未设置）请求失败时直接展示错误，不回退到 Mock。
+- Mock 上传不会真正存储或解析文件；Mock“上传进度”是模拟字节进度；真实模式的上传进度来自浏览器实际字节。
+- Mock 任务进度由任务接口模拟返回（仅演示状态机），真实后端进度以 `GET /tasks/{id}` 为准。
+- 问答在 Mock 模式回放仓库固定 SSE 剧本；输入范围筛选与回答内容不会真实联动。
+- PDF.js 在 Mock 模式下不加载真实引用文件；引用抽屉提供 **独立的内置英文演示样张** 验证翻页/跳转/缩放，明确标注不是引用原文。
 
-### 常用命令
+### 环境变量（全部是公开客户端配置，禁止放任何 API Key）
 
-```powershell
-npm run dev          # 开发服务器
-npm run build        # 生产构建
-npm run preview      # 预览构建产物
-npm run lint         # ESLint
-npm run typecheck    # TypeScript 类型检查（tsc -b --noEmit）
-npm run test:run     # Vitest（单次运行）
-npm run test         # Vitest（watch 模式）
-npm run format       # Prettier
-```
+| 变量                     | 默认      | 说明                                           |
+| ------------------------ | --------- | ---------------------------------------------- |
+| `VITE_API_BASE_URL`      | `/api/v1` | 后端 API 前缀，由 Vite 代理到 `127.0.0.1:8000` |
+| `VITE_USE_MOCK`          | `false`   | 显式切换 Mock / 真实 API 模式                  |
+| `VITE_MOCK_DELAY`        | `220`     | Mock REST 模拟延迟（毫秒）                     |
+| `VITE_MOCK_STREAM_SPEED` | `1`       | Mock SSE 回放倍率（仅 Mock）                   |
+| `VITE_SHOW_DEBUG_PANEL`  | `false`   | 预留公开开关，阶段六未实现调试分数面板         |
 
----
+前端不持有 DeepSeek Key，不直连大模型；所有正式问答通过后端 API。
 
-## 环境变量
+## 路由
 
-复制 `frontend/.env.example` 为 `frontend/.env`（已被 Git 忽略）。
+| 路径                             | 页面                                     |
+| -------------------------------- | ---------------------------------------- |
+| `/` → `/dashboard`               | 首页概览                                 |
+| `/dashboard`                     | 统计、快捷入口、最近资料、系统状态、隐私 |
+| `/library`                       | 学期 / 课程 / 资料三栏管理               |
+| `/library/documents/:documentId` | 资料详情（文本块、版本、引用、任务）     |
+| `/chat`、`/chat/:sessionId`      | 智能问答新会话 / 历史会话（三栏）        |
+| `/graph`                         | 知识脉络（图谱、详情、时间线）           |
+| `*`                              | 404                                      |
 
-| 变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `VITE_API_BASE_URL` | `/api` | 后端 API 前缀 |
-| `VITE_USE_MOCK` | `false` | 是否使用 Mock 数据 |
-| `VITE_APP_TITLE` | `学脉通` | 页面标题 |
+按设计不创建 P1 的 `/versions`、`/settings`、`/login`。隐私声明与脱敏状态已移入首页和问答首次提示。
 
-### ⚠️ 前端绝不能有密钥
+## 目录
 
-所有 `VITE_*` 变量都会**打包进产物**，浏览器可见。
-
-| 禁止 | 原因 |
-| --- | --- |
-| `VITE_DEEPSEEK_API_KEY` | 会暴露给任何访问者 |
-| 前端直连 `api.deepseek.com` | 密钥必然泄露 |
-| 在代码中硬编码任何 Key | 同上 |
-
-所有 AI 调用**必须**经过后端。
-
----
-
-## 目录结构
-
-```
+```text
 frontend/
 ├── src/
-│   ├── api/            Axios 客户端与接口封装
-│   │   ├── client.ts   统一请求客户端（拦截器、错误处理）
-│   │   └── system.ts   健康检查接口
-│   ├── components/     可复用组件
-│   │   └── HealthCard.tsx
-│   ├── layouts/        布局
-│   │   └── MainLayout.tsx
-│   ├── pages/          页面
-│   │   ├── DashboardPage.tsx   首页（有内容）
-│   │   ├── LibraryPage.tsx     资料库（占位）
-│   │   ├── ChatPage.tsx        问答（占位）
-│   │   ├── GraphPage.tsx       知识图谱（占位）
-│   │   ├── PlaceholderPage.tsx 占位页模板
-│   │   └── NotFoundPage.tsx    404
-│   ├── stores/         Zustand 状态
-│   │   └── healthStore.ts
-│   ├── types/          TypeScript 类型
-│   │   └── health.ts
-│   ├── config.ts       运行时配置
-│   ├── App.tsx         路由定义
-│   ├── main.tsx        入口
-│   └── index.css       全局样式
-├── tests/              Vitest 测试
-├── public/             静态资源
-├── vite.config.ts      Vite 配置（含代理）
-├── tsconfig.*.json     TypeScript 配置
-└── eslint.config.js    ESLint 配置
+│   ├── api/          Axios REST 客户端、统一错误、Fetch SSE 客户端、各资源 API
+│   ├── components/   chat / citations / graph / library / common / layout 组件
+│   ├── hooks/        useTaskPolling（2s 轮询，卸载/切换时清理）
+│   ├── layouts/      MainLayout、ChatLayout
+│   ├── mock/         内存 Mock 数据库、路由适配器、SSE 回放、只读 fixture 副本
+│   ├── pages/        Dashboard / Library / DocumentDetail / Chat / Graph / NotFound
+│   ├── stores/       appStore、libraryStore、chatStore、graphStore（Zustand）
+│   ├── styles/       共享 CSS Modules
+│   ├── types/        与 OpenAPI 对齐的前端类型
+│   └── utils/        标签、格式化、上传校验、图谱转换、PDF 纯逻辑
+├── tests/            Vitest + Testing Library（97 项）
+├── e2e/              Playwright（5 条真实 Edge 交互，Mock 构建）
+├── public/           favicon、内置 PDF.js 演示样张（非课程资料）
+└── playwright.config.ts
 ```
 
----
-
-## 编码规范
-
-| 规则 | 说明 |
-| --- | --- |
-| TypeScript `strict: true` | 含 `noUncheckedIndexedAccess` |
-| **禁止** `any` | 用 `unknown` + 类型收窄 |
-| 函数组件 + Hooks | 不用 class 组件 |
-| Zustand | 禁止 Redux / MobX |
-| Ant Design 5 + CSS Modules | **禁止** Tailwind |
-| 请求统一走 `src/api/client.ts` | 不直接 `fetch` |
-| SSE 用独立 Fetch 客户端 | 不走 Axios |
-
-详见 [开发规范](../docs/architecture/10-development-standards.md)。
-
----
-
-## 测试
+## 测试与截图
 
 ```powershell
+npm run lint
+npm run typecheck
 npm run test:run
+npm run build
+npm run test:e2e      # 使用 Edge；配置会自动构建 dist-mock 并启动仅本机预览
 ```
 
-当前 **13 项测试通过**，覆盖：
-
-- 路由渲染（4 个页面 + 404）
-- 布局结构
-- 健康状态卡片渲染
-- API 客户端错误处理
-
-**未覆盖**：业务交互、表单、图谱可视化、E2E（Playwright 未配置）。
-
----
-
-## 已知限制
-
-| 限制 | 说明 |
-| --- | --- |
-| 3 个页面是占位 | 资料库 / 问答 / 图谱均无实际功能 |
-| 未接入真实业务接口 | 仅调用健康检查 |
-| 无 SSE 客户端 | 流式问答未实现 |
-| 无图谱可视化 | Cytoscape.js 未安装 |
-| 无 PDF 预览 | PDF.js 未安装 |
-| 锁定文件缺 integrity | 见上文，需队长决定 |
-
----
-
-## 相关文档
-
-- [项目根 README](../README.md)
-- [AGENTS.md](../AGENTS.md) — AI 开发约束
-- [前端设计](../docs/architecture/08-frontend-design.md)
-- [接口契约](../docs/contracts/openapi.yaml)
-- [开发规范](../docs/architecture/10-development-standards.md)
+- `npm run test:e2e` 的截图默认保存在仓库外的 `../stage-06-screenshots/`（可用 `XUEMAI_SCREENSHOT_DIR` 覆盖），不会自动提交。
+- 本阶段真实执行记录、截图清单、未完成事项与待队长确认问题见
+  [`docs/ai-records/stage-06-frontend-summary.md`](../docs/ai-records/stage-06-frontend-summary.md)。
+- 若需要真实后端：另行启动 `127.0.0.1:8000` 的 FastAPI 服务；本阶段未启动、未联调。
+- Ant Design 5 在 React 19 下会在浏览器控制台提示兼容性 warning；没有擅自新增依赖，留待队长决定是否引入官方兼容包或升级。

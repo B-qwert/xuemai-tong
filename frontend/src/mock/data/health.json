@@ -1,0 +1,56 @@
+{
+  "_comment": "Mock 数据：健康检查。所有值为虚构示例，非真实运行结果。",
+  "ok": {
+    "status": "ok",
+    "version": "0.1.0",
+    "timestamp": "2026-12-19T05:21:59Z",
+    "components": {
+      "database": { "status": "ok", "latency_ms": 2 },
+      "vector_store": { "status": "ok", "latency_ms": 8, "count": 40123 },
+      "embedding_model": {
+        "status": "ok",
+        "device": "cuda",
+        "model": "Qwen3-Embedding-0.6B",
+        "dim": 1024
+      },
+      "llm": { "status": "ok", "configured": true, "latency_ms": 320 }
+    }
+  },
+  "degraded_no_key": {
+    "status": "degraded",
+    "version": "0.1.0",
+    "timestamp": "2026-12-19T05:21:59Z",
+    "components": {
+      "database": { "status": "ok", "latency_ms": 2 },
+      "vector_store": { "status": "ok", "latency_ms": 8, "count": 40123 },
+      "embedding_model": {
+        "status": "ok",
+        "device": "cuda",
+        "model": "Qwen3-Embedding-0.6B",
+        "dim": 1024
+      },
+      "llm": {
+        "status": "error",
+        "configured": false,
+        "error": "DEEPSEEK_API_KEY not set"
+      }
+    }
+  },
+  "degraded_model_loading": {
+    "status": "degraded",
+    "version": "0.1.0",
+    "timestamp": "2026-12-19T05:21:59Z",
+    "components": {
+      "database": { "status": "ok", "latency_ms": 2 },
+      "vector_store": { "status": "ok", "latency_ms": 8, "count": 40123 },
+      "embedding_model": {
+        "status": "degraded",
+        "device": "cpu",
+        "model": "Qwen3-Embedding-0.6B",
+        "dim": 1024,
+        "error": "model is loading"
+      },
+      "llm": { "status": "ok", "configured": true, "latency_ms": 280 }
+    }
+  }
+}

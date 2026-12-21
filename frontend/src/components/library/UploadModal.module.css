@@ -1,0 +1,180 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.target {
+  margin: 0;
+  color: var(--xm-muted);
+  font-size: 13px;
+}
+
+.target strong {
+  color: var(--xm-ink);
+}
+
+.dropZone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dropZone :global(.ant-upload-wrapper) :global(.ant-upload-drag) {
+  border-radius: 10px;
+  border-color: #bdd4ea;
+  background: #f8fbff;
+  padding: 4px 12px;
+}
+
+.dropZone :global(.ant-upload-wrapper) :global(.ant-upload-drag:hover) {
+  border-color: #1677ff;
+}
+
+.dropIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #e8f3ff;
+  color: #0f5fbd;
+  margin-bottom: 4px;
+}
+
+.dropTitle {
+  margin: 0 0 3px;
+  color: var(--xm-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dropHint {
+  margin: 0;
+  color: var(--xm-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.privacyHint {
+  margin: 0;
+  color: #6f5a35;
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border: 1px solid var(--xm-line-soft);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: var(--xm-ink-soft);
+}
+
+.fileText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.45;
+}
+
+.fileText strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.fileText small {
+  color: var(--xm-muted);
+  font-size: 11px;
+}
+
+.fieldsGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(130px, 0.8fr);
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.field label {
+  color: var(--xm-ink-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.fieldError {
+  color: var(--xm-danger);
+  font-size: 12px;
+}
+
+.uploadArea {
+  min-height: 2px;
+}
+
+.progressLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--xm-muted);
+  font-size: 12px;
+}
+
+.progressLabel strong {
+  color: var(--xm-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.waitingText {
+  color: var(--xm-muted);
+  font-size: 12px;
+}
+
+.alert {
+  white-space: normal;
+}
+
+.resultArea,
+.taskArea {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.taskArea {
+  align-items: flex-start;
+}
+
+.taskArea > :global(.ant-progress),
+.taskArea > div {
+  width: 100%;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.processingHint {
+  color: var(--xm-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .fieldsGrid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,218 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 16px 13px 14px;
+  height: 100%;
+  min-width: 0;
+  background: #fbfdff;
+  border-left: 1px solid var(--xm-line);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 13px;
+  border: 1px solid var(--xm-line);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 42, 67, 0.025);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+}
+
+.card h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--xm-ink);
+  font-size: 13.5px;
+  font-weight: 680;
+}
+
+.card h2 :global(svg) {
+  color: #2b669c;
+}
+
+.cardHead :global(.ant-tag) {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #edf4fb;
+  color: #4e6c89;
+  font-size: 11px;
+}
+
+.lead {
+  margin: 0;
+  color: #5c7188;
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.lead strong {
+  color: var(--xm-ink-soft);
+}
+
+.note {
+  margin: 0;
+  color: #6a7d91;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.idList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+}
+
+.idList code {
+  max-width: 100%;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f0f5fa;
+  color: #45617f;
+  font-family: Consolas, monospace;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.primaryLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #0f4c9c;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.primaryLink:hover {
+  text-decoration: underline;
+}
+
+.citationList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.citationCard {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid var(--xm-line-soft);
+  border-radius: 8px;
+  background: #fafcff;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.citationCard:hover {
+  border-color: #a7c9ef;
+  background: #f1f8ff;
+}
+
+.citationIndex {
+  flex: none;
+  color: #0f4c9c;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.citationBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.citationBody strong {
+  color: var(--xm-ink-soft);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.citationBody small {
+  color: #6a7e93;
+  font-size: 10.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.citationBottom {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: #63798e;
+  font-size: 11px;
+}
+
+.citationBottom :global(.ant-tag) {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.citationFootnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px solid var(--xm-line-soft);
+  color: #687b90;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.citationFootnote svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.stateCard {
+  gap: 8px;
+}
+
+.stateCard :global(.ant-alert) {
+  padding: 8px 9px;
+}
+
+.bottomActions {
+  margin-top: auto;
+  padding-top: 3px;
+  opacity: 0.82;
+}

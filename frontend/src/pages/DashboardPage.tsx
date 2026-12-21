@@ -1,169 +1,380 @@
-/**
- * 概览页（/dashboard）。
- *
- * 阶段四：展示工程初始化状态 + 后端连接状态。
- * 隐私提示与系统状态在此常驻（因 /settings 降为 P1）。
- */
+/** 首页概览：统计、快捷入口、最近资料、知识脉络概览占位、系统状态与隐私声明。 */
 
-import { useEffect } from 'react';
-import { Alert, Button, Card, Col, Row, Space, Statistic, Tag, Typography } from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Button } from 'antd';
+import {
+  ArrowUpRight,
+  BookOpen,
+  ChevronRight,
+  FileText,
+  Files,
+  GraduationCap,
+  MessageSquareText,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Upload,
+  Waypoints,
+} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 
-import { HealthCard } from '@/components/HealthCard';
-import { useHealthStore } from '@/stores/healthStore';
+import { getApiMode, isAbortedError, toApiError, type ApiError } from '@/api/client';
+import { listDocuments } from '@/api/documents';
+import { fetchHealth, fetchSettings, fetchStats } from '@/api/system';
+import { ModeBadge } from '@/components/common/ModeBadge';
+import { PrivacyNotice } from '@/components/common/PrivacyNotice';
+import { DocumentStatusBadge } from '@/components/common/StatusBadge';
+import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews';
 import { APP_NAME } from '@/config';
+import { useAppStore } from '@/stores/appStore';
+import type { HealthResponse } from '@/types/health';
+import type { DocumentListItem } from '@/types/library';
+import type { SystemSettings, SystemStats } from '@/types/system';
+import { DOC_TYPE_LABEL } from '@/utils/labels';
+import { formatDateTime } from '@/utils/format';
 
-const { Title, Paragraph, Text } = Typography;
+import shared from '@/styles/shared.module.css';
+import styles from './DashboardPage.module.css';
 
-/** 阶段四完成项（如实列出，不含未实现功能） */
-const COMPLETED = [
-  '后端工程初始化（FastAPI + uv + Python 3.12）',
-  '前端工程初始化（React 19 + Vite + TypeScript + Ant Design）',
-  '配置模块（Pydantic Settings，支持 .env）',
-  '健康检查接口（GET /api/v1/health）',
-  '基础测试与代码规范（pytest / Ruff / ESLint / Vitest）',
-  '安全配置（.gitignore / .env.example / .dockerignore）',
-  'AI 开发规范（AGENTS.md）与协作指南（CONTRIBUTING.md）',
-];
+interface DashboardData {
+  stats: SystemStats;
+  documents: DocumentListItem[];
+  settings: SystemSettings;
+  health: HealthResponse;
+}
 
-/** 尚未实现（必须如实标注） */
-const NOT_IMPLEMENTED = [
-  '数据库表结构（18 张表）',
-  '文档上传与解析入库',
-  'Embedding 向量化（Ollama 已部署，项目侧未接入）',
-  'BM25 + 向量 + RRF 混合检索',
-  'DeepSeek 问答与引用溯源',
-  'LangGraph 智能体与工具调用',
-  '知识图谱与概念时间线',
-  '登录注册与多用户隔离（P1）',
-  'Docker 容器化部署（P1）',
-];
+const STAT_CARDS = [
+  { key: 'semesters', label: '学期', hint: '跨学期学习档案', icon: GraduationCap, tone: 'violet' },
+  { key: 'courses', label: '课程', hint: '已归档课程', icon: BookOpen, tone: 'green' },
+  { key: 'documents', label: '资料', hint: '逻辑资料数', icon: Files, tone: 'cyan' },
+  { key: 'concepts', label: '知识概念', hint: '来自后端统计', icon: Sparkles, tone: 'blue' },
+] as const;
+
+function healthTone(status: string): string {
+  if (status === 'ok') return styles.dotOk ?? '';
+  if (status === 'error') return styles.dotError ?? '';
+  return styles.dotWarn ?? '';
+}
+
+function healthText(status: string): string {
+  if (status === 'ok') return '正常';
+  if (status === 'error') return '异常';
+  return '降级';
+}
 
 export function DashboardPage(): React.ReactElement {
-  const { data, error, loading, refresh } = useHealthStore();
+  const navigate = useNavigate();
+  const mode = getApiMode();
+  const resetPrivacyAck = useAppStore((state) => state.resetPrivacyAck);
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  const loadDashboard = useCallback(async (signal?: AbortSignal): Promise<void> => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [stats, documentPage, settings, health] = await Promise.all([
+        fetchStats(signal),
+        listDocuments({ page_size: 8, sort: 'created_at:desc' }, signal),
+        fetchSettings(signal),
+        fetchHealth(signal),
+      ]);
+      if (signal?.aborted) return;
+      setData({
+        stats,
+        documents: documentPage.items,
+        settings,
+        health,
+      });
+    } catch (loadError) {
+      if (isAbortedError(loadError) || signal?.aborted) return;
+      setError(toApiError(loadError));
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    const controller = new AbortController();
+    void loadDashboard(controller.signal);
+    return () => controller.abort();
+  }, [loadDashboard]);
+
+  const deepseek = data?.settings.deepseek;
+  const healthItems = data
+    ? [
+        { label: '数据库', status: data.health.components.database.status },
+        { label: '向量库', status: data.health.components.vector_store.status },
+        { label: '向量模型', status: data.health.components.embedding_model.status },
+        { label: 'AI 服务', status: data.health.components.llm.status },
+      ]
+    : [];
 
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <div>
-        <Title level={3} style={{ marginBottom: 4 }}>
-          {APP_NAME}
-        </Title>
-        <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-          阶段四：GitHub 与工程初始化 · 当前仅完成工程骨架，业务功能尚未开发
-        </Paragraph>
-      </div>
+    <div className={shared.page}>
+      <header className={shared.pageHeader}>
+        <div className={shared.pageHeaderText}>
+          <p className={shared.eyebrow}>学习工作台 · 阶段六</p>
+          <h1 className={shared.pageTitle}>{APP_NAME}</h1>
+          <p className={shared.pageSubtitle}>
+            把跨学期的课程资料，变成可追问、可串联、可溯源的个人知识脉络。
+          </p>
+        </div>
+        <div className={shared.headerActions}>
+          <ModeBadge mode={mode} compact />
+          <Button
+            icon={<RefreshCw size={15} aria-hidden="true" />}
+            loading={loading}
+            onClick={() => void loadDashboard()}
+          >
+            刷新数据
+          </Button>
+        </div>
+      </header>
 
-      <Alert
-        type="warning"
-        showIcon
-        message="隐私说明（必读）"
-        description={
-          <Text>
-            本系统采用<Text strong>本地向量化 + 云端大模型</Text>
-            的混合架构。原始文档与向量索引仅存储在本机，向量化在本地完成。但在生成答案、识别意图与抽取知识关系时，
-            <Text strong>与问题相关的检索片段会被发送至 DeepSeek API</Text>
-            。因此本系统<Text strong>不是完全本地化的系统，也不提供完全的隐私保护</Text>
-            。包含他人隐私、商业秘密或受保密协议约束的资料请勿上传。
-          </Text>
-        }
-      />
+      {error && !data && (
+        <ErrorState error={error} title="概览加载失败" onRetry={() => void loadDashboard()} />
+      )}
+      {error && data && (
+        <Alert
+          type="error"
+          showIcon
+          message="刷新失败，当前显示的是上一次成功加载的数据"
+          description={`${error.code} · ${error.message}`}
+          action={
+            <Button size="small" onClick={() => void loadDashboard()}>
+              重试
+            </Button>
+          }
+        />
+      )}
+      {loading && !data && <LoadingState label="正在加载概览数据" rows={6} />}
 
-      <Row gutter={16}>
-        <Col xs={24} lg={14}>
-          <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Card
-              title="后端连接状态"
-              size="small"
-              extra={
-                <Button
-                  size="small"
-                  icon={<ReloadOutlined />}
-                  loading={loading}
-                  onClick={() => void refresh()}
-                >
-                  刷新
-                </Button>
-              }
+      {data && (
+        <>
+          <section className={styles.statsGrid} aria-label="学习数据统计">
+            {STAT_CARDS.map((item) => {
+              const Icon = item.icon;
+              const value = data.stats[item.key];
+              return (
+                <article key={item.key} className={`${styles.statCard} ${styles[item.tone]}`}>
+                  <div className={styles.statTop}>
+                    <span className={styles.statLabel}>{item.label}</span>
+                    <span className={styles.statIcon} aria-hidden="true">
+                      <Icon size={19} strokeWidth={1.8} />
+                    </span>
+                  </div>
+                  <div className={styles.statValue}>{value.toLocaleString('zh-CN')}</div>
+                  <div className={styles.statHint}>{item.hint}</div>
+                </article>
+              );
+            })}
+          </section>
+
+          <section className={styles.quickGrid} aria-label="快捷入口">
+            <Link to="/library?upload=1" className={styles.quickCard}>
+              <span className={`${styles.quickIcon} ${styles.quickBlue}`} aria-hidden="true">
+                <Upload size={20} />
+              </span>
+              <span className={styles.quickText}>
+                <strong>上传资料</strong>
+                <small>加入 PDF、DOCX、Markdown 或 TXT，建立课程资料库。</small>
+              </span>
+              <ArrowUpRight size={17} aria-hidden="true" className={styles.quickArrow} />
+            </Link>
+            <Link to="/chat" className={styles.quickCard}>
+              <span className={`${styles.quickIcon} ${styles.quickTeal}`} aria-hidden="true">
+                <MessageSquareText size={20} />
+              </span>
+              <span className={styles.quickText}>
+                <strong>开始提问</strong>
+                <small>让回答回到原文，并查看跨学期知识关联。</small>
+              </span>
+              <ArrowUpRight size={17} aria-hidden="true" className={styles.quickArrow} />
+            </Link>
+            <Link to="/graph" className={styles.quickCard}>
+              <span className={`${styles.quickIcon} ${styles.quickIndigo}`} aria-hidden="true">
+                <Waypoints size={20} />
+              </span>
+              <span className={styles.quickText}>
+                <strong>浏览知识脉络</strong>
+                <small>沿概念、课程与资料追溯知识的来路。</small>
+              </span>
+              <ArrowUpRight size={17} aria-hidden="true" className={styles.quickArrow} />
+            </Link>
+          </section>
+
+          <div className={styles.mainGrid}>
+            <section
+              className={`${shared.surface} ${styles.recentPanel}`}
+              aria-labelledby="recent-heading"
             >
-              <HealthCard data={data} error={error} loading={loading} />
-            </Card>
+              <div className={styles.panelHead}>
+                <div>
+                  <h2 id="recent-heading" className={shared.sectionTitle}>
+                    最近资料
+                  </h2>
+                  <p className={shared.sectionHint}>最近更新的 8 份学习资料</p>
+                </div>
+                <Link to="/library" className={shared.textLink}>
+                  查看全部{' '}
+                  <ChevronRight size={14} aria-hidden="true" style={{ verticalAlign: '-2px' }} />
+                </Link>
+              </div>
+              {data.documents.length === 0 ? (
+                <EmptyState
+                  title="还没有资料"
+                  description="上传第一份课程资料，开始建立你的跨学期知识档案。"
+                  compact
+                  action={
+                    <Button
+                      type="primary"
+                      size="small"
+                      onClick={() => navigate('/library?upload=1')}
+                    >
+                      去上传
+                    </Button>
+                  }
+                />
+              ) : (
+                <ul className={styles.docList}>
+                  {data.documents.map((doc) => {
+                    const version = doc.current_version;
+                    return (
+                      <li key={doc.id} className={styles.docItem}>
+                        <Link to={`/library/documents/${doc.id}`} className={styles.docLink}>
+                          <span className={styles.docIcon} aria-hidden="true">
+                            <FileText size={18} />
+                          </span>
+                          <span className={styles.docMain}>
+                            <span className={styles.docTitle}>{doc.title}</span>
+                            <span className={styles.docMeta}>
+                              {doc.course_name || '未命名课程'}
+                              <span aria-hidden="true">·</span>
+                              {DOC_TYPE_LABEL[doc.doc_type]}
+                              <span aria-hidden="true">·</span>v{version?.version_no ?? '—'}
+                              <span aria-hidden="true">·</span>
+                              {formatDateTime(doc.updated_at)}
+                            </span>
+                          </span>
+                          {version ? (
+                            <DocumentStatusBadge
+                              status={version.status}
+                              taskStatus={version.current_task_status}
+                            />
+                          ) : null}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
 
-            <Card title="工程初始化进度" size="small">
-              <Row gutter={16}>
-                <Col span={8}>
-                  <Statistic title="已完成检查项" value={COMPLETED.length} suffix="项" />
-                </Col>
-                <Col span={8}>
-                  <Statistic title="未实现功能" value={NOT_IMPLEMENTED.length} suffix="项" />
-                </Col>
-                <Col span={8}>
-                  <Statistic
-                    title="后端状态"
-                    value={data?.status === 'ok' ? '就绪' : data ? '部分就绪' : '未连接'}
-                    valueStyle={{ fontSize: 20 }}
-                  />
-                </Col>
-              </Row>
-            </Card>
-          </Space>
-        </Col>
+            <div className={styles.sideColumn}>
+              <section
+                className={`${shared.surface} ${styles.statusPanel}`}
+                aria-labelledby="status-heading"
+              >
+                <div className={styles.panelHead}>
+                  <div>
+                    <h2 id="status-heading" className={shared.sectionTitle}>
+                      系统状态
+                    </h2>
+                    <p className={shared.sectionHint}>来自后端健康检查与脱敏配置接口</p>
+                  </div>
+                </div>
+                <dl className={styles.keyStatus}>
+                  <dt>AI 服务密钥</dt>
+                  <dd>
+                    {deepseek?.configured ? (
+                      <>
+                        <span className={styles.keyConfigured}>已配置</span>
+                        <code>{deepseek.key_masked || '****'}</code>
+                        {mode === 'mock' && <small>Mock 示例掩码（虚构，非真实密钥）</small>}
+                      </>
+                    ) : (
+                      <span className={styles.keyMissing}>未配置</span>
+                    )}
+                  </dd>
+                </dl>
+                <ul className={styles.healthList} aria-label="组件健康状态">
+                  {healthItems.map((item) => (
+                    <li key={item.label}>
+                      <span className={styles.healthLabel}>{item.label}</span>
+                      <span className={styles.healthState}>
+                        <span
+                          className={`${styles.dot} ${healthTone(item.status)}`}
+                          aria-hidden="true"
+                        />
+                        {healthText(item.status)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {data.health.status === 'degraded' && (
+                  <p className={styles.degradedNote}>
+                    部分组件处于降级/异常状态。问答等能力可能不可用；页面不会自动改用 Mock 数据。
+                  </p>
+                )}
+                {mode === 'mock' && (
+                  <p className={styles.mockNote}>
+                    当前健康状态与密钥掩码为 Mock 样例，不代表真实后端连接状态。
+                  </p>
+                )}
+              </section>
 
-        <Col xs={24} lg={10}>
-          <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Card title="✅ 本阶段已完成" size="small">
-              <ul style={{ paddingLeft: 20, margin: 0 }}>
-                {COMPLETED.map((item) => (
-                  <li key={item} style={{ marginBottom: 4 }}>
-                    <Text style={{ fontSize: 13 }}>{item}</Text>
-                  </li>
-                ))}
-              </ul>
-            </Card>
+              <section
+                className={`${shared.surface} ${styles.graphPanel}`}
+                aria-labelledby="preview-heading"
+              >
+                <div className={styles.panelHead}>
+                  <div>
+                    <h2 id="preview-heading" className={shared.sectionTitle}>
+                      跨学期知识脉络预览
+                    </h2>
+                    <p className={shared.sectionHint}>
+                      全局概览接口尚待阶段七契约确认；不以首门课程冒充全局图谱
+                    </p>
+                  </div>
+                </div>
+                <EmptyState
+                  title="全局知识脉络概览尚待接口确认"
+                  description="阶段六不把某一门课程的局部图谱当作全局概览，也不在浏览器中生成概念或关系。正式 overview 查询将在阶段七契约确认后接入；已有知识脉络页仍按后端返回的真实根节点查询。"
+                  action={
+                    <Link to="/graph" className={shared.textLink}>
+                      前往知识脉络{' '}
+                      <ChevronRight
+                        size={14}
+                        aria-hidden="true"
+                        style={{ verticalAlign: '-2px' }}
+                      />
+                    </Link>
+                  }
+                  compact
+                />
+              </section>
+            </div>
+          </div>
 
-            <Card title="⏳ 尚未实现" size="small">
-              <ul style={{ paddingLeft: 20, margin: 0 }}>
-                {NOT_IMPLEMENTED.map((item) => (
-                  <li key={item} style={{ marginBottom: 4 }}>
-                    <Text type="secondary" style={{ fontSize: 13 }}>
-                      {item}
-                    </Text>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </Space>
-        </Col>
-      </Row>
-
-      <Card size="small" title="技术栈（已确定，不得擅自更换）">
-        <Space wrap size={[8, 8]}>
-          {[
-            'React 19',
-            'TypeScript',
-            'Vite',
-            'Ant Design 5',
-            'React Router',
-            'Zustand',
-            'Axios',
-            'Python 3.12',
-            'uv',
-            'FastAPI',
-            'SQLAlchemy 2.x',
-            'SQLite',
-            'pypdf',
-            'rank-bm25',
-            'jieba',
-            'Ollama（Qwen3-Embedding-0.6B）',
-            'DeepSeek API',
-          ].map((tech) => (
-            <Tag key={tech}>{tech}</Tag>
-          ))}
-        </Space>
-      </Card>
-    </Space>
+          <section
+            className={`${shared.surface} ${styles.privacySection}`}
+            aria-labelledby="privacy-heading"
+          >
+            <div className={styles.panelHead}>
+              <h2 id="privacy-heading" className={styles.privacyTitle}>
+                <ShieldCheck size={18} aria-hidden="true" />
+                隐私与数据使用
+              </h2>
+              <Button size="small" type="text" onClick={resetPrivacyAck}>
+                重新显示问答前提示
+              </Button>
+            </div>
+            <PrivacyNotice />
+          </section>
+        </>
+      )}
+    </div>
   );
 }

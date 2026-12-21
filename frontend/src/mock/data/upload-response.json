@@ -1,0 +1,65 @@
+{
+  "_comment": "Mock 数据：上传响应。含新文档（201）与重复文件（200）两种。",
+  "new_document": {
+    "document": {
+      "id": "doc_01HQ0000000000000000099",
+      "title": "数据结构课件",
+      "course_id": "crs_01HQ0000000000000000001",
+      "doc_type": "slide",
+      "version_count": 1
+    },
+    "version": {
+      "id": "ver_01HQ0000000000000000099",
+      "version_no": 1,
+      "file_name": "数据结构课件.pdf",
+      "file_ext": "pdf",
+      "file_size": 5242880,
+      "sha256": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+      "status": "pending",
+      "page_count": null,
+      "chunk_count": 0,
+      "parent_chunk_count": 0,
+      "char_count": null,
+      "parser_version": null,
+      "error_message": null,
+      "created_at": "2026-12-19T05:21:59Z",
+      "ready_at": null
+    },
+    "task": {
+      "id": "task_01HQ0000000000000000099",
+      "status": "queued",
+      "stage": null,
+      "progress": 0
+    },
+    "duplicate": false
+  },
+  "duplicate": {
+    "document": {
+      "id": "doc_01HQ0000000000000000001",
+      "title": "数据结构课件",
+      "course_id": "crs_01HQ0000000000000000001",
+      "doc_type": "slide",
+      "version_count": 1
+    },
+    "version": {
+      "id": "ver_01HQ0000000000000000001",
+      "version_no": 1,
+      "file_name": "数据结构课件.pdf",
+      "file_ext": "pdf",
+      "file_size": 5242880,
+      "sha256": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+      "status": "ready",
+      "page_count": 110,
+      "chunk_count": 310,
+      "parent_chunk_count": 88,
+      "char_count": 168000,
+      "parser_version": "pdf-v1",
+      "error_message": null,
+      "created_at": "2026-09-01T08:00:00Z",
+      "ready_at": "2026-09-01T08:04:00Z"
+    },
+    "task": null,
+    "duplicate": true,
+    "message": "该文件已存在于文档库中"
+  }
+}

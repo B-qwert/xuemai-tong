@@ -1,0 +1,42 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--xm-line-soft);
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.row strong {
+  color: var(--xm-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.caption {
+  color: var(--xm-muted);
+  font-size: 12px;
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  color: var(--xm-muted);
+  font-size: 12px;
+}
+
+.indexNote {
+  margin: 2px 0 0;
+  color: #8a5a00;
+  font-size: 12px;
+  line-height: 1.65;
+}

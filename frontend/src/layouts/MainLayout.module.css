@@ -1,0 +1,164 @@
+.shell {
+  min-height: 100vh;
+  background: var(--xm-canvas);
+}
+
+.sider {
+  position: sticky !important;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  overflow: hidden;
+  background: #fbfdff !important;
+  border-right: 1px solid var(--xm-line);
+  z-index: 20;
+}
+
+.siderInner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 18px 12px 12px;
+  min-height: 0;
+}
+
+.brandRow {
+  padding: 0 4px 18px;
+  border-bottom: 1px solid var(--xm-line-soft);
+  margin-bottom: 14px;
+}
+
+.navCaption {
+  padding: 0 12px 6px;
+  color: #6b7c91;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.menu {
+  border-inline-end: 0 !important;
+  background: transparent !important;
+  font-weight: 550;
+}
+
+.menu :global(.ant-menu-item) {
+  height: 42px;
+  line-height: 42px;
+  margin-block: 4px;
+  border-radius: 8px;
+}
+
+.menu :global(.ant-menu-item-selected) {
+  background: #e8f3ff;
+  color: #0f4c9c;
+  font-weight: 650;
+}
+
+.siderSpacer {
+  flex: 1 1 auto;
+  min-height: 18px;
+}
+
+.siderFoot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--xm-line-soft);
+}
+
+.sideMode {
+  display: flex;
+  padding: 0 6px;
+}
+
+.collapseButton {
+  justify-content: flex-start !important;
+  color: var(--xm-muted) !important;
+  height: 36px;
+  padding-inline: 10px !important;
+}
+
+.main {
+  min-width: 0;
+  background: transparent;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 58px;
+  line-height: 1.4;
+  padding: 0 24px;
+  background: rgba(255, 255, 255, 0.94);
+  border-bottom: 1px solid var(--xm-line);
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  backdrop-filter: blur(6px);
+}
+
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--xm-muted);
+  font-size: 13px;
+}
+
+.crumb strong {
+  color: var(--xm-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.content {
+  padding: 20px 24px 16px;
+  min-width: 0;
+}
+
+.contentInner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1680px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.footer {
+  padding: 10px 24px 18px;
+  background: transparent;
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .header {
+    padding-inline: 16px;
+  }
+
+  .content {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 760px) {
+  .crumb > span,
+  .crumb > svg {
+    display: none;
+  }
+}

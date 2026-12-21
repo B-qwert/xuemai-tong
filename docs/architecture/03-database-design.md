@@ -423,13 +423,14 @@ erDiagram
 | 字段 | 类型 | 空 | 默认 | 键/约束 | 用途 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | TEXT | N | — | PK | 主键 |
-| `document_id` | TEXT | N | — | FK → `documents.id` ON DELETE CASCADE | 所属逻辑文档 |
+| `user_id` | TEXT | N | — | FK → `users.id` ON DELETE RESTRICT；复合外键成员 | **归属用户（第三轮新增）** |
+| `document_id` | TEXT | N | — | 复合 FK → `documents(user_id, id)` ON DELETE CASCADE | 所属逻辑文档 |
 | `version_no` | INTEGER | N | — | UNIQUE(`document_id`,`version_no`) | 版本号，从 1 递增 |
 | `file_name` | TEXT | N | — | — | 原始文件名 |
 | `file_path` | TEXT | N | — | — | 相对路径（见 §7） |
 | `file_ext` | TEXT | N | — | CHECK IN ('pdf','docx','md','txt') | 扩展名 |
 | `file_size` | INTEGER | N | — | CHECK(>0) | 字节数 |
-| `sha256` | TEXT | N | — | UNIQUE | 文件内容哈希（去重依据） |
+| `sha256` | TEXT | N | — | UNIQUE(`user_id`,`sha256`) | 文件内容哈希（**用户内**去重依据） |
 | `status` | TEXT | N | `'pending'` | CHECK IN ('pending','parsing','chunking','embedding','ready','failed') | 处理状态 |
 | `page_count` | INTEGER | Y | NULL | — | PDF 页数 / DOCX 段落估算 |
 | `chunk_count` | INTEGER | N | 0 | — | 子块数量 |
@@ -443,12 +444,39 @@ erDiagram
 
 **索引**：
 - `ux_versions_doc_no` UNIQUE(`document_id`, `version_no`)
-- `ux_versions_sha` UNIQUE(`sha256`)
+- `ux_versions_user_sha` UNIQUE(`user_id`, `sha256`)
+- `ix_versions_user` (`user_id`)
+- `ix_versions_user_sha` (`user_id`, `sha256`)
 - `ix_versions_status` (`status`)
+- `fk_versions_document_owner` 复合外键 (`user_id`, `document_id`) → `documents(user_id, id)`
 
 **业务规则**：
-- `sha256` 全局唯一 → 同一文件不重复入库。
+- `sha256` **用户内唯一** → 同一用户上传相同文件不重复入库；**不同用户**上传相同文件各自建立合法记录。
+- 版本归属必须与文档归属一致（由复合外键在数据库层强制，非应用层约定）。
 - 状态机：`pending → parsing → chunking → embedding → ready`，任意阶段可 → `failed`。
+
+> **★ 第三轮变更（2026-12-20，队长批准"方案 A"）**
+>
+> **原设计**：`sha256` 全局唯一，无 `user_id` 列。
+>
+> **发现的实际问题**：全局唯一使"用户 B 上传与用户 A 相同内容的文件"命中 A 的记录，
+> 去重响应把 **A 的 `document_id`、标题、`course_id` 返回给 B**（跨用户信息泄露），
+> 同时 B 的资料根本没有入库（功能缺陷）。见 `tests/unit/test_dedup_cross_user.py`。
+>
+> **新设计**：
+> 1. `document_versions` 增加 `user_id`（NOT NULL，无默认值，强制显式传入）；
+> 2. 唯一约束改为 `UNIQUE(user_id, sha256)`；
+> 3. 去重查询显式限定 `user_id`；
+> 4. `documents` 增加 `UNIQUE(user_id, id)`，配合复合外键
+>    `(user_id, document_id) → documents(user_id, id)`，
+>    在**数据库层**保证版本归属与文档归属一致。
+>
+> **决策原因**：仅靠应用层过滤无法防住并发与代码遗漏；复合外键是唯一可靠约束。
+>
+> **兼容性影响**：需要迁移（见 §17）。`DocumentVersion` 的所有创建点必须显式传 `user_id`。
+>
+> **测试证据**：`tests/unit/test_dedup_cross_user.py`（9 项）、
+> `tests/unit/test_migration_round3.py`（迁移专项）。
 
 ---
 
@@ -650,13 +678,14 @@ erDiagram
 | `message_id` | TEXT | N | — | FK → `chat_messages.id` ON DELETE CASCADE | 所属回答消息 |
 | `citation_index` | INTEGER | N | — | UNIQUE(`message_id`,`citation_index`) | 引用编号（1 起），对应答案中的 `[n]` |
 | `chunk_id` | TEXT | Y | NULL | FK → `chunks.id` ON DELETE SET NULL | 来源块 |
-| `version_id` | TEXT | N | — | FK → `document_versions.id` ON DELETE CASCADE | 来源版本 |
-| `document_id` | TEXT | N | — | FK → `documents.id` ON DELETE CASCADE | 来源文档（冗余） |
-| `semester_id` | TEXT | N | — | FK → `semesters.id` ON DELETE CASCADE | 学期（冗余） |
-| `course_id` | TEXT | N | — | FK → `courses.id` ON DELETE CASCADE | 课程（冗余） |
+| `version_id` | TEXT | Y | NULL | FK → `document_versions.id` ON DELETE **SET NULL** | 来源版本（第三轮由 CASCADE 改） |
+| `document_id` | TEXT | Y | NULL | FK → `documents.id` ON DELETE **SET NULL** | 来源文档（第三轮由 CASCADE 改） |
+| `semester_id` | TEXT | Y | NULL | FK → `semesters.id` ON DELETE **SET NULL** | 学期（第三轮由 CASCADE 改） |
+| `course_id` | TEXT | Y | NULL | FK → `courses.id` ON DELETE **SET NULL** | 课程（第三轮由 CASCADE 改） |
 | `document_title` | TEXT | N | — | — | 文档标题快照 |
 | `semester_name` | TEXT | Y | NULL | — | 学期名快照 |
 | `course_name` | TEXT | Y | NULL | — | 课程名快照 |
+| `version_no` | INTEGER | Y | NULL | — | 版本号快照（第三轮新增） |
 | `page_no` | INTEGER | Y | NULL | — | 页码（PDF 有效） |
 | `section_path` | TEXT | Y | NULL | — | 章节路径 |
 | `quote` | TEXT | N | — | — | 引用原文（≤ 500 字符，用于高亮与校验） |
@@ -664,6 +693,7 @@ erDiagram
 | `char_offset_end` | INTEGER | Y | NULL | — | 块内结束偏移 |
 | `relevance` | TEXT | Y | NULL | CHECK IN ('high','medium','low') | 相关度定性分档（**不是** RRF 分数，不展示百分比） |
 | `is_valid` | INTEGER | N | 1 | CHECK(0,1) | 证据是否仍有效 |
+| `source_available` | INTEGER | N | 1 | CHECK(0,1) | 引用创建时来源是否可访问（第三轮新增） |
 | `created_at` | TEXT | N | CURRENT_TIMESTAMP | — | — |
 
 **索引**：
@@ -671,10 +701,36 @@ erDiagram
 - `ix_citations_message` (`message_id`)
 - `ix_citations_document` (`document_id`)
 - `ix_citations_version` (`version_id`)
+- `ix_citations_user` (`user_id`)
 
 **设计要点**：
 - **快照冗余**：`document_title`/`semester_name`/`course_name`/`quote` 均冗余存储，即使原文被删，引用仍可展示（标记 `is_valid=0`）。
 - `citation_index` 与答案文本中的 `[n]` 严格一一对应，由后端生成，模型无权指定。
+
+> **★ 第三轮变更（2026-12-20，队长批准"决策二"）**
+>
+> **原设计**：`version_id`/`document_id`/`semester_id`/`course_id` 为 NOT NULL + `ON DELETE CASCADE`。
+>
+> **发现的实际问题**：与 §8.3「文档物理删除 → citations 保留（快照）」和
+> §9.8「禁止因文档删除而让历史引用变成空白」**直接冲突**——
+> 硬删除资料时，数据库会级联**静默删除**引用行，历史回答的 `[n]` 全部失去依据。
+> 实测确认：原实现的 `delete_document(hard=True)` 显式执行
+> `DELETE FROM citations WHERE document_id = ?`，与设计相反。
+>
+> **新设计**：
+> 1. 四个来源外键改为**可空 + `ON DELETE SET NULL`**，删除来源只置空指针；
+> 2. 补齐设计 §9.8 要求但原实现缺失的 `version_no` 快照字段；
+> 3. 新增 `source_available`，记录"引用创建时来源是否可访问"，
+>    避免事后把不可用来源伪造成可用状态。
+>
+> **为什么 `message_id` 仍为 CASCADE**：引用依附于回答消息。删除整个会话是用户
+> 主动放弃该段历史，回答与引用应一起删除。这与"删除**资料**不删引用"是两个场景，
+> §8.3 的删除影响矩阵也只在"文档/版本"维度要求保留引用。
+>
+> **兼容性影响**：需要迁移（见 §17）。`Citation` 的读取方必须处理
+> `document_id`/`version_id` 为 NULL 的情况（用快照字段展示）。
+>
+> **测试证据**：`tests/unit/test_citation_history.py`、`tests/unit/test_migration_round3.py`。
 
 ---
 
@@ -1084,10 +1140,31 @@ flowchart TD
 | 删除对象 | chunks | Chroma | citations | occurrences | relations |
 | --- | --- | --- | --- | --- | --- |
 | 文档（软删） | 保留 | 删除 | `is_valid=0` | 保留 | 保留 |
-| 文档（物理） | 删除 | 删除 | 保留（快照） | 删除 | `evidence_chunk_id` 置 NULL |
-| 版本 | 删除 | 删除 | `is_valid=0` | 删除 | 同上 |
+| 文档（物理） | 删除 | 删除 | **保留（快照）**，指针 `SET NULL` | 删除 | `evidence_chunk_id` 置 NULL |
+| 版本 | 删除 | 删除 | `is_valid=0`，指针 `SET NULL` | 删除 | 同上 |
 | 课程 | 禁止（有文档时 409） | — | — | — | — |
 | 学期 | 禁止（有课程时 409） | — | — | — | — |
+
+**★ 第三轮实现核对（2026-12-20）**：
+
+上表「文档（物理）→ citations 保留（快照）」在原实现中**未被遵守**：
+`delete_document(hard=True)` 会执行 `DELETE FROM citations WHERE document_id = ?`，
+把历史引用一并删除。现已修正为：
+
+1. 硬删除**不删除** `citations` 行，只把 `is_valid` 置 0（在软删除阶段完成）；
+2. 来源指针由外键 `ON DELETE SET NULL` 自动置空；
+3. 展示侧依靠 `document_title` / `course_name` / `semester_name` / `version_no`
+   / `page_no` / `section_path` / `quote` 等快照字段继续渲染，
+   并依据 `source_available` 与指针是否为 NULL 标注"来源已不可用"；
+4. 已删除来源的原始文件**不再可下载**（普通下载接口对已删资料返回 404），
+   文本块已删除故不可检索。
+
+**物理文件删除的前置检查**（原实现缺失，已补）：
+
+硬删除前必须确认该 `file_path` 没有**其他仍存在的版本**引用。
+内容寻址（`{sha256}.{ext}`）意味着不同用户可能有相同 `sha256`；
+无条件删除会误删他人仍在使用的文件。实测确认该缺陷已修复
+（`tests/unit/test_file_lifecycle.py`）。
 
 ---
 
