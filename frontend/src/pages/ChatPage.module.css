@@ -1,0 +1,294 @@
+.pageMain {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  background: #ffffff;
+}
+
+.scopeBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--xm-line-soft);
+  background: #fcfdff;
+}
+
+.scopeTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 2px;
+  color: #3c5d7c;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.scopeSelect {
+  width: 184px;
+}
+
+.scopeSelectWide {
+  width: 292px;
+}
+
+.scopeSelect :global(.ant-select-selector),
+.scopeSelectWide :global(.ant-select-selector) {
+  font-size: 12px !important;
+}
+
+.scopeHint {
+  margin-left: auto;
+  color: #6d8094;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.alertStrip {
+  flex: none;
+  padding: 8px 14px 0;
+}
+
+.streamNotices {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 16px;
+}
+
+.streamNotices:not(:empty) {
+  padding-top: 8px;
+}
+
+.mockLiveNote {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #845200;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.mockLiveNote svg {
+  flex: none;
+}
+
+.statePad {
+  padding: 24px;
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+.welcome {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 22px clamp(22px, 5vw, 58px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 0%, rgba(22, 119, 255, 0.055), transparent 70%), #ffffff;
+}
+
+.welcomeIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 10px;
+  border: 1px solid #c8dff9;
+  border-radius: 16px;
+  background: #eff7ff;
+  color: #0f5fbd;
+  box-shadow: 0 6px 16px rgba(22, 119, 255, 0.09);
+}
+
+.welcomeKicker {
+  margin: 0 0 4px;
+  color: #0e7490;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+}
+
+.welcome h2 {
+  margin: 0;
+  max-width: 24ch;
+  color: var(--xm-ink);
+  font-size: clamp(20px, 2vw, 26px);
+  line-height: 1.45;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.welcomeText {
+  margin: 9px 0 15px;
+  max-width: 56ch;
+  color: #5c7188;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.examples {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(100%, 500px);
+  text-align: left;
+}
+
+.examplesTitle {
+  margin-bottom: 2px;
+  color: #526c86;
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.exampleButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 13px;
+  border: 1px solid var(--xm-line);
+  border-radius: 9px;
+  background: #fbfdff;
+  color: #27445f;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.exampleButton:hover {
+  border-color: #9bc4f2;
+  background: #f2f8ff;
+}
+
+.exampleButton svg {
+  flex: none;
+  color: #3e75aa;
+}
+
+.mockScriptNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(100%, 500px);
+  margin-top: 13px;
+  padding: 9px 11px;
+  border: 1px dashed #f0c36b;
+  border-radius: 9px;
+  background: #fffaf0;
+  text-align: left;
+  color: #7a4a00;
+}
+
+.mockScriptNote svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.mockScriptNote strong {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.mockScriptNote p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.welcomeFootnote {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
+  max-width: 58ch;
+  margin-top: 13px;
+  color: #6b7f94;
+  font-size: 11px;
+  line-height: 1.65;
+  text-align: left;
+}
+
+.welcomeFootnote svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.traceDock {
+  flex: none;
+  padding: 0 18px 8px;
+  max-height: min(37vh, 330px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.privacyTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.privacyModalBody {
+  max-height: 58vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.privacyModalNote {
+  margin: 13px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--xm-line-soft);
+  color: #60768d;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+@media (max-width: 1400px) {
+  .scopeHint {
+    display: none;
+  }
+  .scopeSelect {
+    width: 178px;
+  }
+  .scopeSelectWide {
+    width: 288px;
+  }
+}
+
+@media (max-width: 720px) {
+  .scopeBar {
+    padding-inline: 10px;
+  }
+  .scopeSelect,
+  .scopeSelectWide {
+    flex: 1 1 130px;
+    width: auto;
+  }
+  .scopeTitle {
+    flex-basis: 100%;
+  }
+  .traceDock {
+    padding-inline: 10px;
+  }
+  .welcome {
+    justify-content: flex-start;
+    padding-top: 24px;
+  }
+}

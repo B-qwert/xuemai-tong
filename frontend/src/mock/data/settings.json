@@ -1,0 +1,33 @@
+{
+  "_comment": "Mock 数据：配置状态（脱敏）。key_masked 为虚构掩码，不含任何真实密钥。",
+  "app_env": "development",
+  "deepseek": {
+    "configured": true,
+    "key_masked": "****a1b2",
+    "base_url": "https://api.deepseek.com",
+    "model": "deepseek-chat",
+    "timeout_seconds": 60,
+    "max_retries": 2
+  },
+  "embedding": {
+    "model": "Qwen3-Embedding-0.6B",
+    "device": "cuda",
+    "batch_size": 32,
+    "dim": 1024
+  },
+  "retrieval": {
+    "top_k_vector": 20,
+    "top_k_bm25": 20,
+    "top_n": 8,
+    "rrf_k": 60
+  },
+  "agent": {
+    "max_tool_calls": 6,
+    "max_retries": 2,
+    "toolcall_mode": "auto"
+  },
+  "limits": {
+    "max_upload_mb": 50,
+    "daily_call_limit": 0
+  }
+}

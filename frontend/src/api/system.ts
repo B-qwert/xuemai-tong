@@ -1,18 +1,17 @@
-/**
- * 系统相关 API。
- *
- * 阶段四只实现健康检查（与后端 /api/v1/health 对应）。
- */
+/** 系统相关 API：健康、统计、脱敏配置。 */
 
-import { http, toApiError, type ApiError } from '@/api/client';
+import { apiRequest } from '@/api/client';
 import type { HealthResponse } from '@/types/health';
+import type { SystemSettings, SystemStats } from '@/types/system';
 
-/** 查询后端健康状态 */
-export async function fetchHealth(): Promise<HealthResponse> {
-  try {
-    const response = await http.get<HealthResponse>('/health');
-    return response.data;
-  } catch (error) {
-    throw toApiError(error) as ApiError;
-  }
+export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return apiRequest<HealthResponse>({ url: '/health', signal });
+}
+
+export async function fetchStats(signal?: AbortSignal): Promise<SystemStats> {
+  return apiRequest<SystemStats>({ url: '/system/stats', signal });
+}
+
+export async function fetchSettings(signal?: AbortSignal): Promise<SystemSettings> {
+  return apiRequest<SystemSettings>({ url: '/system/settings', signal });
 }

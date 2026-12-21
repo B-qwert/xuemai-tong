@@ -1,0 +1,52 @@
+{
+  "_comment": "Mock 数据：会话详情（含消息与引用摘要）。",
+  "id": "ses_01HQ0000000000000000001",
+  "title": "梯度下降最早在哪门课学的",
+  "message_count": 2,
+  "created_at": "2026-12-19T05:00:00Z",
+  "updated_at": "2026-12-19T05:22:07Z",
+  "messages": [
+    {
+      "id": "msg_01HQ0000000000000000001",
+      "role": "user",
+      "content": "我在大三学机器学习时用到的梯度下降，最早是在哪门课学的？",
+      "status": "completed",
+      "agent_run_id": null,
+      "token_count": null,
+      "latency_ms": null,
+      "created_at": "2026-12-19T05:21:59Z"
+    },
+    {
+      "id": "msg_01HQ0000000000000000002",
+      "role": "assistant",
+      "content": "根据你的资料，梯度下降最早出现在 2024-2025 学年第一学期的《最优化方法》课程中[1]。该讲义在第 2 章「无约束优化」里给出了梯度下降的更新规则 θ := θ - α∇J(θ)，并讨论了学习率与收敛性的关系。\n\n到了 2025-2026 学年第一学期，你在《机器学习》课程中再次接触到它[2]，这次侧重学习率的工程选择策略。\n\n从时间线看，这是一个典型的「先学原理、后用工具」的跨学期知识复用。",
+      "status": "completed",
+      "agent_run_id": "run_01HQ0000000000000000001",
+      "token_count": 514,
+      "latency_ms": 6980,
+      "created_at": "2026-12-19T05:22:07Z",
+      "citations": [
+        {
+          "citation_index": 1,
+          "citation_id": "cit_01HQ0000000000000000001",
+          "document_title": "最优化方法讲义",
+          "semester_name": "2024-2025学年第一学期",
+          "course_name": "最优化方法",
+          "page_no": 18,
+          "quote": "梯度下降法是最基础的一阶迭代优化方法，其更新规则为 θ := θ - α∇J(θ)，其中 α 为学习率。",
+          "relevance": "high"
+        },
+        {
+          "citation_index": 2,
+          "citation_id": "cit_01HQ0000000000000000002",
+          "document_title": "机器学习课件",
+          "semester_name": "2025-2026学年第一学期",
+          "course_name": "机器学习",
+          "page_no": 42,
+          "quote": "梯度下降是一种一阶优化算法，通过沿负梯度方向迭代更新参数。学习率决定了每次更新的步长。",
+          "relevance": "high"
+        }
+      ]
+    }
+  ]
+}

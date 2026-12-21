@@ -1,0 +1,267 @@
+{
+  "_comment": "Mock 数据：知识图谱（Cytoscape 格式）。节点与关系均为虚构示例，用于前端渲染调试。",
+  "elements": {
+    "nodes": [
+      {
+        "data": {
+          "id": "crs_01HQ0000000000000000011",
+          "label": "机器学习",
+          "type": "course",
+          "semester_id": "sem_01HQ0000000000000000003",
+          "semester_name": "2025-2026学年第一学期",
+          "color": "#52c41a",
+          "size": 56
+        }
+      },
+      {
+        "data": {
+          "id": "crs_01HQ0000000000000000003",
+          "label": "最优化方法",
+          "type": "course",
+          "semester_id": "sem_01HQ0000000000000000001",
+          "semester_name": "2024-2025学年第一学期",
+          "color": "#52c41a",
+          "size": 56
+        }
+      },
+      {
+        "data": {
+          "id": "cpt_9f3a2b1c4d5e6f70",
+          "label": "梯度下降",
+          "type": "concept",
+          "category": "algorithm",
+          "importance": 0.82,
+          "semester_span": 2,
+          "document_count": 4,
+          "color": "#1890ff",
+          "size": 46
+        }
+      },
+      {
+        "data": {
+          "id": "cpt_7b2c4d5e6f708192",
+          "label": "学习率",
+          "type": "concept",
+          "category": "concept",
+          "importance": 0.68,
+          "semester_span": 2,
+          "document_count": 3,
+          "color": "#1890ff",
+          "size": 43
+        }
+      },
+      {
+        "data": {
+          "id": "cpt_5a6b7c8d9e0f1a2b",
+          "label": "反向传播",
+          "type": "concept",
+          "category": "algorithm",
+          "importance": 0.74,
+          "semester_span": 1,
+          "document_count": 2,
+          "color": "#1890ff",
+          "size": 44
+        }
+      },
+      {
+        "data": {
+          "id": "cpt_1a2b3c4d5e6f7081",
+          "label": "凸优化",
+          "type": "concept",
+          "category": "concept",
+          "importance": 0.61,
+          "semester_span": 1,
+          "document_count": 2,
+          "color": "#1890ff",
+          "size": 42
+        }
+      },
+      {
+        "data": {
+          "id": "doc_01HQ0000000000000000010",
+          "label": "最优化方法讲义",
+          "type": "document",
+          "color": "#13c2c2",
+          "size": 40
+        }
+      },
+      {
+        "data": {
+          "id": "doc_01HQ0000000000000000025",
+          "label": "机器学习课件",
+          "type": "document",
+          "color": "#13c2c2",
+          "size": 40
+        }
+      },
+      {
+        "data": {
+          "id": "doc_01HQ0000000000000000060",
+          "label": "深度学习导论课件",
+          "type": "document",
+          "color": "#13c2c2",
+          "size": 40
+        }
+      }
+    ],
+    "edges": [
+      {
+        "data": {
+          "id": "rel_e001",
+          "source": "crs_01HQ0000000000000000011",
+          "target": "doc_01HQ0000000000000000025",
+          "label": "包含",
+          "type": "belongs_to_course",
+          "confidence": 1.0,
+          "judge_method": "rule",
+          "has_evidence": false,
+          "cross_semester": false,
+          "cross_course": false,
+          "line_style": "solid",
+          "line_width": 1,
+          "color": "#d9d9d9"
+        }
+      },
+      {
+        "data": {
+          "id": "rel_e002",
+          "source": "crs_01HQ0000000000000000003",
+          "target": "doc_01HQ0000000000000000010",
+          "label": "包含",
+          "type": "belongs_to_course",
+          "confidence": 1.0,
+          "judge_method": "rule",
+          "has_evidence": false,
+          "cross_semester": false,
+          "cross_course": false,
+          "line_style": "solid",
+          "line_width": 1,
+          "color": "#d9d9d9"
+        }
+      },
+      {
+        "data": {
+          "id": "rel_e003",
+          "source": "cpt_9f3a2b1c4d5e6f70",
+          "target": "doc_01HQ0000000000000000010",
+          "label": "出现于",
+          "type": "appears_in",
+          "confidence": 0.88,
+          "judge_method": "llm",
+          "has_evidence": true,
+          "cross_semester": false,
+          "cross_course": false,
+          "line_style": "solid",
+          "line_width": 1,
+          "color": "#bfbfbf"
+        }
+      },
+      {
+        "data": {
+          "id": "rel_e004",
+          "source": "cpt_9f3a2b1c4d5e6f70",
+          "target": "doc_01HQ0000000000000000025",
+          "label": "出现于",
+          "type": "appears_in",
+          "confidence": 0.91,
+          "judge_method": "llm",
+          "has_evidence": true,
+          "cross_semester": true,
+          "cross_course": true,
+          "line_style": "solid",
+          "line_width": 1,
+          "color": "#bfbfbf"
+        }
+      },
+      {
+        "data": {
+          "id": "rel_e005",
+          "source": "cpt_9f3a2b1c4d5e6f70",
+          "target": "cpt_7b2c4d5e6f708192",
+          "label": "语义相关",
+          "type": "related_to",
+          "confidence": 0.76,
+          "judge_method": "cooccurrence",
+          "has_evidence": true,
+          "cross_semester": true,
+          "cross_course": true,
+          "line_style": "solid",
+          "line_width": 2,
+          "color": "#1890ff"
+        }
+      },
+      {
+        "data": {
+          "id": "rel_e006",
+          "source": "cpt_1a2b3c4d5e6f7081",
+          "target": "cpt_9f3a2b1c4d5e6f70",
+          "label": "语义相关",
+          "type": "related_to",
+          "confidence": 0.42,
+          "judge_method": "embedding",
+          "has_evidence": false,
+          "cross_semester": false,
+          "cross_course": false,
+          "line_style": "dashed",
+          "line_width": 1.5,
+          "color": "#91d5ff"
+        }
+      },
+      {
+        "data": {
+          "id": "rel_e007",
+          "source": "cpt_5a6b7c8d9e0f1a2b",
+          "target": "cpt_9f3a2b1c4d5e6f70",
+          "label": "前置知识",
+          "type": "prerequisite_of",
+          "confidence": 0.85,
+          "judge_method": "llm",
+          "has_evidence": true,
+          "cross_semester": true,
+          "cross_course": true,
+          "line_style": "solid",
+          "line_width": 3,
+          "color": "#fa8c16"
+        }
+      },
+      {
+        "data": {
+          "id": "rel_e008",
+          "source": "cpt_9f3a2b1c4d5e6f70",
+          "target": "cpt_5a6b7c8d9e0f1a2b",
+          "label": "应用场景",
+          "type": "applied_in",
+          "confidence": 0.71,
+          "judge_method": "llm",
+          "has_evidence": true,
+          "cross_semester": false,
+          "cross_course": false,
+          "line_style": "solid",
+          "line_width": 2,
+          "color": "#52c41a"
+        }
+      }
+    ]
+  },
+  "meta": {
+    "root_type": "course",
+    "root_id": "crs_01HQ0000000000000000011",
+    "depth": 2,
+    "node_count": 9,
+    "edge_count": 8,
+    "truncated": false,
+    "generated_at": "2026-12-19T05:21:59Z"
+  },
+  "empty_variant": {
+    "elements": { "nodes": [], "edges": [] },
+    "meta": {
+      "root_type": "course",
+      "root_id": "crs_01HQ0000000000000000099",
+      "depth": 2,
+      "node_count": 0,
+      "edge_count": 0,
+      "truncated": false,
+      "generated_at": "2026-12-19T05:21:59Z"
+    }
+  }
+}

@@ -1,0 +1,4 @@
+# 仅忽略前端阶段六本地验证产物；源码、测试源码、配置与静态资源不被忽略。
+dist-mock/
+test-results/
+playwright-report/

@@ -1,0 +1,274 @@
+.panel {
+  border: 1px solid var(--xm-line);
+  border-radius: 10px;
+  background: #fbfdff;
+  overflow: hidden;
+}
+
+.panelLive {
+  border-color: #b6d5f8;
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.05);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--xm-ink-soft);
+  cursor: pointer;
+  text-align: left;
+}
+
+.toggle:hover {
+  background: #f3f8fe;
+}
+
+.toggleLeft,
+.toggleRight {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.toggleLeft strong {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--xm-ink);
+}
+
+.toggleLeft :global(.ant-tag) {
+  margin-inline-end: 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.summaryText {
+  color: var(--xm-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  color: #60788f;
+  transition: transform 0.16s ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.body {
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--xm-line-soft);
+}
+
+.disclosure {
+  margin: 9px 0;
+  color: #63768b;
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.placeholder {
+  padding: 10px 0;
+  color: var(--xm-muted);
+  font-size: 12px;
+}
+
+.error,
+.degrade {
+  margin-bottom: 8px;
+}
+
+.retrieval {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: #eef5fc;
+  color: #47617d;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.retrieval strong {
+  color: #284f78;
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 0;
+}
+
+.step + .step {
+  border-top: 1px dashed var(--xm-line-soft);
+}
+
+.statusIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+}
+
+.status_succeeded {
+  color: #237804;
+  background: #edf8e8;
+}
+
+.status_running {
+  color: #0958d9;
+  background: #e9f2ff;
+}
+
+.status_failed {
+  color: #b42318;
+  background: #fff1f0;
+}
+
+.status_skipped {
+  color: #6c7c8f;
+  background: #f0f3f6;
+}
+
+.spin {
+  animation: spin 1.4s linear infinite;
+}
+
+.stepBody {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.stepHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stepTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.stepTitle strong {
+  color: var(--xm-ink-soft);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.toolIcon {
+  display: inline-flex;
+  color: #286196;
+}
+
+.toolCode {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #eef3f8;
+  color: #506b86;
+  font-size: 10.5px;
+  font-family: Consolas, monospace;
+}
+
+.statusText {
+  flex: none;
+  color: #60768e;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.purpose {
+  margin: 2px 0 0;
+  color: #697c91;
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+.detailLine,
+.count,
+.stepError,
+.p1Note {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.detailLine {
+  color: #5d7188;
+}
+
+.output {
+  margin: 4px 0 0;
+  padding: 5px 8px;
+  border-left: 2px solid #a7c9ed;
+  background: #f5f9fd;
+  color: #36516e;
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  color: #275a8c;
+  font-weight: 600;
+}
+
+.stepError {
+  color: #a3291d;
+}
+
+.p1Note {
+  color: #855400;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--xm-line-soft);
+  color: var(--xm-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

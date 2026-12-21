@@ -1,0 +1,13 @@
+.footerText {
+  margin: 0 auto;
+  max-width: 1080px;
+  text-align: center;
+  color: #536579;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.footerText strong {
+  color: #344861;
+  font-weight: 650;
+}
