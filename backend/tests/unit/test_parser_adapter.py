@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
-from types import ModuleType
 from typing import Any
 
 import pytest
@@ -411,65 +410,98 @@ class TestParserDiscovery:
 
         monkeypatch.setattr(parsing_port, "_module_exists", lambda name: True)
 
-        broken = ModuleType("app.parsers.registry")
-        # 模拟导入时抛 ImportError：通过 sys.modules 注入一个会抛异常的模块不可行，
-        # 改为让 import 语句失败——用 meta path 拦截。
-        import builtins
+        # ★ 阶段六集成后 `app.parsers.registry` 已在 `sys.modules` 缓存，
+        #   拦截 `builtins.__import__` 不再生效（模块直接从缓存返回）。
+        #   改为把 `sys.modules["app.parsers.registry"]` 换成一个
+        #   访问属性即抛 ImportError 的代理对象——模拟"模块内部 import 失败"。
 
-        real_import = builtins.__import__
+        class _BrokenModule:
+            """任何属性访问都抛 ImportError，模拟依赖缺失。"""
 
-        def fake_import(name: str, *args: Any, **kwargs: Any) -> Any:
-            if name == "app.parsers.registry":
-                raise ImportError("模拟依赖缺失")
-            return real_import(name, *args, **kwargs)
+            def __getattr__(self, name: str) -> Any:
+                raise ImportError(f"模拟依赖缺失：{name}")
 
-        monkeypatch.setattr(builtins, "__import__", fake_import)
+        monkeypatch.setitem(sys.modules, "app.parsers.registry", _BrokenModule())
+
         with pytest.raises(ParserInitializationError) as excinfo:
             parsing_port.get_parser_adapter()
         assert excinfo.value.code == "PARSER_INIT_FAILED"
         assert excinfo.value.http_status == 500
-        assert broken is not None  # 仅避免未使用告警
+        assert "import_error" in str(excinfo.value.details)
 
-    def test_returns_none_raises_init_failure(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """★ `get_parser()` 返回 None → 初始化失败（原实现会静默返回 None）。"""
+    def test_missing_all_entries_raises_init_failure(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """★ 模块存在但三个入口全缺失 → 初始化失败（不得静默退回占位）。
+
+        ★ 阶段六集成修复后，A 不再要求 B 提供 `get_parser()` 工厂，
+          而是直接使用 B 的真实公开入口 `parse_bytes` / `parse_file` / `parse`。
+          因此"接口不完整"的判定条件变为"三个入口都不存在"。
+
+        ★ 测试策略：不注入假模块（`app.parsers.__init__` 会 re-export 真实符号，
+          注入空模块会先在包初始化阶段失败，测不到目标分支）。
+          改为直接对真实 registry 模块打补丁，临时移除三个入口。
+        """
+        import app.parsers.registry as real_registry
         from app.services import parsing_port
 
         monkeypatch.setattr(parsing_port, "_module_exists", lambda name: True)
 
-        fake_registry = ModuleType("app.parsers.registry")
-        fake_registry.get_parser = lambda: None  # type: ignore[attr-defined]
-        monkeypatch.setitem(sys.modules, "app.parsers.registry", fake_registry)
+        # 临时移除三个解析入口（monkeypatch 会自动恢复）
+        for entry in ("parse_bytes", "parse_file", "parse"):
+            monkeypatch.delattr(real_registry, entry, raising=False)
 
         with pytest.raises(ParserInitializationError) as excinfo:
             parsing_port.get_parser_adapter()
-        assert "returned_none" in str(excinfo.value.details)
+        assert "missing_parse_entry" in str(excinfo.value.details)
 
-    def test_protocol_mismatch_raises_init_failure(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """★ 返回对象不满足协议 → 初始化失败。"""
+    def test_real_registry_returns_adapter(self) -> None:
+        """★ 真实 B 模块存在时，必须返回可用的适配器（不得返回占位）。
+
+        ★ 这是集成后的核心断言：真实解析模块已合入，
+          `get_parser_adapter()` 必须真正接上它。
+        """
         from app.services import parsing_port
 
-        monkeypatch.setattr(parsing_port, "_module_exists", lambda name: True)
+        adapter = parsing_port.get_parser_adapter()
+        assert not isinstance(adapter, NullParserAdapter), (
+            "真实解析模块已合入，不得静默退回 NullParserAdapter"
+        )
+        assert isinstance(adapter, parsing_port.DocumentParserPort)
+        assert adapter.version
 
-        fake_registry = ModuleType("app.parsers.registry")
-        fake_registry.get_parser = lambda: object()  # type: ignore[attr-defined]
-        monkeypatch.setitem(sys.modules, "app.parsers.registry", fake_registry)
-
-        with pytest.raises(ParserInitializationError) as excinfo:
-            parsing_port.get_parser_adapter()
-        assert "protocol_mismatch" in str(excinfo.value.details)
-
-    def test_valid_parser_returned(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """返回满足协议的对象 → 直接使用。"""
+    def test_adapter_uses_real_b_entries(self) -> None:
+        """★ 适配器必须记录 B 的真实可用入口。"""
         from app.services import parsing_port
 
-        monkeypatch.setattr(parsing_port, "_module_exists", lambda name: True)
+        adapter = parsing_port.get_parser_adapter()
+        entries = getattr(adapter, "_entries", ())
+        assert "parse_bytes" in entries, "B 提供 parse_bytes，适配器应优先使用它"
 
-        fake_registry = ModuleType("app.parsers.registry")
-        parser = FakeBParser(FakeDocument())
-        fake_registry.get_parser = lambda: parser  # type: ignore[attr-defined]
-        monkeypatch.setitem(sys.modules, "app.parsers.registry", fake_registry)
+    def test_parse_bytes_called_with_file_name(self, tmp_path: Any) -> None:
+        """★ 无扩展名路径必须用 `parse_bytes(data, file_name)` 并显式传文件名。
 
-        assert parsing_port.get_parser_adapter() is parser
+        ★ 这是集成时发现的真实缺陷：内容寻址存储的路径没有扩展名，
+          只传路径会让 B 的 `detect_file_type` 失败。
+        """
+        from app.services.parser_adapter import BParserAdapter
+
+        calls: list[tuple[bytes, str]] = []
+
+        class Registry:
+            @staticmethod
+            def parse_bytes(data: bytes, file_name: str, **_: Any) -> FakeDocument:
+                calls.append((data, file_name))
+                return FakeDocument()
+
+        adapter = BParserAdapter(Registry(), entries=("parse_bytes",))
+        stored = tmp_path / "cfa3189e4b2d"  # 无扩展名，模拟内容寻址路径
+        stored.write_bytes(b"%PDF-1.4 fake")
+
+        adapter.parse(stored, ext="pdf", file_name="真实讲义.pdf")
+
+        assert len(calls) == 1
+        data, name = calls[0]
+        assert data == b"%PDF-1.4 fake"
+        assert name == "真实讲义.pdf", "必须传原始文件名，而不是 SHA 存储名"
 
 
 class TestAdaptDocumentEdgeCases:
@@ -507,25 +539,60 @@ class TestAdaptDocumentEdgeCases:
 
 
 class TestNoFakeImplementation:
-    """★ 确保测试没有污染工作区（不创建 B 的假模块）。"""
+    """★ 确保 B 的模块是**真实实现**，而非测试或服务层伪造的桩。
 
-    def test_parsers_registry_not_created(self) -> None:
-        """`app/parsers/registry.py` 不应因测试而存在。"""
+    ★ 阶段六集成后的语义变化：
+      集成前，这两个模块**不存在**，测试断言"不存在"以证明没有造假。
+      集成后，B 的真实模块已合入，断言必须反转：
+      检查它们**存在且是真实实现**（有实际代码、导出真实入口），
+      而不是空壳或桩。
+    """
+
+    def test_parsers_registry_is_real(self) -> None:
+        """`app/parsers/registry.py` 必须是 B 的真实实现（非空壳桩）。"""
         from pathlib import Path
 
-        import app.parsers
+        import app.parsers.registry as registry
 
-        registry = Path(app.parsers.__file__).parent / "registry.py"
-        assert not registry.exists(), "测试不得创建 B 模块的假实现"
+        path = Path(registry.__file__)
+        assert path.exists(), "B 的 registry 模块应已合入"
+        assert path.stat().st_size > 2000, "registry 不应是空壳桩"
 
-    def test_chunker_not_created(self) -> None:
-        """`app/rag/chunking/chunker.py` 不应因测试而存在。"""
+        # 真实入口必须存在且可调用
+        for entry in ("parse_bytes", "parse_file", "parse", "detect_file_type"):
+            assert callable(getattr(registry, entry, None)), f"缺少真实入口 {entry}"
+
+        # 真实实现应有解析器类
+        assert hasattr(registry, "PdfParser")
+        assert hasattr(registry, "DocxParser")
+        assert hasattr(registry, "MarkdownParser")
+        assert hasattr(registry, "TextParser")
+
+    def test_chunker_is_real(self) -> None:
+        """`app/rag/chunking/chunker.py` 必须是 B 的真实实现（非空壳桩）。"""
         from pathlib import Path
 
-        import app.rag.chunking
+        import app.rag.chunking.chunker as chunker
 
-        chunker = Path(app.rag.chunking.__file__).parent / "chunker.py"
-        assert not chunker.exists(), "测试不得创建 B 模块的假实现"
+        path = Path(chunker.__file__)
+        assert path.exists(), "B 的 chunker 模块应已合入"
+        assert path.stat().st_size > 5000, "chunker 不应是空壳桩"
+
+        assert callable(getattr(chunker, "chunk_document", None))
+        assert callable(getattr(chunker, "make_chunk_id", None))
+        assert hasattr(chunker, "ChunkConfig")
+
+    def test_chunker_not_duplicated_in_services(self) -> None:
+        """★ 服务层不得另建一套分块算法（避免两套算法并行）。"""
+        from pathlib import Path
+
+        services_dir = Path(__file__).resolve().parents[2] / "app" / "services"
+        # 服务层只允许"调用"分块器，不允许定义 `chunk_document` 实现
+        for py_file in services_dir.glob("*.py"):
+            text = py_file.read_text(encoding="utf-8")
+            assert "def chunk_document(" not in text, (
+                f"{py_file.name} 定义了 chunk_document，与 B 的分块器重复"
+            )
 
     def test_parsed_document_defaults(self) -> None:
         """`ParsedDocument` 默认值符合契约（空列表、None、0、unknown）。"""

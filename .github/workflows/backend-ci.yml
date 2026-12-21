@@ -10,21 +10,25 @@ name: Backend CI
 #
 # 触发条件：仅在后端或契约文件变更时运行，节省额度。
 
-on:
-  push:
-    branches: [main, develop]
-    paths:
-      - 'backend/**'
-      - 'docs/contracts/**'
-      - 'scripts/validate_contracts.py'
-      - '.github/workflows/backend-ci.yml'
-  pull_request:
-    branches: [main, develop]
-    paths:
-      - 'backend/**'
-      - 'docs/contracts/**'
-      - 'scripts/validate_contracts.py'
-      - '.github/workflows/backend-ci.yml'
+  on:
+    push:
+      branches: [main, develop]
+      paths:
+        - 'backend/**'
+        - 'docs/contracts/**'
+        - 'frontend/src/mock/data/**'
+        - 'scripts/validate_contracts.py'
+        - 'scripts/check_mock_sync.py'
+        - '.github/workflows/backend-ci.yml'
+    pull_request:
+      branches: [main, develop]
+      paths:
+        - 'backend/**'
+        - 'docs/contracts/**'
+        - 'frontend/src/mock/data/**'
+        - 'scripts/validate_contracts.py'
+        - 'scripts/check_mock_sync.py'
+        - '.github/workflows/backend-ci.yml'
   workflow_dispatch:
 
 # 同一分支的新提交会取消旧运行
@@ -153,6 +157,15 @@ jobs:
         run: |
           cd backend
           uv run python ../scripts/validate_contracts.py
+
+      # ★ 阶段六集成新增：前端只读 Mock 副本必须与共享契约 Mock 逐字节一致。
+      #   集成时实测发现 3 份副本漂移（关系方向相反、ID 被截断），
+      #   而前端单元测试仍全绿——说明必须有自动化检查才能防回归。
+      - name: 校验前端 Mock 副本与共享契约一致
+        working-directory: .
+        run: |
+          cd backend
+          uv run python ../scripts/check_mock_sync.py
 
   # 说明：本工作流不生成覆盖率徽章，也不上传覆盖率到第三方服务。
   # 覆盖率需在本地运行 `uv run pytest --cov=app` 后人工查看。

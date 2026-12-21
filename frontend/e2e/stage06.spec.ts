@@ -301,7 +301,16 @@ test.describe('阶段六 · 真实浏览器验证（Mock 构建）', () => {
     await timelineDrawer.getByRole('button', { name: /Close|关闭/ }).click();
     await expect(timelineDrawer).toBeHidden();
 
-    await textGraph.getByRole('button', { name: /^反向传播\s*→\s*梯度下降/ }).click();
+    // ★ 方向必须与证据原文一致：引文是"在理解反向传播之前，需要先掌握梯度下降"，
+    //   因此 prerequisite_of 是 `梯度下降 → 反向传播`（前置 → 后继）。
+    //   原断言写成 `反向传播 → 梯度下降`，与同一用例下方校验的引文自相矛盾，
+    //   属于共享 Mock 方向错误被测试继承（已在集成时修正 Mock 并同步此断言）。
+    // ★ 注意：修正方向后 `梯度下降 → 反向传播` 会同时匹配两条边
+    //   （`先修（有向）` 与 `应用场景`），必须用关系类型限定到先修边，
+    //   否则 Playwright 严格模式会因匹配到 2 个元素而失败。
+    await textGraph
+      .getByRole('button', { name: /^梯度下降\s*→\s*反向传播\s*先修/ })
+      .click();
     await expect(detailPanel.getByText('有方向的先修关系')).toBeVisible();
     await expect(detailPanel.getByText('有证据')).toBeVisible();
     await expect(

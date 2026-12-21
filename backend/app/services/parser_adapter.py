@@ -301,27 +301,45 @@ class BParserAdapter:
     ★ 这是**薄适配器**：只做字段映射与入口选择，不做任何解析。
 
     Attributes:
-        _parser: B 的解析器实例。
+        _parser: B 的解析模块/实例（提供 `parse_bytes` / `parse_file` / `parse`）。
         _version: 版本标识（B 提供 `version` 时优先，否则用 fallback）。
+        _entries: 允许使用的入口名（按优先级排序）。
     """
 
-    def __init__(self, parser: object, *, fallback_version: str = "unknown") -> None:
+    def __init__(
+        self,
+        parser: object,
+        *,
+        fallback_version: str = "unknown",
+        entries: tuple[str, ...] | None = None,
+    ) -> None:
         if parser is None:
             raise ParserInitializationError("解析器实例为 None")
         self._parser = parser
         self._version = _as_str(_get(parser, "version")) or fallback_version
+        #: 入口优先级：parse_bytes > parse_file > parse
+        self._entries = entries or ("parse_bytes", "parse_file", "parse")
 
     @property
     def version(self) -> str:
         """解析器版本标识。"""
         return self._version
 
-    def parse(self, source_path: Path, *, ext: str) -> ParsedDocument:
+    def parse(
+        self,
+        source_path: Path,
+        *,
+        ext: str,
+        file_name: str | None = None,
+    ) -> ParsedDocument:
         """解析文件并转换为端口结构。
 
         Args:
             source_path: 文件绝对路径（只读，不会被修改）。
             ext: 规范扩展名（pdf/docx/md/txt）。
+            file_name: 原始文件名（**必须**用于无扩展名的内容寻址路径）。
+                ★ B 的 `parse_bytes(data, file_name)` 依赖它判定格式；
+                  若缺失，则退化用 `source_path.name`（可能是 SHA，无扩展名）。
 
         Returns:
             ParsedDocument。
@@ -332,7 +350,7 @@ class BParserAdapter:
             ParserUnavailableError: B 的入口全部不可用。
         """
         normalized = normalize_ext(ext)
-        result = self._invoke(source_path, normalized)
+        result = self._invoke(source_path, normalized, file_name=file_name)
 
         adapted = adapt_document(result, parser_version=self._version)
         if adapted.dropped_warnings:
@@ -343,38 +361,70 @@ class BParserAdapter:
             )
         return adapted.document
 
-    def _invoke(self, source_path: Path, ext: str) -> object:
+    def _invoke(self, source_path: Path, ext: str, *, file_name: str | None = None) -> object:
         """按优先级调用 B 的入口。
 
-        ★ 优先 `parse_file`：内容寻址存储的路径**没有扩展名**，
-          而 `parse_file` 依据内容嗅探格式，不依赖扩展名。
-          这满足"不伪造扩展名绕过格式检查"的要求。
+        ★ 入口优先级（阶段六集成实测后调整）：
+
+          1. **`parse_bytes(data, file_name)`** —— 最可靠。
+             内容寻址存储的路径形如 `storage/documents/cf/cfa318...ec6`，
+             **没有扩展名**；B 的 `parse_file` 用 `path.name` 推断格式，
+             对这种路径会失败（`detect_file_type` 找不到扩展名）。
+             因此**必须**用 `parse_bytes` 并显式传入原始文件名。
+
+          2. `parse_file(path)` —— 仅当路径本身带正确扩展名时可用。
+
+          3. `parse(path, **kwargs)` —— `parse_file` 的别名。
 
         Raises:
-            ParserUnavailableError: 三个入口都不可用。
+            ParserUnavailableError: 所有入口都不可用。
         """
         from app.services.parsing_port import ParserUnavailableError
 
-        # 入口 1：parse_file(path) —— 推荐（不依赖扩展名）
-        parse_file = getattr(self._parser, "parse_file", None)
-        if callable(parse_file):
-            logger.debug("使用 parse_file 入口解析 ext=%s", ext)
-            return parse_file(source_path)
+        # 决定传给 B 的文件名：优先调用方提供的原始名，其次路径名。
+        # ★ 内容寻址路径的 name 是 SHA（无扩展名），不能作为格式依据。
+        effective_name = file_name or source_path.name
+        if file_name is None and "." not in source_path.name:
+            logger.warning(
+                "解析无扩展名路径且未提供原始文件名，B 可能无法判定格式（path=%s）",
+                source_path.name,
+            )
 
-        # 入口 2：parse(path, ext=...) —— 端口原生签名
-        parse = getattr(self._parser, "parse", None)
-        if callable(parse):
-            logger.debug("使用 parse 入口解析 ext=%s", ext)
-            try:
-                return parse(source_path, ext=ext)
-            except TypeError:
-                # B 的 parse 可能不接受 ext 关键字（**kwargs 形式）
-                return parse(source_path)
+        # ---- 入口 1：parse_bytes(data, file_name) —— 首选 ----
+        if "parse_bytes" in self._entries:
+            parse_bytes = getattr(self._parser, "parse_bytes", None)
+            if callable(parse_bytes):
+                logger.debug("使用 parse_bytes 入口解析 ext=%s name=%s", ext, effective_name)
+                data = Path(source_path).read_bytes()
+                # ★ B 的签名是位置参数 `(data, file_name, *, max_bytes)`，
+                #   实测确认 file_name 是**位置参数**而非关键字参数。
+                return parse_bytes(data, effective_name)
 
-        # 入口 3：完全没有可用入口
+        # ---- 入口 2：parse_file(path) ----
+        if "parse_file" in self._entries:
+            parse_file = getattr(self._parser, "parse_file", None)
+            if callable(parse_file):
+                logger.debug("使用 parse_file 入口解析 ext=%s", ext)
+                return parse_file(source_path)
+
+        # ---- 入口 3：parse(path, ...) ----
+        if "parse" in self._entries:
+            parse = getattr(self._parser, "parse", None)
+            if callable(parse):
+                logger.debug("使用 parse 入口解析 ext=%s", ext)
+                try:
+                    return parse(source_path, ext=ext)
+                except TypeError:
+                    # B 的 parse 可能不接受 ext 关键字（**kwargs 形式）
+                    return parse(source_path)
+
+        # ---- 所有入口都不可用 ----
         raise ParserUnavailableError(
-            "解析器未提供 parse_file 或 parse 入口",
-            details={"type": type(self._parser).__name__},
+            "解析器未提供 parse_bytes / parse_file / parse 任一入口",
+            details={
+                "type": type(self._parser).__name__,
+                "entries": list(self._entries),
+            },
         )
 
 

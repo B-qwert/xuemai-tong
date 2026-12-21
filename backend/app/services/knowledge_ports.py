@@ -113,8 +113,8 @@ class CitationSnapshot:
     Attributes:
         citation_id: 引用 ID。
         citation_index: 引用编号（对应答案中的 `[n]`）。
-        document_id: 文档 ID。
-        version_id: 版本 ID。
+        document_id: 文档 ID（★ 可空：文档被硬删除后外键置 NULL）。
+        version_id: 版本 ID（★ 可空：同上，快照仍可展示）。
         chunk_id: 块 ID（可能已失效）。
         document_title: 文档标题快照。
         semester_name: 学期名快照。
@@ -126,12 +126,22 @@ class CitationSnapshot:
         is_valid: 证据是否仍有效。
         file_available: 原始文件是否仍可访问。
         semantic_support: 语义支持状态（★ 恒为 `not_checked`）。
+
+    ★ 阶段六集成修复（类型注解必须与数据库一致）：
+      `citations.document_id` 与 `citations.version_id` 的外键都是
+      `ON DELETE SET NULL`（见 `app/models/citation.py`，迁移 `r3` 明确改为 SET NULL）。
+      因此这两个字段在数据库层面**可以为 NULL**。
+      原注解写成不可空 `str`，与数据库约束矛盾：
+        - 静态检查无法发现"硬删除后取值为 None"的路径；
+        - 引用快照在文档被物理删除后仍要能展示（这正是快照存在的意义），
+          此时 `document_id` / `version_id` 必为 None。
+      故改为 `str | None`，与 `chunk_id` 保持一致。
     """
 
     citation_id: str
     citation_index: int
-    document_id: str
-    version_id: str
+    document_id: str | None
+    version_id: str | None
     chunk_id: str | None
     document_title: str
     semester_name: str | None

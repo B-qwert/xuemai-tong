@@ -308,38 +308,51 @@ def _module_exists(module_name: str) -> bool:
 
 
 def get_parser_adapter() -> DocumentParserPort:
-    """获取当前生效的解析器适配器。
+    """获取当前生效的解析器适配器（接队员 B 的**真实**解析模块）。
 
-    解析顺序：
-    1. 若 `app.parsers.registry` 提供了 `get_parser()`，使用它（队员 B 完成后自动生效）。
-    2. 否则返回 `NullParserAdapter`（明确未实现）。
+    ★ 阶段六集成修复（原实现与实际 B 接口不符）：
 
-    ★ 阶段六修复（原实现的 3 个缺陷）：
+      原实现假设 B 的 `app.parsers.registry` 提供 `get_parser()` 工厂函数，
+      但 B 的**实际公开接口**是三个模块级函数：
 
-      **缺陷 1**：原实现把所有 `get_parser()` 异常都降级为 `NullParserAdapter`，
-      导致"B 的模块存在但依赖缺失"被误报为"模块未实现"（501），
-      排查方向被误导。
-      **修复**：用 `_module_exists()` 先判断模块文件是否存在。
-      - 不存在 → `NullParserAdapter`（501，正确语义）
-      - 存在但导入失败 → `ParserInitializationError`（500，暴露真实原因）
+        - `parse_bytes(data: bytes, file_name: str, *, max_bytes=...) -> ParsedDocument`
+        - `parse_file(path: str | Path, *, max_bytes=..., encoding=None) -> ParsedDocument`
+        - `parse(path, **kwargs)`（`parse_file` 的别名）
 
-      **缺陷 2**：原实现不校验 `get_parser()` 的返回值。
-      **修复**：`None` 或不满足协议 → `ParserInitializationError`。
+      B **没有** `get_parser`，也**没有** `BaseParser` 继承体系可供 A 复用。
+      原实现因此必然抛 `ParserInitializationError`，导致真实解析永远不可用。
 
-      **缺陷 3**：原实现 `except Exception` 吞掉一切。
-      **修复**：`get_parser()` 内部异常 → `ParserInitializationError`，
-      并保留 `from exc` 便于日志追溯（但**不**把原始堆栈返回给客户端）。
+      **修复**：直接按 B 的真实入口构造 `BParserAdapter`（`parser_adapter.py`），
+      不再要求 B 提供 A 期望的工厂函数——**不强迫 B 改写自己的公开接口**。
+
+    ★ 异常分级（保持原有语义，不退化）：
+
+      | 情况 | 结果 | HTTP |
+      | --- | --- | --- |
+      | 模块不存在（B 未合入） | `NullParserAdapter` | 501 |
+      | 模块存在但导入失败（依赖缺失） | `ParserInitializationError` | 500 |
+      | 模块存在但三个入口都缺失 | `ParserInitializationError` | 500 |
+
+    ★ 真实模块存在时**绝不**静默退回 `NullParserAdapter`：
+      否则"解析能力未就绪"会被误报为"B 尚未实现"，掩盖真实故障。
     """
     module_name = "app.parsers.registry"
 
-    # 第一步：模块文件是否存在？不存在 = B 尚未接入，属正常状态。
+    # 第一步：模块文件是否存在？不存在 = B 尚未合入，属正常状态。
     if not _module_exists(module_name):
         logger.debug("解析器模块 %s 不存在，使用未实现占位", module_name)
         return NullParserAdapter()
 
     # 第二步：模块存在，导入。此处失败是**真实故障**，必须暴露。
+    #
+    # ★ 用 `importlib.import_module` 而非 `from app.parsers import registry`：
+    #   后者会走"包属性访问"路径，在 `app.parsers` 已被导入时**不经过**
+    #   `sys.modules` 查找，导致测试无法通过替换 `sys.modules` 注入故障，
+    #   也让"模块导入失败"这一分支在生产中难以被可靠捕获。
+    import importlib
+
     try:
-        from app.parsers.registry import get_parser  # type: ignore[import-not-found]
+        registry_module = importlib.import_module(module_name)
     except ImportError as exc:
         # 模块文件在，但内部 import 失败（依赖缺失 / 循环导入）
         logger.exception("解析器模块存在但导入失败（可能是依赖缺失）")
@@ -355,42 +368,54 @@ def get_parser_adapter() -> DocumentParserPort:
             details={"module": module_name, "reason": "load_error"},
         ) from exc
 
-    if not callable(get_parser):
-        logger.error("解析器模块 %s 未提供可调用的 get_parser", module_name)
+    # 第三步：按 B 的真实公开接口选择入口。
+    #   ★ 优先 `parse_bytes`：内容寻址存储的文件**没有扩展名**，
+    #     必须显式传入原始文件名，否则无法判定格式（见集成报告"无扩展名解析"）。
+    #   ★ 其次 `parse_file`（依赖路径名推断格式，仅适用于有扩展名的路径）。
+    #   ★ 再次 `parse`（parse_file 的别名）。
+    entry_names = ("parse_bytes", "parse_file", "parse")
+    available = [name for name in entry_names if callable(getattr(registry_module, name, None))]
+    if not available:
+        logger.error("解析器模块 %s 未提供任何可用解析入口", module_name)
         raise ParserInitializationError(
-            "文档解析模块接口不完整（缺少 get_parser）",
-            details={"module": module_name, "reason": "missing_get_parser"},
+            "文档解析模块接口不完整（缺少 parse_bytes / parse_file / parse）",
+            details={
+                "module": module_name,
+                "reason": "missing_parse_entry",
+                "expected": list(entry_names),
+            },
         )
 
-    # 第三步：调用工厂。失败同样是真实故障。
-    try:
-        parser = get_parser()
-    except Exception as exc:
-        logger.exception("解析器注册表初始化失败")
-        raise ParserInitializationError(
-            "文档解析模块初始化失败",
-            details={"module": module_name, "reason": "factory_error"},
-        ) from exc
+    # 第四步：构造适配器（延迟导入避免循环依赖）。
+    from app.services.parser_adapter import BParserAdapter
 
-    # 第四步：校验返回值（★ 原实现缺失）。
-    if parser is None:
-        logger.error("解析器注册表返回 None")
+    parser_version = getattr(registry_module, "PARSER_VERSION", None) or "b-registry"
+    adapter = BParserAdapter(
+        registry_module,
+        fallback_version=str(parser_version),
+        entries=tuple(available),
+    )
+
+    # 第五步：校验构造结果（★ 不静默退回占位）。
+    if adapter is None:
+        logger.error("解析器适配器构造返回 None")
         raise ParserInitializationError(
             "文档解析模块未返回解析器实例",
             details={"module": module_name, "reason": "returned_none"},
         )
-    if not isinstance(parser, DocumentParserPort):
-        logger.error("解析器注册表返回的对象不满足 DocumentParserPort 协议")
+    if not isinstance(adapter, DocumentParserPort):
+        logger.error("解析器适配器不满足 DocumentParserPort 协议")
         raise ParserInitializationError(
             "文档解析模块返回的对象不满足接口约定",
             details={
                 "module": module_name,
                 "reason": "protocol_mismatch",
-                "type": type(parser).__name__,
+                "type": type(adapter).__name__,
             },
         )
 
-    return parser
+    logger.debug("解析器适配器就绪：entries=%s version=%s", available, parser_version)
+    return adapter
 
 
 __all__ = [

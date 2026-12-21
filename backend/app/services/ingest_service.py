@@ -49,18 +49,23 @@ from app.core import constants as C
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.models import Chunk, Document, DocumentVersion
-from app.services.parser_adapter import normalize_ext, wrap
+from app.services.parser_adapter import adapt_document, normalize_ext
 from app.services.parsing_port import (
     ParsedDocument,
     ParsedParagraph,
     ParserInitializationError,
     ParserUnavailableError,
-    get_parser_adapter,
 )
 from app.utils.files import resolve_storage_path
 from app.utils.ids import make_chunk_id
 
 logger = get_logger(__name__)
+
+#: 解析模块路径（队员 B 负责）
+PARSER_MODULE = "app.parsers.registry"
+
+#: 清洗模块路径（队员 B 负责）
+CLEANER_MODULE = "app.parsers.cleaner"
 
 #: 分块模块路径（队员 B 负责）
 CHUNKER_MODULE = "app.rag.chunking.chunker"
@@ -152,6 +157,12 @@ class _RawChunk:
     chunk_type: str
     content: str
     parent_local_index: int | None = None
+    #: B 的原始块 ID（形如 `{version_id}_{index:05d}_{type}`）。
+    #: ★ 阶段六集成新增：B 的 `Chunk` 自带确定性 `chunk_id`，
+    #:   直接沿用可保证"同一 version 重复入库得到相同 ID"（幂等性）。
+    chunk_id: str | None = None
+    #: B 的父块 `chunk_id`（子块指向父块）；A 用它反查父块的 index。
+    parent_id: str | None = None
     page_start: int | None = None
     page_end: int | None = None
     para_start: int | None = None
@@ -187,6 +198,48 @@ def _as_str(value: object) -> str | None:
         return None
     text = str(value).strip()
     return text or None
+
+
+def _module_exists(module_name: str) -> bool:
+    """模块文件是否存在（不触发导入副作用）。
+
+    ★ 与 `parsing_port._module_exists` 语义一致，但本模块内独立实现，
+      避免跨模块依赖私有符号。
+    """
+    import importlib.util
+
+    try:
+        return importlib.util.find_spec(module_name) is not None
+    except (ImportError, AttributeError, ValueError):
+        return False
+
+
+def _original_file_name(version: object) -> str:
+    """取版本的**原始文件名**，供解析器判定格式。
+
+    ★ 为什么不能用 `file_path`：
+      存储路径是内容寻址的 `documents/{sha[:2]}/{sha}.{ext}`，
+      其 `name` 形如 `cfa3189e...ec6`（或带扩展名的 SHA），
+      **不是用户上传时的真实文件名**。B 的 `detect_file_type` 依赖扩展名，
+      用存储名会失败或误判。
+
+    ★ 兜底顺序：
+      1. `version.file_name`（上传时经 `sanitize_filename` 清洗的原始名）
+      2. 用 `file_ext` 合成一个合法名字（保证至少能判定格式）
+      3. `"unknown"`（交由 B 抛明确错误，不静默伪造）
+    """
+    name = _as_str(_get(version, "file_name"))
+    if name:
+        return name
+
+    ext = _as_str(_get(version, "file_ext"))
+    if ext:
+        # 合成占位名：仅用于格式判定，不代表真实上传名。
+        logger.warning("版本缺少原始文件名，使用扩展名合成占位名 ext=%s", ext)
+        return f"unnamed.{ext}"
+
+    logger.error("版本既无原始文件名也无扩展名，解析将失败")
+    return "unknown"
 
 
 def chunker_available() -> bool:
@@ -232,13 +285,27 @@ def _load_chunker() -> tuple[Any, str]:
 def _extract_chunks(raw_result: object) -> list[_RawChunk]:
     """把 B 的分块返回值转成 `_RawChunk` 列表。
 
-    ★ 兼容两种返回形态：
-      - 直接返回块列表
-      - 返回含 `chunks` 属性的结果对象
+    ★ 兼容三种返回形态（按实际 B 实现优先）：
+
+      1. **`ChunkResult(parents=[...], children=[...])`** —— B 的真实形态。
+         两个列表**分开存放**，父块在前、子块在后，需合并成一个列表，
+         并让子块通过 `parent_id` 关联到父块。
+      2. 含 `chunks` 属性的结果对象（旧假设）。
+      3. 直接的块列表 / 元组。
 
     Raises:
         ParserInitializationError: 返回值结构无法识别。
     """
+    # ---- 形态 1：B 的 ChunkResult(parents, children) ----
+    parents = _get(raw_result, "parents")
+    children = _get(raw_result, "children")
+    if isinstance(parents, (list, tuple)) or isinstance(children, (list, tuple)):
+        merged: list[object] = []
+        merged.extend(parents if isinstance(parents, (list, tuple)) else [])
+        merged.extend(children if isinstance(children, (list, tuple)) else [])
+        return _build_raw_chunks(merged)
+
+    # ---- 形态 2/3：chunks 字段 或 直接列表 ----
     items = raw_result
     if not isinstance(items, (list, tuple)):
         maybe = _get(raw_result, "chunks")
@@ -246,10 +313,15 @@ def _extract_chunks(raw_result: object) -> list[_RawChunk]:
             items = maybe
         else:
             raise ParserInitializationError(
-                "分块结果不是列表，也未提供 chunks 字段",
+                "分块结果既非列表，也无 parents/children/chunks 字段",
                 details={"type": type(raw_result).__name__},
             )
 
+    return _build_raw_chunks(list(items))
+
+
+def _build_raw_chunks(items: list[object]) -> list[_RawChunk]:
+    """把块对象列表转成 `_RawChunk` 列表（纯字段映射）。"""
     chunks: list[_RawChunk] = []
     for position, item in enumerate(items):
         content = _as_str(_get(item, "content")) or _as_str(_get(item, "text")) or ""
@@ -261,9 +333,15 @@ def _extract_chunks(raw_result: object) -> list[_RawChunk]:
         if index is None:
             index = position
 
+        # ★ B 的 Chunk 用 `chunk_id` + `parent_id`（父块的 chunk_id）；
+        #   A 的 `_RawChunk` 用 `parent_local_index`（父块的 chunk_index）。
+        #   这里优先读 B 的 `parent_id`，由持久化层按 chunk_id 反查 index。
         parent_local = _as_int(_get(item, "parent_local_index"))
         if parent_local is None:
             parent_local = _as_int(_get(item, "parent_index"))
+
+        parent_id = _as_str(_get(item, "parent_id"))
+        chunk_id = _as_str(_get(item, "chunk_id"))
 
         extra = _get(item, "extra")
         chunks.append(
@@ -272,6 +350,8 @@ def _extract_chunks(raw_result: object) -> list[_RawChunk]:
                 chunk_type=chunk_type,
                 content=content,
                 parent_local_index=parent_local,
+                parent_id=parent_id,
+                chunk_id=chunk_id,
                 page_start=_as_int(_get(item, "page_start")),
                 page_end=_as_int(_get(item, "page_end")),
                 para_start=_as_int(_get(item, "para_start")),
@@ -285,8 +365,12 @@ def _extract_chunks(raw_result: object) -> list[_RawChunk]:
     return chunks
 
 
-def _invoke_chunker(module: Any, document: ParsedDocument, *, version_id: str) -> list[_RawChunk]:
+def _invoke_chunker(module: Any, document: Any, *, version_id: str) -> list[_RawChunk]:
     """按优先级调用 B 的分块入口。
+
+    ★ `document` 必须是 **B 的原生** `ParsedDocument`：
+      B 的 `chunk_document` 读 `paragraph.page` / `paragraph.section`，
+      传入 A 的端口结构（`page_no`/`section_path`）会抛 `AttributeError`。
 
     Raises:
         ParserUnavailableError: 无可用入口。
@@ -327,25 +411,118 @@ def _invoke_chunker(module: Any, document: ParsedDocument, *, version_id: str) -
     )
 
 
-def _clean(document: ParsedDocument) -> ParsedDocument:
-    """调用 B 的清洗（若可用），否则原样返回。
+def _load_parser_module() -> Any:
+    """加载队员 B 的真实解析模块。
 
-    ★ 清洗是可选的：B 的 `clean_document` 不存在时，说明解析结果已足够干净，
-      直接用解析结果，不伪造清洗步骤。
-
-    Returns:
-        清洗后的文档（可能与输入相同）。
+    Raises:
+        ParserUnavailableError: 模块不存在（B 未合入）。
+        ParserInitializationError: 模块存在但导入失败。
     """
-    try:
-        import importlib
+    import importlib
 
-        module = importlib.import_module("app.parsers.cleaner")
-    except (ImportError, AttributeError):
-        logger.debug("清洗模块不可用，使用解析原始结果")
+    if not _module_exists(PARSER_MODULE):
+        raise ParserUnavailableError(
+            "文档解析模块尚未就绪",
+            details={"module": PARSER_MODULE},
+        )
+    try:
+        return importlib.import_module(PARSER_MODULE)
+    except Exception as exc:
+        logger.exception("解析模块存在但导入失败")
+        raise ParserInitializationError(
+            "文档解析模块加载失败",
+            details={"module": PARSER_MODULE, "reason": "import_error"},
+        ) from exc
+
+
+def _parse_native(
+    module: Any,
+    source_path: Path,
+    *,
+    ext: str,
+    file_name: str,
+) -> Any:
+    """调用 B 的解析入口，返回 **B 的原生** `ParsedDocument`。
+
+    ★ 为什么不用 A 的适配器：
+      A 的 `BParserAdapter.parse()` 会立即把结果转成 A 的端口结构
+      （`page` → `page_no`、`section` → `section_path`）。
+      而 B 的 `clean_document` 和 `chunk_document` 读的是**原生字段名**
+      （`paragraph.page` / `paragraph.section`），
+      在中间插入适配会导致 `AttributeError`。
+      因此解析→清洗→分块**全程使用 B 的原生结构**，最后再统一适配。
+
+    ★ 入口优先级：`parse_bytes`（可显式传文件名，支持无扩展名路径）
+      → `parse_file` → `parse`。
+
+    Raises:
+        ParserUnavailableError: 三个入口都不可用。
+        ParserInitializationError: 入口调用抛非解析类异常。
+    """
+    # 入口 1：parse_bytes(data, file_name) —— 支持无扩展名内容寻址路径
+    parse_bytes = getattr(module, "parse_bytes", None)
+    if callable(parse_bytes):
+        data = Path(source_path).read_bytes()
+        # ★ B 的真实签名：`parse_bytes(data, file_name, *, max_bytes=...)`
+        #   `file_name` 是**位置参数**，实测确认。
+        return parse_bytes(data, file_name)
+
+    # 入口 2：parse_file(path)
+    parse_file = getattr(module, "parse_file", None)
+    if callable(parse_file):
+        return parse_file(source_path)
+
+    # 入口 3：parse(path, **kwargs)
+    parse = getattr(module, "parse", None)
+    if callable(parse):
+        return parse(source_path)
+
+    raise ParserUnavailableError(
+        "解析模块未提供 parse_bytes / parse_file / parse 任一入口",
+        details={"module": PARSER_MODULE},
+    )
+
+
+def _parser_version(module: Any, native_doc: Any) -> str:
+    """解析器版本标识（用于 reindex 判定）。"""
+    version = _as_str(getattr(module, "PARSER_VERSION", None))
+    if version:
+        return version
+    # B 的 ParsedDocument 没有 parser_version 字段，退化为模块名标识。
+    file_type = _as_str(getattr(native_doc, "file_type", None)) or "unknown"
+    return f"b-parser-{file_type}"
+
+
+def _clean_native(document: Any) -> Any:
+    """用 B 的清洗器处理 **B 的原生** 文档，返回原生文档。
+
+    ★ 输入输出都是 B 的 `ParsedDocument`，**不经过 A 的端口结构**。
+
+    ★ 异常分级（不静默吞真实故障）：
+      | 情况 | 行为 |
+      | --- | --- |
+      | 清洗模块不存在 | 原样返回（清洗确实可选） |
+      | 模块存在但导入失败 | 抛 `ParserInitializationError` |
+      | 无 `clean_document` | 原样返回（接口可选） |
+      | 执行抛异常 | 抛 `ParserInitializationError` |
+
+    Raises:
+        ParserInitializationError: 清洗模块存在但导入或执行失败。
+    """
+    import importlib
+
+    if not _module_exists(CLEANER_MODULE):
+        logger.debug("清洗模块 %s 不存在，跳过清洗", CLEANER_MODULE)
         return document
-    except Exception:
-        logger.exception("清洗模块存在但导入失败，降级为使用解析原始结果")
-        return document
+
+    try:
+        module = importlib.import_module(CLEANER_MODULE)
+    except Exception as exc:
+        logger.exception("清洗模块存在但导入失败")
+        raise ParserInitializationError(
+            "文本清洗模块加载失败",
+            details={"module": CLEANER_MODULE, "reason": "import_error"},
+        ) from exc
 
     clean_document = getattr(module, "clean_document", None)
     if not callable(clean_document):
@@ -353,16 +530,23 @@ def _clean(document: ParsedDocument) -> ParsedDocument:
 
     try:
         cleaned = clean_document(document)
-    except Exception:
-        logger.exception("清洗执行失败，降级为使用解析原始结果")
-        return document
+    except Exception as exc:
+        logger.exception("清洗执行失败")
+        raise ParserInitializationError(
+            "文本清洗执行失败",
+            details={"module": CLEANER_MODULE, "reason": "clean_error"},
+        ) from exc
 
-    # B 的清洗结果可能包一层：{document, stats, paragraph_results}
+    # B 返回 `CleanedDocument(document=..., stats=..., paragraph_results=...)`
     inner = _get(cleaned, "document")
     if inner is not None and _get(inner, "paragraphs") is not None:
-        from app.services.parser_adapter import adapt_document
+        return inner
 
-        return adapt_document(inner).document
+    # 若 B 直接返回 ParsedDocument（未来变更），也接受
+    if _get(cleaned, "paragraphs") is not None:
+        return cleaned
+
+    logger.warning("清洗结果结构无法识别，使用解析原始文档")
     return document
 
 
@@ -371,7 +555,20 @@ def _compute_offsets(document: ParsedDocument) -> list[ParsedParagraph]:
 
     ★ 用途：`chunks.char_offset_start/end` 需要全文偏移做引用高亮。
       B 的 `char_offset_*` 是**段内**偏移（见项目决策），不能直接当全文偏移用。
-      这里按 `full_text` 的拼接口径（段落间单个换行）重新计算。
+
+    ★ 阶段六集成修复（坐标系必须与 `full_text` 一致）：
+      B 的 `ParsedDocument.text` 用 **`"\\n\\n"`（两个换行）** 拼接段落：
+
+          @property
+          def text(self) -> str:
+              return "\\n\\n".join(p.text for p in self.paragraphs)
+
+      原实现按 **单个换行（+1）** 累加，导致：
+        - 每多一个段落，偏移就比真实位置**少 1 个字符**
+        - 第 N 段的位置误差 = N-1 字符
+        - 引用高亮会指向错误的原文位置（越靠后偏得越多）
+
+      因此这里必须用 `\\n\\n`（+2）累加，与 `full_text` 完全一致。
 
     若 B 已提供全文偏移（`extra["char_offset_scope"] == "document"`），则保留。
     """
@@ -379,18 +576,21 @@ def _compute_offsets(document: ParsedDocument) -> list[ParsedParagraph]:
     cursor = 0
     from dataclasses import replace
 
+    # ★ 与 B 的 ParsedDocument.text 保持一致：段落间两个换行。
+    separator_len = 2
+
     for paragraph in document.paragraphs:
         scope = paragraph.extra.get("char_offset_scope") if paragraph.extra else None
         if scope == "document" and paragraph.char_offset_start is not None:
             computed.append(paragraph)
-            cursor += len(paragraph.text) + 1
+            cursor += len(paragraph.text) + separator_len
             continue
         start = cursor
         end = start + len(paragraph.text)
         computed.append(
             replace(paragraph, char_offset_start=start, char_offset_end=end),
         )
-        cursor = end + 1  # 段落间单个换行
+        cursor = end + separator_len  # 段落间两个换行（与 B 的 text 一致）
     return computed
 
 
@@ -426,6 +626,9 @@ def _persist_chunks(
 
     # 第一遍：写入父块，记录 local_index → chunk_id 映射
     parent_ids: dict[int, str] = {}
+    # ★ 阶段六集成新增：B 的子块用 `parent_id`（父块的 chunk_id）关联，
+    #   而非 A 旧假设的 `parent_local_index`。建立 chunk_id → chunk_id 映射以便反查。
+    parent_by_chunk_id: dict[str, str] = {}
     parent_count = 0
     child_count = 0
     pending_children: list[_RawChunk] = []
@@ -434,14 +637,16 @@ def _persist_chunks(
         if raw.chunk_type != "parent":
             pending_children.append(raw)
             continue
-        chunk_id = make_chunk_id(version.id, raw.chunk_index, "parent")
+        # ★ 优先沿用 B 生成的确定性 chunk_id（保证跨重复入库一致）；
+        #   缺失时才本地生成（两者算法一致：`{version_id}_{index:05d}_{type}`）。
+        chunk_id = raw.chunk_id or make_chunk_id(version.id, raw.index, "parent")
         session.add(
             Chunk(
                 id=chunk_id,
                 user_id=user_id,
                 version_id=version.id,
                 parent_id=None,
-                chunk_index=raw.chunk_index,
+                chunk_index=raw.index,
                 chunk_type="parent",
                 content=raw.content,
                 char_count=len(raw.content),
@@ -458,6 +663,8 @@ def _persist_chunks(
         parent_ids[position] = chunk_id
         if raw.index not in parent_ids:
             parent_ids[raw.index] = chunk_id
+        if raw.chunk_id:
+            parent_by_chunk_id[raw.chunk_id] = chunk_id
         parent_count += 1
 
     session.flush()
@@ -465,24 +672,30 @@ def _persist_chunks(
     # 第二遍：写入子块，解析 parent_id
     for raw in pending_children:
         parent_id: str | None = None
-        if raw.parent_local_index is not None:
+        # ★ 路径 1（B 的真实形态）：`parent_id` 直接就是父块的 chunk_id
+        if raw.parent_id is not None:
+            parent_id = parent_by_chunk_id.get(raw.parent_id) or (
+                raw.parent_id if raw.parent_id in parent_by_chunk_id.values() else None
+            )
+        # ★ 路径 2（旧假设）：用父块的局部 index 反查
+        if parent_id is None and raw.parent_local_index is not None:
             parent_id = parent_ids.get(raw.parent_local_index)
         if parent_id is None:
             # 没有父块引用：退化为"父块自持"——把子块也存为 parent 类型
             # 这样不会违反 ck_chunks_parent_consistency（child 必须非 NULL）
             logger.warning(
                 "子块缺少可解析的父块引用，降级为独立块 index=%s version=%s",
-                raw.chunk_index,
+                raw.index,
                 version.id,
             )
-            chunk_id = make_chunk_id(version.id, raw.chunk_index, "parent")
+            chunk_id = make_chunk_id(version.id, raw.index, "parent")
             session.add(
                 Chunk(
                     id=chunk_id,
                     user_id=user_id,
                     version_id=version.id,
                     parent_id=None,
-                    chunk_index=raw.chunk_index,
+                    chunk_index=raw.index,
                     chunk_type="parent",
                     content=raw.content,
                     char_count=len(raw.content),
@@ -499,14 +712,14 @@ def _persist_chunks(
             parent_count += 1
             continue
 
-        chunk_id = make_chunk_id(version.id, raw.chunk_index, "child")
+        chunk_id = make_chunk_id(version.id, raw.index, "child")
         session.add(
             Chunk(
                 id=chunk_id,
                 user_id=user_id,
                 version_id=version.id,
                 parent_id=parent_id,
-                chunk_index=raw.chunk_index,
+                chunk_index=raw.index,
                 chunk_type="child",
                 content=raw.content,
                 char_count=len(raw.content),
@@ -585,17 +798,34 @@ def run_pipeline(
 
     ext = normalize_ext(version.file_ext)
 
-    # 2) 解析
-    adapter = wrap(get_parser_adapter())
-    parsed = adapter.parse(source_path, ext=ext)
-    parser_version = getattr(adapter, "version", "unknown")
+    # 2) 解析 + 3) 清洗 + 4) 分块
+    #
+    # ★ 阶段六集成修复（关键：**不能**在 B 的原生结构之间插入 A 的规范化结构）
+    #
+    #   原实现流程：
+    #     B.parse_bytes → **A.adapt_document（字段改名 page→page_no）** → B.clean_document
+    #   这会在 B 的两个原生环节之间插入一次字段重命名，导致：
+    #     `AttributeError: 'ParsedParagraph' object has no attribute 'page'`
+    #   （B 的 cleaner 读 `paragraph.page`，而 A 的端口结构只有 `page_no`）
+    #
+    #   正确流程：
+    #     B.parse_bytes → B.clean_document → B.chunk_document
+    #   即**全程使用 B 的原生结构**，A 只在**最后持久化时**做一次适配。
+    #   这样 B 的字段命名在其内部保持一致，A 的规范化只作用于最终落库。
+    file_name = _original_file_name(version)
+    parser_module = _load_parser_module()
+    native_doc = _parse_native(parser_module, source_path, ext=ext, file_name=file_name)
+    parser_version = _parser_version(parser_module, native_doc)
 
-    # 3) 清洗（可选）
-    cleaned = _clean(parsed)
-    cleaned_paragraphs = _compute_offsets(cleaned)
+    # 3) 清洗（B 原生结构进出）
+    native_doc = _clean_native(native_doc)
+
+    # 适配为端口结构（此后使用 A 的规范字段）
+    parsed = adapt_document(native_doc, parser_version=parser_version).document
+    cleaned_paragraphs = _compute_offsets(parsed)
     from dataclasses import replace as _replace
 
-    cleaned = _replace(cleaned, paragraphs=cleaned_paragraphs)
+    cleaned = _replace(parsed, paragraphs=cleaned_paragraphs)
 
     if cleaned.is_empty:
         from app.core.exceptions import NoTextLayerError
@@ -605,9 +835,11 @@ def run_pipeline(
             details={"version_id": version.id, "ext": ext},
         )
 
-    # 4) 分块（唯一实现来自 B）
+    # 4) 分块（唯一实现来自 B，**输入必须是 B 的原生结构**）
+    #   ★ B 的 `chunk_document` 读 `paragraph.page` / `paragraph.section`，
+    #     传入 A 的端口结构（`page_no`/`section_path`）会同样失败。
     chunker_module, chunker_version = _load_chunker()
-    raw_chunks = _invoke_chunker(chunker_module, cleaned, version_id=version.id)
+    raw_chunks = _invoke_chunker(chunker_module, native_doc, version_id=version.id)
     if not raw_chunks:
         raise ParserInitializationError(
             "分块结果为空，无法完成入库",

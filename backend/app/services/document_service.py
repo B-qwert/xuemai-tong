@@ -320,9 +320,17 @@ def get_document(session: Session, *, user_id: str, document_id: str) -> Documen
     """文档详情（含全部版本）。
 
     Raises:
-        DocumentNotFoundError: 不存在或不属于当前用户。
+        DocumentNotFoundError: 不存在、不属于当前用户，**或已被软删除**。
+
+    ★ 阶段六集成修复：
+      原实现调用 `_get_owned_document()` 时用了默认的 `include_deleted=True`，
+      导致**软删除后的资料仍能通过 `GET /documents/{id}` 读取**。
+      这与"软删除后不可见"的语义冲突（删除接口返回 204，但详情仍 200）。
+      列表接口已正确过滤 `deleted_at`，详情接口必须保持一致。
     """
-    document = _get_owned_document(session, user_id=user_id, document_id=document_id)
+    document = _get_owned_document(
+        session, user_id=user_id, document_id=document_id, include_deleted=False
+    )
     course_name, semester_id, semester_name = _context_for_courses(
         session, [document.course_id]
     ).get(document.course_id, (None, None, None))
@@ -375,8 +383,13 @@ def get_document(session: Session, *, user_id: str, document_id: str) -> Documen
 def list_versions(
     session: Session, *, user_id: str, document_id: str, page: int, page_size: int
 ) -> VersionPage:
-    """版本分页列表（按 version_no 倒序）。"""
-    document = _get_owned_document(session, user_id=user_id, document_id=document_id)
+    """版本分页列表（按 version_no 倒序）。
+
+    ★ 已软删除的资料不返回版本（与详情/列表语义一致）。
+    """
+    document = _get_owned_document(
+        session, user_id=user_id, document_id=document_id, include_deleted=False
+    )
     total = (
         session.scalar(
             select(func.count(DocumentVersion.id)).where(DocumentVersion.document_id == document.id)
@@ -411,10 +424,12 @@ def list_chunks(
     """文本块分页列表。
 
     Raises:
-        DocumentNotFoundError: 文档不存在或不属于当前用户。
+        DocumentNotFoundError: 文档不存在、不属于当前用户，或已被软删除。
         VersionNotFoundError: 指定版本不属于该文档。
     """
-    document = _get_owned_document(session, user_id=user_id, document_id=document_id)
+    document = _get_owned_document(
+        session, user_id=user_id, document_id=document_id, include_deleted=False
+    )
 
     target_version_id = version_id or document.current_version_id
     if target_version_id is None:
@@ -704,11 +719,15 @@ def upload_version(
         上传响应（201）。
 
     Raises:
-        DocumentNotFoundError: 文档不存在或不属于当前用户。
+        DocumentNotFoundError: 文档不存在、不属于当前用户，或已被软删除。
         DuplicateFileError: 哈希与已有版本相同（409）。
         UnsupportedFormatError / FileTooLargeError / EmptyFileError: 见上传校验。
+
+    ★ 已软删除的资料不允许再追加新版本（否则"删除"形同虚设）。
     """
-    document = _get_owned_document(session, user_id=user_id, document_id=document_id)
+    document = _get_owned_document(
+        session, user_id=user_id, document_id=document_id, include_deleted=False
+    )
 
     stored = save_upload(
         stream=stream,
@@ -813,9 +832,13 @@ def update_document(
     """部分更新文档元数据。
 
     Raises:
-        DocumentNotFoundError: 不存在或不属于当前用户。
+        DocumentNotFoundError: 不存在、不属于当前用户，或已被软删除。
+
+    ★ 已软删除的资料不允许再改元数据（否则会出现"已删除但仍在被编辑"）。
     """
-    document = _get_owned_document(session, user_id=user_id, document_id=document_id)
+    document = _get_owned_document(
+        session, user_id=user_id, document_id=document_id, include_deleted=False
+    )
     provided = payload.model_fields_set
 
     if "title" in provided and payload.title is not None:
