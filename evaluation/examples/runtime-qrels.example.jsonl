@@ -1,0 +1,2 @@
+{"query_id":"q001","doc_id":"D01","file_id":"D01","logical_doc_id":"EXAMPLE-LOGICAL-DOC-0001","version_id":"EXAMPLE-FULL-VERSION-ID-0001","chunk_id":"EXAMPLE-FULL-CHUNK-ID-0001","grade":2,"evidence_quote":"示例证据文本，用于演示字段结构，不是真实证据。","para_index":12,"semester":"2024-2025-1","necessary":true}
+{"query_id":"q002","doc_id":"D02","file_id":"D02","logical_doc_id":"EXAMPLE-LOGICAL-DOC-0002","version_id":"EXAMPLE-FULL-VERSION-ID-0002","chunk_id":"EXAMPLE-FULL-CHUNK-ID-0002","grade":1,"evidence_quote":"另一条虚构示例文本。","para_index":9,"semester":"2024-2025-2","necessary":false}

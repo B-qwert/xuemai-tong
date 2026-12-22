@@ -1,0 +1,15 @@
+{
+  "ambiguous_count": 0,
+  "evidence_count": 71,
+  "manual_review_required_count": 0,
+  "matched_count": 71,
+  "runtime_verified_count": 0,
+  "scope_warning": "只验证阶段六参考分块，不是正式运行时 chunk 映射或真实向量检索实验",
+  "status_counts": {
+    "matched": 71
+  },
+  "unmatched_count": 0,
+  "verification_scope_counts": {
+    "stage6_reference": 71
+  }
+}

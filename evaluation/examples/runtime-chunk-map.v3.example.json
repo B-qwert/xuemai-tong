@@ -1,0 +1,67 @@
+{
+  "schema_version": "stage07-runtime-chunk-map-v3",
+  "provenance": "synthetic_fixture",
+  "exported_at": "2026-12-22T12:00:00+08:00",
+  "git_sha": "EXAMPLE-NOT-A-REAL-SHA",
+  "index_build_id": "EXAMPLE-NOT-A-REAL-BUILD",
+  "dataset_version": "v1-draft",
+  "_comment": "仅演示字段结构。所有 ID、文本和 SHA 均为示例，不能用于真实映射或实验。provenance=synthetic_fixture 明确表示这不是真实运行时导出。",
+  "documents": [
+    {
+      "file_id": "D01",
+      "logical_doc_id": "EXAMPLE-LOGICAL-DOC-01",
+      "file_sha256": "EXAMPLE-SHA-NOT-REAL",
+      "version_id": "EXAMPLE-VERSION-FULL-ID-0001",
+      "chunks": [
+        {
+          "chunk_id": "EXAMPLE-CHUNK-FULL-ID-0001",
+          "chunk_type": "child",
+          "content": "示例 chunk 文本；真实导出必须与索引内文本完全一致。",
+          "section": "示例章节",
+          "page_start": 1,
+          "page_end": 1,
+          "para_start": 0,
+          "para_end": 0,
+          "char_offset_start": 0,
+          "char_offset_end": 26
+        }
+      ]
+    },
+    {
+      "file_id": "D02",
+      "logical_doc_id": "EXAMPLE-LOGICAL-DOC-02",
+      "file_sha256": "EXAMPLE-SHA-NOT-REAL-02",
+      "version_id": "EXAMPLE-VERSION-FULL-ID-0002",
+      "chunks": [
+        {
+          "chunk_id": "EXAMPLE-CHUNK-FULL-ID-0002",
+          "chunk_type": "child",
+          "content": "另一份资料的示例 chunk。",
+          "section": "示例章节 2",
+          "page_start": 2,
+          "page_end": 2,
+          "para_start": 4,
+          "para_end": 4
+        }
+      ]
+    },
+    {
+      "file_id": "D03",
+      "logical_doc_id": "EXAMPLE-LOGICAL-DOC-02",
+      "file_sha256": "EXAMPLE-SHA-NOT-REAL-02",
+      "version_id": "EXAMPLE-VERSION-FULL-ID-0002",
+      "chunks": [
+        {
+          "chunk_id": "EXAMPLE-CHUNK-FULL-ID-0003",
+          "chunk_type": "child",
+          "content": "重复物理资料必须使用独立 file_id 与 chunk_id。",
+          "section": "示例章节 2",
+          "page_start": 2,
+          "page_end": 2,
+          "para_start": 4,
+          "para_end": 4
+        }
+      ]
+    }
+  ]
+}
