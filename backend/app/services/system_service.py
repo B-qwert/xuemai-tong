@@ -11,12 +11,16 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.models import (
+    AgentRun,
     ChatMessage,
     ChatSession,
     Chunk,
@@ -31,7 +35,9 @@ from app.models import (
 logger = get_logger(__name__)
 
 
-def build_stats(session: Session, *, user_id: str) -> dict[str, object]:
+def build_stats(
+    session: Session, *, user_id: str, vector_store: Any | None = None
+) -> dict[str, object]:
     """组装统计概览（所有计数均限定当前用户）。
 
     Args:
@@ -64,6 +70,29 @@ def build_stats(session: Session, *, user_id: str) -> dict[str, object]:
         ChatMessage.session_id.in_(select(ChatSession.id).where(ChatSession.user_id == user_id)),
     )
 
+    searchable_chunks = _count(
+        Chunk,
+        Chunk.user_id == user_id,
+        Chunk.chunk_type == "child",
+        Chunk.parent_id.is_not(None),
+        Chunk.version_id.in_(
+            select(DocumentVersion.id)
+            .join(Document, Document.id == DocumentVersion.document_id)
+            .join(Course, Course.id == Document.course_id)
+            .join(Semester, Semester.id == Course.semester_id)
+            .where(
+                DocumentVersion.user_id == user_id,
+                Document.user_id == user_id,
+                Course.user_id == user_id,
+                Semester.user_id == user_id,
+                Document.deleted_at.is_(None),
+                DocumentVersion.status == "ready",
+                DocumentVersion.chunk_count > 0,
+                Document.current_version_id == DocumentVersion.id,
+            )
+        ),
+    )
+
     documents_bytes = (
         session.scalar(
             select(func.coalesce(func.sum(DocumentVersion.file_size), 0)).where(
@@ -73,6 +102,37 @@ def build_stats(session: Session, *, user_id: str) -> dict[str, object]:
             )
         )
         or 0
+    )
+
+    vector_count: int | None
+    vector_status = "available"
+    try:
+        from app.rag.indexing.store import get_vector_store
+
+        store = vector_store or get_vector_store()
+        vector_count = int(store.count_records(where={"user_id": user_id}))
+    except Exception:
+        # Never report an invented zero when the physical store cannot be read.
+        logger.warning("系统统计：当前用户向量物理记录数不可用")
+        vector_count = None
+        vector_status = "unavailable"
+
+    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    next_day = today + timedelta(days=1)
+    start_iso = today.strftime("%Y-%m-%dT%H:%M:%SZ")
+    end_iso = next_day.strftime("%Y-%m-%dT%H:%M:%SZ")
+    today_runs = (
+        select(AgentRun.user_id, AgentRun.llm_call_count, AgentRun.total_tokens).where(
+            AgentRun.user_id == user_id,
+            AgentRun.created_at >= start_iso,
+            AgentRun.created_at < end_iso,
+        )
+    ).subquery()
+    recorded_calls = int(
+        session.scalar(select(func.coalesce(func.sum(today_runs.c.llm_call_count), 0))) or 0
+    )
+    recorded_tokens = int(
+        session.scalar(select(func.coalesce(func.sum(today_runs.c.total_tokens), 0))) or 0
     )
 
     return {
@@ -87,13 +147,23 @@ def build_stats(session: Session, *, user_id: str) -> dict[str, object]:
         "messages": messages,
         "storage": {
             "documents_bytes": int(documents_bytes),
-            # ★ 向量数由 Chroma 提供；本阶段未接入向量流水线，如实返回 0
-            "vector_count": 0,
+            # Physical records in Chroma filtered by trusted user metadata.
+            # "searchable_chunk_count" is the SQLite READY/current gate count.
+            "vector_count": vector_count,
+            "vector_records": vector_count,
+            "vector_count_status": vector_status,
+            "searchable_chunk_count": searchable_chunks,
         },
         "today": {
-            # ★ LLM 调用统计依赖 agent_runs；本阶段未接入智能体业务流，如实返回 0
-            "llm_calls": 0,
-            "total_tokens": 0,
+            # Recorded attempts include failed/retried/test-double runs, so this
+            # is NOT a real-billing count. Paid count has no trustworthy per-user
+            # ledger yet and is explicitly unavailable (null), never fabricated 0.
+            "llm_calls": recorded_calls,
+            "recorded_llm_calls": recorded_calls,
+            "total_tokens": recorded_tokens,
+            "actual_paid_calls": None,
+            "actual_paid_calls_status": "unavailable",
+            "actual_paid_calls_reason": "尚无按用户隔离的真实付费调用审计账本；AgentRun 包含离线/失败记录。",
         },
     }
 

@@ -68,6 +68,8 @@ ERR_TASK_CANCELED: Final[str] = "TASK_CANCELED"
 ERR_DOCUMENT_DELETED: Final[str] = "DOCUMENT_DELETED"
 ERR_UNSUPPORTED_FORMAT: Final[str] = "UNSUPPORTED_FORMAT"
 ERR_INTERNAL: Final[str] = "INTERNAL_ERROR"
+ERR_EMBEDDING_UNAVAILABLE: Final[str] = C.ERR_EMBEDDING_UNAVAILABLE
+ERR_VECTOR_STORE: Final[str] = C.ERR_VECTOR_STORE
 
 #: 面向用户的脱敏消息（★ 不含路径、密钥、堆栈）
 MSG_PARSE_FAILED: Final[str] = "文档解析失败，请检查文件是否完整"
@@ -279,6 +281,7 @@ class TaskWorker:
         """
         factory = get_session_factory()
         started = time.monotonic()
+        vector_write_attempted = False
 
         with factory() as session:
             try:
@@ -322,24 +325,125 @@ class TaskWorker:
                         self._fail_in_new_session(task, again[0], again[1])
                     return
 
+                # Stage-six chunks must be durably stored before an external
+                # embedding call. The version remains non-ready at this point.
+                task_service.update_progress(
+                    session,
+                    task_id=task.task_id,
+                    user_id=task.user_id,
+                    stage=C.TaskStage.EMBED,
+                    progress=60,
+                )
+                version = session.scalar(
+                    select(DocumentVersion).where(
+                        DocumentVersion.id == task.version_id,
+                        DocumentVersion.user_id == task.user_id,
+                    )
+                )
+                if version is not None and version.status in {
+                    item.value for item in C.IN_FLIGHT_VERSION_STATUSES
+                }:
+                    version.status = C.DocumentStatus.CHUNKING.value
+                session.commit()
+
+                # Stage-seven indexing uses the one existing embedding provider
+                # and Chroma adapter. No random/fallback vectors are generated.
+                from app.rag.indexing.service import VectorIndexError, index_version
+
+                verification = None
+                vector_write_attempted = True
+                try:
+                    verification = index_version(
+                        session,
+                        user_id=task.user_id,
+                        version_id=task.version_id,
+                        guard=lambda: self._index_guard(task),
+                    )
+                except VectorIndexError as exc:
+                    await_post = exc.code in {"TASK_CANCELED", "DOCUMENT_DELETED"}
+                    session.rollback()
+                    if await_post:
+                        # A guard can fire after one or more staged/published
+                        # batches were written; never leave those physical rows
+                        # behind. SQLite gate still excludes the non-READY
+                        # version if this best-effort cleanup itself fails.
+                        if vector_write_attempted:
+                            from app.rag.indexing.service import cleanup_version_vectors
+
+                            cleanup_version_vectors(
+                                version_id=task.version_id, user_id=task.user_id
+                            )
+                        if exc.code == "DOCUMENT_DELETED":
+                            self._safe_fail(task, ERR_DOCUMENT_DELETED, MSG_DOCUMENT_DELETED)
+                        else:
+                            logger.info(
+                                "任务在向量写入阶段被取消 task=%s version=%s",
+                                task.task_id,
+                                task.version_id,
+                            )
+                        return
+                    raise
+
+                # Post-check again after the final SQLite flush, before commit.
+                again = self._postcheck(session, task)
+                if again is not None:
+                    session.rollback()
+                    if vector_write_attempted:
+                        from app.rag.indexing.service import cleanup_version_vectors
+
+                        cleanup_version_vectors(version_id=task.version_id, user_id=task.user_id)
+                    if again[0] != ERR_TASK_CANCELED:
+                        self._fail_in_new_session(task, again[0], again[1])
+                    return
+
+                meta = result.to_meta()
+                if verification is not None:
+                    task_service.update_progress(
+                        session,
+                        task_id=task.task_id,
+                        user_id=task.user_id,
+                        stage=C.TaskStage.PERSIST,
+                        progress=95,
+                    )
+                    meta.update(
+                        {
+                            "embedding_done": True,
+                            "searchable": True,
+                            "embedding_dim": verification.dim,
+                            "vector_count": verification.vector_count,
+                        }
+                    )
+                else:
+                    # Stage-six compatibility: an older/mocked pipeline may
+                    # report chunk counts without persisted rows. Keep the
+                    # version chunking (never READY/searchable) and allow the
+                    # existing task success semantics; explicit reindex can
+                    # later rebuild an index when child rows exist.
+                    meta.update({"embedding_done": False, "searchable": False})
+
                 task_service.succeed_task(
                     session,
                     task_id=task.task_id,
                     user_id=task.user_id,
-                    meta=result.to_meta(),
+                    meta=meta,
                 )
                 session.commit()
                 self._executed += 1
                 logger.info(
-                    "任务完成 task=%s version=%s 用时=%.2fs 父块=%d 子块=%d（未嵌入）",
+                    "任务完成 task=%s version=%s 用时=%.2fs 父块=%d 子块=%d 已索引=%s",
                     task.task_id,
                     task.version_id,
                     time.monotonic() - started,
                     result.parent_count,
                     result.child_count,
+                    verification is not None,
                 )
             except Exception as exc:
                 session.rollback()
+                if vector_write_attempted:
+                    from app.rag.indexing.service import cleanup_version_vectors
+
+                    cleanup_version_vectors(version_id=task.version_id, user_id=task.user_id)
                 code, message = self._classify(exc)
                 # ★ 记录异常类型（不含消息正文，避免泄露路径/密钥），便于排查
                 logger.debug(
@@ -357,6 +461,34 @@ class TaskWorker:
                 )
                 self._fail_in_new_session(task, code, message)
                 self._failed += 1
+
+    def _index_guard(self, task: ClaimedTask) -> None:
+        """Fresh-session cancellation/deletion check around external vector IO."""
+        from app.rag.indexing.service import VectorIndexError
+
+        factory = get_session_factory()
+        with factory() as guard_session:
+            state = guard_session.scalar(
+                select(ProcessingTask.status).where(
+                    ProcessingTask.id == task.task_id,
+                    ProcessingTask.user_id == task.user_id,
+                    ProcessingTask.version_id == task.version_id,
+                )
+            )
+            if state != C.TaskStatus.RUNNING.value:
+                raise VectorIndexError("TASK_CANCELED", "任务已取消，索引终止")
+            row = guard_session.execute(
+                select(Document.deleted_at)
+                .select_from(DocumentVersion)
+                .join(Document, Document.id == DocumentVersion.document_id)
+                .where(
+                    DocumentVersion.id == task.version_id,
+                    DocumentVersion.user_id == task.user_id,
+                    Document.user_id == task.user_id,
+                )
+            ).first()
+            if row is None or row[0] is not None:
+                raise VectorIndexError("DOCUMENT_DELETED", "资料已删除，任务终止")
 
     def _precheck(self, session: Session, task: ClaimedTask) -> tuple[str, str] | None:
         """执行前校验。
@@ -432,10 +564,20 @@ class TaskWorker:
             NoTextLayerError,
             ParseError,
         )
+        from app.rag.indexing.service import VectorIndexError
         from app.services.parsing_port import (
             ParserInitializationError,
             ParserUnavailableError,
         )
+
+        if isinstance(exc, VectorIndexError):
+            if exc.code == "TASK_CANCELED":
+                return (ERR_TASK_CANCELED, "任务已取消")
+            if exc.code == "DOCUMENT_DELETED":
+                return (ERR_DOCUMENT_DELETED, MSG_DOCUMENT_DELETED)
+            if exc.code == "EMBEDDING_UNAVAILABLE":
+                return (ERR_EMBEDDING_UNAVAILABLE, "本地向量模型暂时不可用，请稍后重试")
+            return (ERR_VECTOR_STORE, "向量索引写入或校验失败，请重试")
 
         if isinstance(exc, ParserUnavailableError):
             return (ERR_PARSER_UNAVAILABLE, MSG_PARSER_UNAVAILABLE)

@@ -31,7 +31,9 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import logging
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -81,6 +83,15 @@ class ChatResult:
     latency_ms: float = 0.0
     batch_seq: int | None = None
     task_seq: int | None = None
+
+
+@dataclass(frozen=True)
+class ChatStreamEvent:
+    """One parsed SSE delta from the single authorized DeepSeek entry."""
+
+    content: str = ""
+    finish_reason: str = ""
+    usage: dict[str, Any] | None = None
 
 
 @dataclass
@@ -312,8 +323,7 @@ class DeepSeekClient:
                 latency_ms=latency,
                 error=f"http_{resp.status_code}",
             )
-            msg = f"DeepSeek 返回状态码 {resp.status_code}"
-            raise UpstreamCallError(msg)
+            raise _upstream_error(f"DeepSeek 返回状态码 {resp.status_code}", resp.status_code)
 
         try:
             data = resp.json()
@@ -357,6 +367,140 @@ class DeepSeekClient:
             batch_seq=batch_seq,
             task_seq=task_seq,
         )
+
+    def stream_chat(
+        self,
+        purpose: str,
+        messages: list[dict[str, Any]],
+        *,
+        max_tokens: int = 400,
+        thinking: bool | None = None,
+        timeout: float | None = None,
+    ) -> Iterator[ChatStreamEvent]:
+        """Stream text deltas under the same reserve-before-call budget.
+
+        This is a low-level capability from the single unique real-call entry.
+        The P0 HTTP endpoint deliberately keeps final answer text buffered until
+        whole-answer citation validation; invalid markers cannot be retracted
+        from a client. Tool/plan events are emitted live instead of replayed.
+        """
+        import time as _time
+
+        batch_seq, _task_seq = self._reserve(purpose)
+        key = self._api_key()
+        payload: dict[str, Any] = {
+            "model": settings.DEEPSEEK_MODEL,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+        enable_thinking = settings.DEEPSEEK_THINKING_ENABLED if thinking is None else thinking
+        if enable_thinking:
+            payload["thinking"] = {"type": "enabled"}
+            payload["reasoning_effort"] = settings.DEEPSEEK_REASONING_EFFORT
+        else:
+            payload["thinking"] = {"type": "disabled"}
+        req_timeout = settings.DEEPSEEK_TIMEOUT if timeout is None else timeout
+        clamp = getattr(self.budget, "clamp_timeout", None)
+        if callable(clamp):
+            with contextlib.suppress(Exception):
+                req_timeout = clamp(req_timeout)
+
+        started = _time.perf_counter()
+        usage: dict[str, Any] = {}
+        finish = ""
+        try:
+            with (
+                httpx.Client(timeout=req_timeout, transport=self.transport) as client,
+                client.stream(
+                    "POST",
+                    f"{settings.DEEPSEEK_BASE_URL.rstrip('/')}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {key}",
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                ) as response,
+            ):
+                if response.status_code != 200:
+                    raise _upstream_error(
+                        f"DeepSeek 返回状态码 {response.status_code}", response.status_code
+                    )
+                for line in response.iter_lines():
+                    if not line or line.startswith(":"):
+                        continue
+                    if not line.startswith("data:"):
+                        continue
+                    raw = line[5:].strip()
+                    if raw == "[DONE]":
+                        break
+                    try:
+                        item = json.loads(raw)
+                    except ValueError as exc:
+                        raise _upstream_error("DeepSeek 流式响应不是合法 JSON") from exc
+                    if not isinstance(item, dict):
+                        raise _upstream_error("DeepSeek 流式响应块不是对象")
+                    chunk_usage = item.get("usage")
+                    if isinstance(chunk_usage, dict):
+                        usage = chunk_usage
+                    choices = item.get("choices") or []
+                    content = ""
+                    if choices and isinstance(choices[0], dict):
+                        choice = choices[0]
+                        finish_raw = choice.get("finish_reason")
+                        if isinstance(finish_raw, str):
+                            finish = finish_raw
+                        delta = choice.get("delta") or {}
+                        if isinstance(delta, dict) and isinstance(delta.get("content"), str):
+                            content = delta["content"]
+                    if content:
+                        yield ChatStreamEvent(content=content, finish_reason=finish)
+            latency = (_time.perf_counter() - started) * 1000
+            self._record(
+                batch_seq,
+                purpose,
+                ok=True,
+                latency_ms=latency,
+                input_tokens=_as_int(usage.get("prompt_tokens")),
+                output_tokens=_as_int(usage.get("completion_tokens")),
+                finish_reason=finish,
+            )
+            yield ChatStreamEvent(finish_reason=finish, usage=usage or None)
+        except UpstreamCallError as exc:
+            self._record(
+                batch_seq,
+                purpose,
+                ok=False,
+                latency_ms=(_time.perf_counter() - started) * 1000,
+                error=str(exc),
+            )
+            raise
+        except httpx.HTTPError as exc:
+            self._record(
+                batch_seq,
+                purpose,
+                ok=False,
+                latency_ms=(_time.perf_counter() - started) * 1000,
+                error=type(exc).__name__,
+            )
+            raise _upstream_error(f"DeepSeek 流式网络错误：{type(exc).__name__}") from exc
+        except GeneratorExit:
+            self._record(
+                batch_seq,
+                purpose,
+                ok=False,
+                latency_ms=(_time.perf_counter() - started) * 1000,
+                error="stream_closed",
+            )
+            raise
+
+
+def _upstream_error(message: str, status_code: int | None = None) -> UpstreamCallError:
+    """Carry transient HTTP classification without exposing response bodies."""
+    error = UpstreamCallError(message)
+    error.status_code = status_code
+    return error
 
 
 def _as_int(value: Any) -> int:
@@ -403,6 +547,7 @@ __all__ = [
     "CallAudit",
     "CallNotAuthorizedError",
     "ChatResult",
+    "ChatStreamEvent",
     "DeepSeekClient",
     "make_client",
 ]

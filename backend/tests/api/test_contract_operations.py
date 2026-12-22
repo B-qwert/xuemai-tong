@@ -43,6 +43,20 @@ IMPLEMENTED: dict[str, set[str]] = {
     "/api/v1/documents/{document_id}/reindex": {"post"},
     "/api/v1/documents/{document_id}/tasks": {"get"},
     "/api/v1/tasks/{task_id}": {"get"},
+    "/api/v1/search": {"post"},
+    "/api/v1/chat": {"post"},
+    "/api/v1/chat/stream": {"post"},
+    "/api/v1/sessions": {"get", "post"},
+    "/api/v1/sessions/{session_id}": {"get", "patch", "delete"},
+    "/api/v1/sessions/{session_id}/messages": {"get"},
+    "/api/v1/citations/{citation_id}": {"get"},
+    "/api/v1/documents/{document_id}/citations": {"get"},
+    "/api/v1/agent/runs/{run_id}": {"get"},
+    "/api/v1/graph": {"get"},
+    "/api/v1/graph/concepts": {"get"},
+    "/api/v1/graph/concepts/{concept_id}": {"get"},
+    "/api/v1/graph/concepts/{concept_id}/timeline": {"get"},
+    "/api/v1/graph/relations/{relation_id}": {"get"},
 }
 
 #: 契约中定义的路径参数名（用于核对实现是否用了同名参数）
@@ -56,6 +70,14 @@ PATH_PARAMS = {
     "/api/v1/documents/{document_id}/reindex": ["document_id"],
     "/api/v1/documents/{document_id}/tasks": ["document_id"],
     "/api/v1/tasks/{task_id}": ["task_id"],
+    "/api/v1/sessions/{session_id}": ["session_id"],
+    "/api/v1/sessions/{session_id}/messages": ["session_id"],
+    "/api/v1/citations/{citation_id}": ["citation_id"],
+    "/api/v1/documents/{document_id}/citations": ["document_id"],
+    "/api/v1/agent/runs/{run_id}": ["run_id"],
+    "/api/v1/graph/concepts/{concept_id}": ["concept_id"],
+    "/api/v1/graph/concepts/{concept_id}/timeline": ["concept_id"],
+    "/api/v1/graph/relations/{relation_id}": ["relation_id"],
 }
 
 
@@ -78,7 +100,7 @@ class TestOperationCoverage:
     """operation 级覆盖（不是路径级）。"""
 
     def test_operation_count(self, app_spec: dict[str, Any]) -> None:
-        """★ 实现的 operation 总数 = 25（16 条路径上的方法之和）。
+        """阶段七首轮：实现的 operation 总数 = 42（30 条路径上的方法之和）。
 
         ★ 为什么是 25 而不是 16：路径数与 operation 数是两个概念。
           16 条路径中，`/semesters/{id}`、`/courses/{id}`、`/documents/{id}`
@@ -98,11 +120,11 @@ class TestOperationCoverage:
             for operations in app_spec["paths"].values()
         )
         assert actual == total, f"operation 数不符: 实现 {actual}，预期 {total}"
-        assert total == 25, f"预期 25 个 operation，实际声明 {total}"
+        assert total == 42, f"预期 42 个 operation，实际声明 {total}"
 
     def test_path_count_is_sixteen(self, app_spec: dict[str, Any]) -> None:
-        """路径数是 16（与 operation 数区分）。"""
-        assert len(app_spec["paths"]) == 16
+        """阶段七首轮已实现 30 条路径（与 operation 数区分）。"""
+        assert len(app_spec["paths"]) == 30
 
     def test_each_path_has_expected_methods(self, app_spec: dict[str, Any]) -> None:
         """★ 每条路径的方法集合与预期完全一致（不多不少）。"""
@@ -417,11 +439,9 @@ class TestUnimplementedPaths:
     @pytest.mark.parametrize(
         "path",
         [
-            "/api/v1/search",
-            "/api/v1/sessions",
-            "/api/v1/graph/concepts",
             "/api/v1/documents/x/diff",
-            "/api/v1/agent/runs/x",
+            # 阶段七保留的 P1 契约：仅用于确认未实现路由不会伪造业务对象。
+            "/api/v1/auth/me",
         ],
     )
     def test_returns_404_not_fake_data(self, api_client: TestClient, path: str) -> None:
@@ -433,6 +453,7 @@ class TestUnimplementedPaths:
         """★ P0 不实现认证路由。"""
         assert not [path for path in app_spec["paths"] if "/auth" in path]
 
-    def test_no_search_route(self, app_spec: dict[str, Any]) -> None:
-        """★ 不暴露检索路由（避免前端误以为可用）。"""
-        assert "/api/v1/search" not in app_spec["paths"]
+    def test_search_and_chat_implemented_without_auth(self, app_spec: dict[str, Any]) -> None:
+        """检索/问答已真实接入，P0 仍不暴露半成品认证路由。"""
+        assert "/api/v1/search" in app_spec["paths"]
+        assert "/api/v1/auth/me" not in app_spec["paths"]

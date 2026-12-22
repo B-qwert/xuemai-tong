@@ -907,6 +907,7 @@
   "doc_types": ["slide"],
   "top_n": 8,
   "use_hybrid": true,
+  "rrf_k": 60,
   "expand_semesters": false
 }
 ```
@@ -918,8 +919,12 @@
 | `course_ids` | string[] | ❌ | null | — |
 | `doc_types` | string[] | ❌ | null | — |
 | `top_n` | int | ❌ | 8 | 1~20 |
-| `use_hybrid` | bool | ❌ | true | false 时只用向量 |
-| `expand_semesters` | bool | ❌ | false | 是否回溯历史学期 |
+| `use_hybrid` | bool | ❌ | true | 未指定 `mode` 时：false=vector；true=hybrid（兼容旧调用） |
+| `mode` | string | ❌ | null | 第二轮增量：`vector`/`bm25`/`hybrid`；显式值覆盖 `use_hybrid` |
+| `rrf_k` | int | ❌ | 60 | 第三轮确认：RRF 排名融合平滑常数 k，允许1–1000；不是概率/置信度/分数权重 |
+| `include_history` | bool | ❌ | false | 显式历史回溯；true 必须给 `version_ids`，仍须 owned/READY/未删 |
+| `version_ids` | string[] | ❌ | null | 仅在显式历史范围内生效；不启用历史时忽略，不 widen 权限 |
+| `expand_semesters` | bool | ❌ | false | 本轮**未实现**；任何 true 返回 400，不悄悄回退历史 |
 
 **响应 200**：
 
@@ -1986,7 +1991,128 @@ export async function request<T>(config: AxiosRequestConfig): Promise<T> {
 
 ---
 
-## 8. 相关文档
+## 10. 阶段七首轮实现补充（2026-12-22）
+
+> 本节记录实际落地后的增量。机器可读真相源仍为 `docs/contracts/openapi.yaml`；
+> 字段级实现清单与未决策项见队长交付的 `stage-07-ai-interface-contract.md`。
+
+### 10.1 已实现的新路由（17 个 operation，14 条新路径）
+
+| 方法 | 路径 | 状态 |
+| --- | --- | --- |
+| POST | `/api/v1/search` | 真实 Chroma 向量 / BM25 / RRF；默认仅当前 READY 子块 |
+| POST | `/api/v1/chat` | 同步问答；真实持久化 session/message/run/steps/citations |
+| POST | `/api/v1/chat/stream` | SSE；首事件 `agent_start`，末事件且唯一终态 `done` |
+| GET / POST | `/api/v1/sessions` | 用户范围列表 / 创建 |
+| GET / PATCH / DELETE | `/api/v1/sessions/{session_id}` | 详情 / 改名 / 删除，跨用户 404 |
+| GET | `/api/v1/sessions/{session_id}/messages` | 用户范围分页消息，按真实顺序 |
+| GET | `/api/v1/citations/{citation_id}` | 引用快照 + 当前有效性 / 文件可用性 |
+| GET | `/api/v1/documents/{document_id}/citations` | 资料的历史引用，可 `valid_only` |
+| GET | `/api/v1/agent/runs/{run_id}` | 公开 run/steps，跨用户 404 |
+| GET | `/api/v1/graph` | overview/semester/course/document/concept，空图合法 |
+| GET | `/api/v1/graph/concepts` | 用户内词典概念列表 |
+| GET | `/api/v1/graph/concepts/{concept_id}` | 概念详情、真实出现与 related 邻接 |
+| GET | `/api/v1/graph/concepts/{concept_id}/timeline` | 按学期排序的真实出现时间线 |
+| GET | `/api/v1/graph/relations/{relation_id}` | 关系与真实证据；不伪造置信度 |
+
+`/api/v1/auth/*` 与 `/api/v1/documents/{document_id}/diff` 仍为契约保留、未实现，
+分别返回 404，不返回假数据。P0 身份仍来自服务端依赖，忽略客户端 `user_id`。
+
+### 10.2 请求增量与兼容语义
+
+- `SearchRequest` 保留原字段，增量增加可选 `mode`（`vector/bm25/hybrid`）、`rrf_k`（默认60、范围1–1000）、
+  `include_history`、`version_ids`。显式 `mode` 覆盖旧 `use_hybrid`；实际模式值原样传给
+  `retrieve(mode=...)`，`rrf_k` 同样原样传给 RRF 融合（默认取配置值60相同）。
+  `doc_types` 在请求/Agent 工具入参都按 DocType 枚举严格校验。Agent 工具传入的
+  semester/course/doc_type 过滤只能收窄服务端会话范围（交集）；与绑定范围无交集时返回
+  空证据，不能因为过滤为空而忽略过滤扩大检索。
+- `include_history=true` 必须同时给出显式 `version_ids`；旧版本还必须 READY、
+  属于当前用户且资料未删除。当前版本未 READY 时不回退旧引用。
+- `expand_semesters=true` 在本轮**未实现真实自动扩展**，无论是否同时给 `semester_ids`
+  一律返回 400（`VALIDATION_ERROR`，消息明确“未实现”），不悄悄扩大范围；
+  显式历史请用 `include_history=true + version_ids`。
+- 搜索结果 `context` 是去重且受字符预算限制的父块上下文；`content` 是真实子块原文。
+  `rrf_score`、`cosine_similarity`、`bm25_score` 都不是概率或答案可信度。
+
+### 10.3 引用与 SSE 的实际字段
+
+- `CitationSummary` 增加 `chunk_id/document_id/version_id/is_valid/file_available/
+  semantic_support`。`relevance` 仅在存在真实 cosine_similarity 时按阈值映射，
+  纯 BM25/图谱时间线/历史数据为 `null`，不再硬填 `medium`。
+- `CitationDetail.document_title` 是不可变快照；`document/version/...` 可为 `null`。
+  `semantic_support` 仍只能是 `not_checked`；`is_valid` 仅指来源可用，不代表语义支持。
+- 引用 quote 来自当前归属 READY 子块，最多 500 字符；char offset 是**块内**切片
+  `[0, len(quote))`，不是全文坐标或 PDF 矩形；PDF `page_no` 为真实 1-based 页码，
+  其他格式为 `null`，章节见 `section_path`。
+- SSE 事件（10 类）：`agent_start`、`plan_ready`、`tool_start`、`tool_result`、
+  `retrieval_result`、`citation`、`graph_update`、`answer_delta`、`error`、`done`。
+  `error` 实际为扁平 `{code,message,recoverable}`；随后必有且仅有一个 `done`。
+  `plan_ready` 不再携带伪造的 `confidence`。不输出隐藏思维链或完整系统提示词。
+- 第二轮：`plan_ready/tool_start/tool_result/retrieval_result/graph_update` 由执行节点
+  通过 worker 队列**实时**发出，不是完整跑完后的重放；多工具时可有多次计划/工具事件。
+  最终 `answer_delta` 仍是整答案通过引用/来源校验并持久化后的安全缓冲分块（24 字符），
+  **不是**逐 token 实时模型流，也没有暂定未核验引用；DeepSeekClient 已提供受预算约束的
+  SSE 解析入口 `stream_chat`，但因无法撤回已发非法引用，未将其直接暴露给 HTTP 客户端。
+- 断线时流生成器关闭会置协作取消标志；下一次 LLM/工具调用前检查并停止，不再继续调用。
+  已发出的同步 HTTP 无法硬取消，不承诺硬 kill；唯一终态仍为 `done`，除正常结束外
+  `sse-events.json` 另有 error→done(failed) 示例。
+- **第二轮真实验证后多调用修订**：真实模型会在单个 `tool_calls` 响应提出多个工具。实现
+  现在完整校验所有 proposed calls（任一非法整体拒绝），按规范化参数去重，按剩余工具
+  预算截取队列，逐工具发 `tool_start`/执行/结果；不新增并行执行线程。一个 `plan_ready`
+  的 `plan` 可包含多个步骤；`evaluate_step` 在队列未空且预算足够时直接进入下一工具，
+  不额外调用 LLM。同一次 planner 最多消耗剩余工具额度（总≤6），全部计入 TaskBudget。
+- **第三轮 P1/P4/P5 收尾**：规划调用固定 `max_tokens=450` 且不再产出最终回答；规划响应
+  只决定工具或结束，最终回答唯一由 `answer_node` 的 `agent_answer` 调用生成，使用
+  `max_tokens=1500`（同一 TaskBudget 的 LLM 次数/工具次数/重试/90s 超时不变）。
+  `agent_answer` 或（旧调用路径兼容）最终化遇到 `finish_reason=="length"` 一律失败
+  `MODEL_OUTPUT_TRUNCATED`，不标 completed、不持久化引用。`answer_delta` 只发通过
+  引用核验/持久化后的已定稿文本，仍是安全分块而不是 token 流。
+- **第三轮工具失败诊断**：`tool_start` 后失败也发 `tool_result{ok:false, summary, latency_ms,
+  count:0}`（同一 step 可关联），并在 `AgentStep.input_json` 增加稳定
+  `error_code/error_category/error_class/reason_code`、`AgentStep.error_message` 为安全
+  摘要。好的同批 queued 工具继续执行；只有全部工具失败且无证据才终态 failed
+  `AGENT_TOOL_FAILED`，有其它工具有效证据时最终状态 degraded
+  `tool_partial_failure`（AgentRun DB reason 映射 `tool_failed`）。不记录异常原文、
+  原始私有资料、提示词、Key 或隐藏思维链。`AgentRun.plan_json.trust` 保留
+  `error_code/error_message/tool_failures`。
+- **P5 定位上下文**：planner 证据快照展示完整 `citation_id/chunk_id/document_id/version_id`
+  （不截断）；`locate_source` 工具描述/schema 区分按来源标识定位与按内容 search/trace。
+  `locate_source` 返回的 `file_url` 仅当 `is_valid && file_available`；失效快照/缺失文件
+  不提供可访问原文件入口；非法/跨用户 citation 或未在当前轮 sources 的真实候选被拒绝。
+
+### 10.4 图谱字段
+
+- `related_to` 只表示真实共现相关，无向、`judge_method=rule`、`confidence=null`；
+  不从相关或学期先后自动推出 `prerequisite_of`。显式人工 prerequisite 服务入口
+  需要可定位证据，本轮未新增 HTTP 写入入口。
+- `GraphEdgeData.confidence` nullable；`evidence` 可为空，但如存在必须基于真实块。
+  节点 `importance/size` 是结构排序展示，不是可信度。
+- 结构性边按真实方向：course→semester 为 `belongs_to_semester`，document→course 为
+  `belongs_to_course`；`related_to.directed=false` 且 `confidence=null`。
+- `Concept.normalized_name` 为兼容既有全局 UNIQUE 约束的**用户内命名空间键**，
+  展示用 `name`；不修改表结构，不将其他用户的概念并入当前用户。
+  建议后续授权微迁移为 `(user_id, normalized_name)` 与用户内 alias 唯一。
+
+### 10.5 Mock 与前端同步状态（第三轮更新）
+
+第三轮获授权后，仅把以下 7 个**共享 JSON** 精确同步到
+`frontend/src/mock/data/` 对应副本（逐字节同内容，未改任何前端 TS/React 业务代码）：
+`chat-response.json`、`citations.json`、`graph-concepts.json`、`graph.json`、
+`session-detail.json`、`sse-events.json`、`stats.json`。
+`scripts/check_mock_sync.py` 现报告 **17/17 一致，exit 0**。共享契约结构校验 7/7 通过；
+第二轮后端运行时 JSON-Schema 测试直接校验真实 API/SSE 响应与上述 Mock 示例；
+第三轮新增测试额外校验 `tool_result{ok:false}` 诊断字段、`MODEL_OUTPUT_TRUNCATED` 成败
+与持久化/SSE 一致性。前端 TypeScript 类型/lint/测试仍未在队长环境执行，不属于本次修改范围。
+
+### 10.6 真实统计字段
+
+`GET /system/stats` 的 `storage.vector_count/vector_records` 是当前用户 Chroma 物理记录数
+（不可读时 `null + vector_count_status=unavailable`）；`storage.searchable_chunk_count`
+是 SQLite owned/current READY/未删/child 的可检索子块数；`today.llm_calls/recorded_llm_calls`
+是 AgentRun 记录数（含失败/重试/离线替身，**不是付费数**），`today.actual_paid_calls=null`
+且状态 `unavailable`（尚无可靠按用户付费账本，不伪造 0）。所有统计仍按用户过滤。
+
+## 11. 相关文档
 
 - [03 数据库设计](./03-database-design.md)（字段来源）
 - [05 智能体设计](./05-agent-design.md)（SSE 与工具）

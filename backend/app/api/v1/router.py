@@ -18,7 +18,18 @@
 
 from __future__ import annotations
 
-from app.api.v1 import courses, documents, health, semesters, system, tasks
+from app.api.v1 import (
+    chat,
+    courses,
+    documents,
+    graph,
+    health,
+    search,
+    semesters,
+    sessions,
+    system,
+    tasks,
+)
 from fastapi import APIRouter
 
 api_router = APIRouter()
@@ -28,5 +39,10 @@ api_router.include_router(semesters.router)
 api_router.include_router(courses.router)
 api_router.include_router(documents.router)
 api_router.include_router(tasks.router)
+api_router.include_router(search.router)
+api_router.include_router(chat.router)
+api_router.include_router(sessions.router)
+api_router.include_router(sessions.citation_router)
+api_router.include_router(graph.router)
 
 __all__ = ["api_router"]

@@ -41,6 +41,20 @@ IMPLEMENTED_PATHS = {
     "/api/v1/documents/{document_id}/reindex",
     "/api/v1/documents/{document_id}/tasks",
     "/api/v1/tasks/{task_id}",
+    "/api/v1/search",
+    "/api/v1/chat",
+    "/api/v1/chat/stream",
+    "/api/v1/sessions",
+    "/api/v1/sessions/{session_id}",
+    "/api/v1/sessions/{session_id}/messages",
+    "/api/v1/citations/{citation_id}",
+    "/api/v1/documents/{document_id}/citations",
+    "/api/v1/agent/runs/{run_id}",
+    "/api/v1/graph",
+    "/api/v1/graph/concepts",
+    "/api/v1/graph/concepts/{concept_id}",
+    "/api/v1/graph/concepts/{concept_id}/timeline",
+    "/api/v1/graph/relations/{relation_id}",
 }
 
 
