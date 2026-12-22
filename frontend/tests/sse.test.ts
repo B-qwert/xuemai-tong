@@ -232,22 +232,23 @@ describe('streamChat 使用 Mock 剧本回放也经过同一 SSE 解析器', () 
     expect(run.steps?.length).toBeGreaterThan(0);
   });
 
-  it('可恢复 error 后仍继续接收并以 degraded done 结束，不提前终止', async () => {
+  it('无引用安全降级场景不伪造 error，以唯一 degraded done 结束并持久化对应状态', async () => {
     const events: TypedSseEvent[] = [];
     await streamChat({ session_id: SESSION_ID, question: '请演示降级' }, (event) =>
       events.push(event),
     );
     const names = events.map((event) => event.event);
-    const errorIndex = names.indexOf('error');
     const doneIndex = names.indexOf('done');
-    expect(errorIndex).toBeGreaterThan(0);
-    expect(doneIndex).toBeGreaterThan(errorIndex);
-    const errorEvent = events[errorIndex];
-    expect(errorEvent?.event === 'error' && errorEvent.data.recoverable).toBe(true);
+    expect(names).not.toContain('error');
+    expect(doneIndex).toBeGreaterThan(0);
+    expect(names.filter((name) => name === 'done')).toHaveLength(1);
     const done = events[doneIndex];
     expect(done?.event === 'done' && done.data.status).toBe('degraded');
+    expect(done?.event === 'done' && done.data.degraded_reason).toBe('fallback_uncited_answer');
     const saved = await getSession(SESSION_ID);
-    expect(saved.messages?.[saved.messages.length - 1]?.status).toBe('degraded');
-    expect(saved.messages?.[saved.messages.length - 1]?.content).toContain('AI 生成服务当前不可用');
+    const assistant = saved.messages?.[saved.messages.length - 1];
+    expect(assistant?.status).toBe('degraded');
+    expect(assistant?.content).toContain('模型未在回答中标注证据编号');
+    expect(assistant?.degraded_reason).toBe('fallback_uncited_answer');
   });
 });

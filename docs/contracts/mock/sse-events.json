@@ -84,9 +84,9 @@
         "page_no": 18,
         "quote": "梯度下降法是最基础的一阶迭代优化方法，其更新规则为 θ := θ - α∇J(θ)，其中 α 为学习率。",
         "relevance": "high",
-        "chunk_id": "synthetic-chunk-unmapped",
-        "document_id": "synthetic-doc-unmapped",
-        "version_id": "synthetic-ver-unmapped",
+        "chunk_id": "ver_01HQ0000000000000000010_00018_child",
+        "document_id": "doc_01HQ0000000000000000010",
+        "version_id": "ver_01HQ0000000000000000010",
         "is_valid": true,
         "file_available": false,
         "semantic_support": "not_checked"
@@ -125,9 +125,9 @@
         "page_no": 42,
         "quote": "梯度下降是一种一阶优化算法，通过沿负梯度方向迭代更新参数。学习率决定了每次更新的步长。",
         "relevance": "high",
-        "chunk_id": "synthetic-chunk-unmapped",
-        "document_id": "synthetic-doc-unmapped",
-        "version_id": "synthetic-ver-unmapped",
+        "chunk_id": "ver_01HQ0000000000000000025_00042_child",
+        "document_id": "doc_01HQ0000000000000000025",
+        "version_id": "ver_01HQ0000000000000000025",
         "is_valid": true,
         "file_available": false,
         "semantic_support": "not_checked"
@@ -174,7 +174,7 @@
     }
   ],
   "scenario_degraded": {
-    "description": "LLM 不可用时的降级事件序列",
+    "description": "已检索到证据但最终回答无引用时的安全降级：没有 error 事件，以唯一 done(degraded) 结束；失败/取消应走明确其它场景。",
     "events": [
       {
         "delay_ms": 200,
@@ -183,7 +183,21 @@
           "run_id": "run_01HQ0000000000000000002",
           "session_id": "ses_01HQ0000000000000000001",
           "user_message_id": "msg_01HQ0000000000000000004",
-          "degraded_mode": true
+          "degraded_mode": false
+        }
+      },
+      {
+        "delay_ms": 300,
+        "event": "plan_ready",
+        "data": {
+          "intent": "search",
+          "plan": [
+            {
+              "step": 1,
+              "tool": "search_knowledge",
+              "args_summary": "查询: 梯度下降 学习率"
+            }
+          ]
         }
       },
       {
@@ -208,39 +222,10 @@
         }
       },
       {
-        "delay_ms": 100,
-        "event": "error",
-        "data": {
-          "code": "LLM_UNAVAILABLE",
-          "message": "AI 生成服务不可用，已降级为检索结果",
-          "recoverable": false
-        }
-      },
-      {
-        "delay_ms": 100,
-        "event": "citation",
-        "data": {
-          "citation_index": 1,
-          "citation_id": "cit_01HQ0000000000000000001",
-          "document_title": "最优化方法讲义",
-          "semester_name": "2024-2025学年第一学期",
-          "course_name": "最优化方法",
-          "page_no": 18,
-          "quote": "梯度下降法是最基础的一阶迭代优化方法，其更新规则为 θ := θ - α∇J(θ)，其中 α 为学习率。",
-          "relevance": "high",
-          "chunk_id": "synthetic-chunk-unmapped",
-          "document_id": "synthetic-doc-unmapped",
-          "version_id": "synthetic-ver-unmapped",
-          "is_valid": true,
-          "file_available": false,
-          "semantic_support": "not_checked"
-        }
-      },
-      {
         "delay_ms": 200,
         "event": "answer_delta",
         "data": {
-          "delta": "> ⚠️ 测试替身降级示例：AI 生成服务不可用，此 Mock 不是真实回答；请以实际检索结果为准。"
+          "delta": "已检索到相关资料，但模型未在回答中标注证据编号，无法确认内容出处。请查看下方来源列表自行核对。"
         }
       },
       {
@@ -249,12 +234,12 @@
         "data": {
           "run_id": "run_01HQ0000000000000000002",
           "message_id": "msg_01HQ0000000000000000003",
-          "status": "failed",
+          "status": "degraded",
           "total_latency_ms": 640,
           "total_tokens": 0,
           "tool_call_count": 1,
           "degraded": true,
-          "degraded_reason": "llm_timeout",
+          "degraded_reason": "fallback_uncited_answer",
           "citation_status": "none",
           "evidence_supported": false,
           "semantic_support": "not_checked",
@@ -264,7 +249,7 @@
     ]
   },
   "scenario_multi_tool": {
-    "description": "首轮P0单工具示例（原多工具草案已按实际范围修正）",
+    "description": "一次 plan 两个工具（search_knowledge→trace_knowledge），逐个 tool_start/tool_result 并按实际顺序出现 retrieval/graph 事件。",
     "events": [
       {
         "delay_ms": 200,
@@ -277,7 +262,7 @@
         }
       },
       {
-        "delay_ms": 800,
+        "delay_ms": 300,
         "event": "plan_ready",
         "data": {
           "intent": "search",
@@ -286,6 +271,11 @@
               "step": 1,
               "tool": "search_knowledge",
               "args_summary": "查询: 最短路径 Dijkstra"
+            },
+            {
+              "step": 2,
+              "tool": "trace_knowledge",
+              "args_summary": "概念: 最短路径"
             }
           ]
         }
@@ -312,6 +302,49 @@
         }
       },
       {
+        "delay_ms": 30,
+        "event": "retrieval_result",
+        "data": {
+          "total": 6,
+          "top_k": 6,
+          "filters": {
+            "semester_ids": null,
+            "course_ids": null,
+            "doc_types": null,
+            "mode": "hybrid"
+          }
+        }
+      },
+      {
+        "delay_ms": 600,
+        "event": "tool_start",
+        "data": {
+          "step": 2,
+          "tool": "trace_knowledge",
+          "args_summary": "概念: 最短路径"
+        }
+      },
+      {
+        "delay_ms": 720,
+        "event": "tool_result",
+        "data": {
+          "step": 2,
+          "tool": "trace_knowledge",
+          "ok": true,
+          "summary": "找到 2 个学期、1 门课程的真实追溯证据",
+          "latency_ms": 720,
+          "count": 3
+        }
+      },
+      {
+        "delay_ms": 30,
+        "event": "graph_update",
+        "data": {
+          "highlight_ids": [],
+          "mode": "highlight"
+        }
+      },
+      {
         "delay_ms": 1500,
         "event": "answer_delta",
         "data": {
@@ -327,7 +360,7 @@
           "status": "succeeded",
           "total_latency_ms": 6100,
           "total_tokens": 2860,
-          "tool_call_count": 1,
+          "tool_call_count": 2,
           "degraded": false,
           "degraded_reason": null,
           "citation_status": "valid",

@@ -108,9 +108,9 @@
       {
         "data": {
           "id": "rel_e001",
-          "source": "crs_01HQ0000000000000000011",
-          "target": "doc_01HQ0000000000000000025",
-          "label": "包含",
+          "source": "doc_01HQ0000000000000000025",
+          "target": "crs_01HQ0000000000000000011",
+          "label": "属于",
           "type": "belongs_to_course",
           "confidence": null,
           "judge_method": "rule",
@@ -125,9 +125,9 @@
       {
         "data": {
           "id": "rel_e002",
-          "source": "crs_01HQ0000000000000000003",
-          "target": "doc_01HQ0000000000000000010",
-          "label": "包含",
+          "source": "doc_01HQ0000000000000000010",
+          "target": "crs_01HQ0000000000000000003",
+          "label": "属于",
           "type": "belongs_to_course",
           "confidence": null,
           "judge_method": "rule",

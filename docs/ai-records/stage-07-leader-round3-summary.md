@@ -127,3 +127,25 @@
 - 提交和远端信息在仓库外 `D:\Softwareinnovation\software_project\stage-07-leader-final-delivery-report.md`
   最终记录（避免在提交文件中嵌入自身提交 SHA/CI URL 的不稳定自引用）。
 - 未合并 PR、未修改 main/develop、未强推/删除分支/重写历史、未进入阶段八。
+
+## 9. 首次 CI 后的一次定向修复（Frontend CI）
+
+- 首次代码提交 `d423345385e605da5da45754ee90a195f58e781a` 已推送，Draft PR #9 已创建；
+  Backend CI（Ruff/pytest/契约/Mock 同步）通过；Frontend CI 的 ESLint/tsc 通过，
+  Vitest 因共享 Mock 同步后的 4 个旧断言失败（图谱边数、语义核验文案、旧降级场景）。
+- 根因：共享图谱 Mock 的 `belongs_to_course` 仍是旧的反向 course→document，且
+  `mockDatabase.ts` 把 confidence=null 的关系误当作低于 min_confidence；旧 SSE
+  `scenario_degraded` 还混用了 error/failed 与旧可恢复语义。不是前端页面业务源码缺陷。
+- 一次定向修复（仅共享 Mock JSON、其字节相同的前端副本、`mockDatabase.ts` 过滤一行、
+  `tests/sse.test.ts`/`tests/chat.test.tsx` 两处过时断言）：
+  - `graph.json` 两条结构边改回 document→course，可被按 course 根遍历到；
+  - 共享 chat/citations/graph-concepts/session-detail/sse 的 chunk_id 统一为带完整
+    mock version 的完整标识，不再使用 8 字符截断占位；
+  - `sse-events.json` degraded 场景改为无 error、done(degraded) 的真实安全降级；
+    multi_tool 场景改为一次 plan 两工具、2 次顺序 tool_start/result、graph_update、
+    done.tool_call_count=2；
+  - `mockDatabase.ts` 只对非 null confidence 应用 min_confidence，null/缺失不得被误删；
+  - 未改前端页面组件/路由/类型，未改后端业务源码。
+- 修复后本地验证：后端全量再跑 **1706 tests = 1692 passed / 14 skipped / 0 failed**；
+  Ruff 177 files、validate_contracts 7/7、check_mock_sync 17/17、git diff --check 通过；
+  `npm run test:run` **16 files / 144 tests passed**（约117.7s）。随后提交并再次核验 CI。

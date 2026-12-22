@@ -2102,7 +2102,20 @@ export async function request<T>(config: AxiosRequestConfig): Promise<T> {
 `scripts/check_mock_sync.py` 现报告 **17/17 一致，exit 0**。共享契约结构校验 7/7 通过；
 第二轮后端运行时 JSON-Schema 测试直接校验真实 API/SSE 响应与上述 Mock 示例；
 第三轮新增测试额外校验 `tool_result{ok:false}` 诊断字段、`MODEL_OUTPUT_TRUNCATED` 成败
-与持久化/SSE 一致性。前端 TypeScript 类型/lint/测试仍未在队长环境执行，不属于本次修改范围。
+与持久化/SSE 一致性。ESLint/tsc 在首次 Draft PR CI 通过；Vitest 的过时断言在 CI 首次
+失败后经下方“一次定向修正”和再次 CI 处理（未改页面/业务组件）。
+
+**第三轮首次 CI 后的定向修正**：首次 Draft PR 的 Backend CI 通过，Frontend CI 的
+ESLint/tsc 通过但 Vitest 暴露了同步 Mock 的旧断言与语义问题。一次定向修复中修正：
+`graph.json` 两条 `belongs_to_course` 由错误的 course→document 改为 document→course
+（与后端 build_graph 一致，使其可被按根节点遍历到 8 条）；`sse-events.json`
+`scenario_degraded` 改为真实的安全降级序列（无 error、唯一 done(degraded)），
+`scenario_multi_tool` 改为真实两工具顺序事件（一个 plan 两项，tool_call_count=2）；
+chat/citations/graph-concepts/session-detail/sse 的 chunk_id 统一为带完整 mock
+version 的完整标识（不再用 8 字符截断占位）；同一轮仅修前端 **mock 适配逻辑**
+`mockDatabase.ts` 对 nullable confidence 的过滤（null 不能因 min_confidence 被丢弃）
+和两处过时测试断言；未改页面组件、业务路由、前端类型或其它成员 C 业务代码。
+对应前端的定向与全量测试：**16 文件 / 144 tests 全通过**（见最终交付报告）。
 
 ### 10.6 真实统计字段
 

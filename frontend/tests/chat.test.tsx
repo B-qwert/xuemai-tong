@@ -71,7 +71,7 @@ describe('智能问答工作台', () => {
     expect(await screen.findByText('引用来源', {}, { timeout: 5000 })).toBeInTheDocument();
     const drawer = await screen.findByRole('dialog');
     expect(
-      await within(drawer).findByText('语义事实核验：未核验（后端未提供 semantic_support 字段）'),
+      await within(drawer).findByText('语义事实核验：未核验（semantic_support=not_checked）'),
     ).toBeInTheDocument();
     expect(within(drawer).getByText('第 18 页')).toBeInTheDocument();
     expect(within(drawer).getByText(/Mock 模式：文件预览接口未连接/)).toBeInTheDocument();
