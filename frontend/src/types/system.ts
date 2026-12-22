@@ -1,23 +1,26 @@
 import type { HealthResponse } from '@/types/health';
 
+/** 统计值缺失/null 表示未知或暂不可用；真实 0 必须保留为 0。 */
+export type StatCount = number | null | undefined;
+
 export interface SystemStats {
-  semesters: number;
-  courses: number;
-  documents: number;
-  document_versions: number;
-  chunks: number;
-  concepts: number;
-  relations: number;
-  sessions: number;
-  messages: number;
+  semesters?: StatCount;
+  courses?: StatCount;
+  documents?: StatCount;
+  document_versions?: StatCount;
+  chunks?: StatCount;
+  concepts?: StatCount;
+  relations?: StatCount;
+  sessions?: StatCount;
+  messages?: StatCount;
   storage?: {
-    documents_bytes?: number;
-    vector_count?: number;
-  };
+    documents_bytes?: StatCount;
+    vector_count?: StatCount;
+  } | null;
   today?: {
-    llm_calls?: number;
-    total_tokens?: number;
-  };
+    llm_calls?: StatCount;
+    total_tokens?: StatCount;
+  } | null;
 }
 
 export interface SystemSettings {

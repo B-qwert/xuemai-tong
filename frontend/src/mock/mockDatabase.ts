@@ -64,7 +64,8 @@ export interface MockStreamRecord {
 }
 
 const DOC_TYPES: DocType[] = ['slide', 'note', 'paper', 'exercise', 'other'];
-const ROOT_TYPES: GraphRootType[] = ['semester', 'course', 'document', 'concept'];
+const ROOT_TYPES: GraphRootType[] = ['semester', 'course', 'document', 'concept', 'overview'];
+const MOCK_CHAT_STORAGE_KEY = 'xuemai-mock-chat-runtime-v1';
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -255,6 +256,64 @@ export class MockDatabase {
         }
       }
     }
+    this.restoreMockChatState();
+  }
+
+  /**
+   * 仅 Mock 模式用 sessionStorage 恢复当前标签页的模拟会话，便于验收刷新恢复。
+   * 真实模式会话只走真实后端，绝不写入浏览器存储；测试模式不读写持久状态。
+   */
+  private restoreMockChatState(): void {
+    if (
+      import.meta.env.MODE === 'test' ||
+      typeof window === 'undefined' ||
+      typeof window.sessionStorage === 'undefined'
+    ) {
+      return;
+    }
+    try {
+      const raw = window.sessionStorage.getItem(MOCK_CHAT_STORAGE_KEY);
+      if (!raw) return;
+      const parsed: unknown = JSON.parse(raw);
+      if (!isRecord(parsed)) return;
+      if (Array.isArray(parsed.sessions) && parsed.sessions.length > 0) {
+        this.sessions = clone(parsed.sessions as SessionSummary[]);
+      }
+      if (Array.isArray(parsed.sessionMessages)) {
+        this.sessionMessages = new Map(parsed.sessionMessages as Array<[string, ChatMessage[]]>);
+      }
+      if (Array.isArray(parsed.runs)) {
+        this.runs = new Map(parsed.runs as Array<[string, AgentRun]>);
+      }
+      if (typeof parsed.counter === 'number' && Number.isFinite(parsed.counter)) {
+        this.counter = Math.max(this.counter, Math.floor(parsed.counter));
+      }
+    } catch {
+      // 被禁用或损坏的 Mock 持久状态不影响当前页；继续使用原始只读样例。
+    }
+  }
+
+  private persistMockChatState(): void {
+    if (
+      import.meta.env.MODE === 'test' ||
+      typeof window === 'undefined' ||
+      typeof window.sessionStorage === 'undefined'
+    ) {
+      return;
+    }
+    try {
+      window.sessionStorage.setItem(
+        MOCK_CHAT_STORAGE_KEY,
+        JSON.stringify({
+          sessions: this.sessions,
+          sessionMessages: Array.from(this.sessionMessages.entries()),
+          runs: Array.from(this.runs.entries()),
+          counter: this.counter,
+        }),
+      );
+    } catch {
+      // 配额/隐私模式失败时退回纯内存 Mock；不影响真实模式。
+    }
   }
 
   nextId(prefix: string): string {
@@ -264,6 +323,14 @@ export class MockDatabase {
 
   private now(): string {
     return new Date().toISOString();
+  }
+
+  private bumpStat(
+    key: 'semesters' | 'courses' | 'documents' | 'document_versions' | 'sessions' | 'messages',
+    delta: number,
+  ): void {
+    const current = this.stats[key];
+    if (typeof current === 'number') this.stats[key] = Math.max(0, current + delta);
   }
 
   private findSemester(id: string): Semester {
@@ -452,7 +519,7 @@ export class MockDatabase {
       updated_at: now,
     };
     this.semesters.unshift(semester);
-    this.stats.semesters += 1;
+    this.bumpStat('semesters', 1);
     return clone(semester);
   }
 
@@ -494,7 +561,7 @@ export class MockDatabase {
       });
     }
     this.semesters = this.semesters.filter((item) => item.id !== id);
-    this.stats.semesters = Math.max(0, this.stats.semesters - 1);
+    this.bumpStat('semesters', -1);
   }
 
   listCourses(params: Record<string, unknown> | undefined): Paginated<Course> {
@@ -549,7 +616,7 @@ export class MockDatabase {
     };
     this.courses.push(course);
     semester.course_count += 1;
-    this.stats.courses += 1;
+    this.bumpStat('courses', 1);
     return clone(course);
   }
 
@@ -597,7 +664,7 @@ export class MockDatabase {
     this.courses = this.courses.filter((item) => item.id !== id);
     const semester = this.semesters.find((item) => item.id === course.semester_id);
     if (semester) semester.course_count = Math.max(0, semester.course_count - 1);
-    this.stats.courses = Math.max(0, this.stats.courses - 1);
+    this.bumpStat('courses', -1);
   }
 
   // ---------------------------------------------------------------------------
@@ -761,8 +828,8 @@ export class MockDatabase {
     this.chunks.set(docId, []);
     course.document_count = (course.document_count ?? 0) + 1;
     if (semester) semester.document_count += 1;
-    this.stats.documents += 1;
-    this.stats.document_versions += 1;
+    this.bumpStat('documents', 1);
+    this.bumpStat('document_versions', 1);
     const task = this.createTask(docId, versionId, 'ingest');
     return {
       document: {
@@ -845,7 +912,7 @@ export class MockDatabase {
     doc.current_version = clone(version);
     doc.version_count = versions.length;
     doc.updated_at = now;
-    this.stats.document_versions += 1;
+    this.bumpStat('document_versions', 1);
     const task = this.createTask(id, version.id, 'ingest');
     return {
       document: {
@@ -876,7 +943,7 @@ export class MockDatabase {
     if (course) course.document_count = Math.max(0, (course.document_count ?? 0) - 1);
     const semester = this.semesters.find((item) => item.id === doc.semester_id);
     if (semester) semester.document_count = Math.max(0, semester.document_count - 1);
-    this.stats.documents = Math.max(0, this.stats.documents - 1);
+    this.bumpStat('documents', -1);
     for (const citation of this.citations.values()) {
       if (citation.document?.id === id) {
         citation.is_valid = false;
@@ -983,7 +1050,8 @@ export class MockDatabase {
     };
     this.sessions.unshift(session);
     this.sessionMessages.set(session.id, []);
-    this.stats.sessions += 1;
+    this.bumpStat('sessions', 1);
+    this.persistMockChatState();
     return clone(session);
   }
 
@@ -1005,6 +1073,7 @@ export class MockDatabase {
       fail(400, 'VALIDATION_ERROR', '会话标题不能为空且不超过 200 个字符。');
     session.title = title;
     session.updated_at = this.now();
+    this.persistMockChatState();
     return clone(session);
   }
 
@@ -1012,7 +1081,8 @@ export class MockDatabase {
     this.findSession(id);
     this.sessions = this.sessions.filter((item) => item.id !== id);
     this.sessionMessages.delete(id);
-    this.stats.sessions = Math.max(0, this.stats.sessions - 1);
+    this.bumpStat('sessions', -1);
+    this.persistMockChatState();
   }
 
   listSessionMessages(
@@ -1048,7 +1118,8 @@ export class MockDatabase {
     messages.push(clone(record.userMessage), clone(record.assistantMessage));
     this.sessionMessages.set(record.sessionId, messages);
     this.runs.set(record.run.id, clone(record.run));
-    this.stats.messages += 2;
+    this.bumpStat('messages', 2);
+    this.persistMockChatState();
   }
 
   // ---------------------------------------------------------------------------
@@ -1056,19 +1127,26 @@ export class MockDatabase {
   // ---------------------------------------------------------------------------
 
   getGraph(params: Record<string, unknown> | undefined): GraphResponse {
-    const rootType = queryString(params, 'root_type');
-    const rootId = queryString(params, 'root_id');
-    if (!rootType || !rootId || !ROOT_TYPES.includes(rootType as GraphRootType)) {
-      fail(400, 'VALIDATION_ERROR', '查询图谱必须提供合法的 root_type 与 root_id。');
+    const rootTypeRaw = queryString(params, 'root_type');
+    if (!rootTypeRaw || !ROOT_TYPES.includes(rootTypeRaw as GraphRootType)) {
+      fail(400, 'VALIDATION_ERROR', '查询图谱必须提供合法的 root_type。');
+    }
+    const rootType = rootTypeRaw as GraphRootType;
+    const rootId = rootType === 'overview' ? null : queryString(params, 'root_id');
+    if (rootType !== 'overview' && !rootId) {
+      fail(400, 'VALIDATION_ERROR', '非 overview 的图谱范围必须提供 root_id。');
     }
     const depth = Math.min(3, Math.max(1, Math.trunc(queryNumber(params, 'depth') ?? 2)));
-    if (rootType !== this.graph.meta.root_type || rootId !== this.graph.meta.root_id) {
+    const matchesFixture =
+      rootType === 'overview' ||
+      (rootType === this.graph.meta.root_type && rootId === this.graph.meta.root_id);
+    if (!matchesFixture) {
       const empty = fixtures.graph.empty_variant;
       return {
         elements: { nodes: [], edges: [] },
         meta: {
-          root_type: rootType as GraphRootType,
-          root_id: rootId,
+          root_type: rootType,
+          root_id: rootId ?? null,
           depth,
           node_count: 0,
           edge_count: 0,
@@ -1100,6 +1178,7 @@ export class MockDatabase {
         const structural = STRUCTURAL_RELATIONS.includes(edge.type);
         if (structural) return includeStructural;
         if (allowedRelations && !allowedRelations.has(edge.type)) return false;
+        if (edge.confidence == null) return true;
         return edge.confidence >= minConfidence;
       })
       .slice(0, maxEdges);
@@ -1110,8 +1189,8 @@ export class MockDatabase {
     return {
       elements: clone({ nodes, edges }),
       meta: {
-        root_type: rootType as GraphRootType,
-        root_id: rootId,
+        root_type: rootType,
+        root_id: rootType === 'overview' ? null : (rootId ?? null),
         depth,
         node_count: nodes.length,
         edge_count: edges.length,

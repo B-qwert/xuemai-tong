@@ -32,12 +32,13 @@ import type { DocumentListItem } from '@/types/library';
 import type { SystemSettings, SystemStats } from '@/types/system';
 import { DOC_TYPE_LABEL } from '@/utils/labels';
 import { formatDateTime } from '@/utils/format';
+import { formatStatCount } from '@/utils/stats';
 
 import shared from '@/styles/shared.module.css';
 import styles from './DashboardPage.module.css';
 
 interface DashboardData {
-  stats: SystemStats;
+  stats: SystemStats | null;
   documents: DocumentListItem[];
   settings: SystemSettings;
   health: HealthResponse;
@@ -69,23 +70,31 @@ export function DashboardPage(): React.ReactElement {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
+  const [statsError, setStatsError] = useState<ApiError | null>(null);
 
   const loadDashboard = useCallback(async (signal?: AbortSignal): Promise<void> => {
     setLoading(true);
     setError(null);
+    setStatsError(null);
     try {
-      const [stats, documentPage, settings, health] = await Promise.all([
+      const [statsResult, documentResult, settingsResult, healthResult] = await Promise.allSettled([
         fetchStats(signal),
         listDocuments({ page_size: 8, sort: 'created_at:desc' }, signal),
         fetchSettings(signal),
         fetchHealth(signal),
       ]);
       if (signal?.aborted) return;
+      if (documentResult.status === 'rejected') throw documentResult.reason;
+      if (settingsResult.status === 'rejected') throw settingsResult.reason;
+      if (healthResult.status === 'rejected') throw healthResult.reason;
+      const stats =
+        statsResult.status === 'fulfilled' && statsResult.value ? statsResult.value : null;
+      setStatsError(statsResult.status === 'rejected' ? toApiError(statsResult.reason) : null);
       setData({
         stats,
-        documents: documentPage.items,
-        settings,
-        health,
+        documents: documentResult.value.items,
+        settings: settingsResult.value,
+        health: healthResult.value,
       });
     } catch (loadError) {
       if (isAbortedError(loadError) || signal?.aborted) return;
@@ -156,7 +165,7 @@ export function DashboardPage(): React.ReactElement {
           <section className={styles.statsGrid} aria-label="学习数据统计">
             {STAT_CARDS.map((item) => {
               const Icon = item.icon;
-              const value = data.stats[item.key];
+              const value = data.stats?.[item.key];
               return (
                 <article key={item.key} className={`${styles.statCard} ${styles[item.tone]}`}>
                   <div className={styles.statTop}>
@@ -165,12 +174,38 @@ export function DashboardPage(): React.ReactElement {
                       <Icon size={19} strokeWidth={1.8} />
                     </span>
                   </div>
-                  <div className={styles.statValue}>{value.toLocaleString('zh-CN')}</div>
+                  <div className={styles.statValue}>{formatStatCount(value)}</div>
                   <div className={styles.statHint}>{item.hint}</div>
                 </article>
               );
             })}
           </section>
+          {data.stats === null && (
+            <Alert
+              className={styles.statsUnavailable}
+              type="warning"
+              showIcon
+              message="学习数据统计暂不可用"
+              description={
+                statsError
+                  ? `${statsError.code} · ${statsError.message}；最近资料与系统状态仍会正常显示。`
+                  : '后端未返回可用统计；最近资料与系统状态仍会正常显示。'
+              }
+              action={
+                <Button size="small" onClick={() => void loadDashboard()}>
+                  重试统计
+                </Button>
+              }
+            />
+          )}
+          {data.stats && (
+            <p className={styles.statsFootnote}>
+              后端辅助统计：向量记录 {formatStatCount(data.stats.storage?.vector_count)} ·
+              今日模型调用 {formatStatCount(data.stats.today?.llm_calls)} · 今日 tokens{' '}
+              {formatStatCount(data.stats.today?.total_tokens)}。数字 0 与缺失/null
+              的“暂不可用”分开显示。
+            </p>
+          )}
 
           <section className={styles.quickGrid} aria-label="快捷入口">
             <Link to="/library?upload=1" className={styles.quickCard}>
