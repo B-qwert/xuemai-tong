@@ -1100,7 +1100,9 @@ export class MockDatabase {
         const structural = STRUCTURAL_RELATIONS.includes(edge.type);
         if (structural) return includeStructural;
         if (allowedRelations && !allowedRelations.has(edge.type)) return false;
-        return edge.confidence >= minConfidence;
+        // confidence is optional/nullable: rule/co-occurrence edges without a
+        // real confidence score must not be silently dropped by this filter.
+        return edge.confidence == null || edge.confidence >= minConfidence;
       })
       .slice(0, maxEdges);
     const truncated =

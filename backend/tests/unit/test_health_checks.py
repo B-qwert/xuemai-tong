@@ -115,21 +115,23 @@ class TestVectorStoreHealth:
 
         persist = tmp_path / "chroma"
         persist.mkdir()
-        health_service.settings.CHROMA_PERSIST_DIR = persist
+        original = health_service.settings.CHROMA_PERSIST_DIR
 
         # ★ ChromaDB 不允许同路径用不同 settings 建两个实例，
         #   因此测试端与服务端必须使用完全一致的 settings。
         common = ChromaSettings(anonymized_telemetry=False)
 
         # 探活前：集合数为 0
-        client_before = chromadb.PersistentClient(path=str(persist), settings=common)
-        before = len(client_before.list_collections())
-
-        status = health_service.check_vector_store()
-
-        # 探活后：集合数仍为 0（★ 关键断言）
-        client_after = chromadb.PersistentClient(path=str(persist), settings=common)
-        after = len(client_after.list_collections())
+        health_service.settings.CHROMA_PERSIST_DIR = persist
+        try:
+            client_before = chromadb.PersistentClient(path=str(persist), settings=common)
+            before = len(client_before.list_collections())
+            status = health_service.check_vector_store()
+            # 探活后：集合数仍为 0（★ 关键断言）
+            client_after = chromadb.PersistentClient(path=str(persist), settings=common)
+            after = len(client_after.list_collections())
+        finally:
+            health_service.settings.CHROMA_PERSIST_DIR = original
 
         assert before == after == 0
         assert status.collection_exists is False
@@ -152,8 +154,12 @@ class TestVectorStoreHealth:
         )
         col.add(ids=["a"], embeddings=[[0.1, 0.2, 0.3]], documents=["x"])
 
+        original = health_service.settings.CHROMA_PERSIST_DIR
         health_service.settings.CHROMA_PERSIST_DIR = persist
-        status = health_service.check_vector_store()
+        try:
+            status = health_service.check_vector_store()
+        finally:
+            health_service.settings.CHROMA_PERSIST_DIR = original
 
         assert status.status == ComponentState.OK
         assert status.count == 1
