@@ -1,0 +1,462 @@
+{
+  "candidate_version": "v2-candidate",
+  "changed_query_ids": [
+    "q001",
+    "q003",
+    "q005",
+    "q007",
+    "q011",
+    "q012",
+    "q013",
+    "q015"
+  ],
+  "content_changes": [
+    {
+      "qrel_changes": [
+        {
+          "change": "modified",
+          "fields": {
+            "evidence_quote": {
+              "after": "常见的内部排序包括插入排序、冒泡排序、选择排序、快速排序、归并排序和堆排序。快速排序平均时间复杂度为 O(n log n)，最坏情况下为 O(n^2)。",
+              "before": "常见的内部排序包括插入排序、冒泡排序、选择排序、快速排序、归并排序和堆排序。"
+            }
+          },
+          "key": [
+            "q001",
+            "D02",
+            12
+          ]
+        }
+      ],
+      "query_fields": {
+        "expected_answer_points": {
+          "after": [
+            "冒泡排序平均时间复杂度 O(n^2)",
+            "数据结构第3章列出的内部排序包括插入排序、冒泡排序、选择排序、快速排序、归并排序和堆排序"
+          ],
+          "before": [
+            "冒泡排序平均时间复杂度 O(n^2)",
+            "数据结构课程介绍快速排序、归并排序、堆排序"
+          ]
+        },
+        "expected_concepts": {
+          "after": [
+            "冒泡排序",
+            "时间复杂度",
+            "插入排序",
+            "选择排序",
+            "快速排序",
+            "归并排序",
+            "堆排序"
+          ],
+          "before": [
+            "冒泡排序",
+            "时间复杂度",
+            "快速排序",
+            "归并排序",
+            "堆排序"
+          ]
+        },
+        "query": {
+          "after": "程序设计基础课程中冒泡排序的平均时间复杂度是多少？数据结构课程第3章列出了哪些内部排序算法？",
+          "before": "程序设计基础课程中的冒泡排序平均时间复杂度是多少？数据结构课程又介绍了哪些更高效的排序算法？"
+        }
+      },
+      "query_id": "q001",
+      "reason": "原题干称数据结构介绍了“更高效”的排序算法，但 D02 p12 只对快速排序给出优于冒泡的平均复杂度；该段列出的是全部六种内部排序。改为询问第3章列出的内部排序，补充完整排序清单，并扩展 D02 p12 引文。",
+      "recommendation": "revise"
+    },
+    {
+      "qrel_changes": [],
+      "query_fields": {
+        "expected_answer_points": {
+          "after": [
+            "二叉搜索树平衡时 O(log n)",
+            "B+ 树非叶节点存键和指针、叶子节点成有序链表，适合范围查询和排序"
+          ],
+          "before": [
+            "二叉搜索树平衡时 O(log n)、退化时 O(n)",
+            "B+ 树非叶节点存键和指针、叶子节点成有序链表，适合范围查询和排序"
+          ]
+        }
+      },
+      "query_id": "q003",
+      "reason": "删除未被 D02 p9 支持的“退化时 O(n)”；退化证据属于 q009 的 D02 p10。",
+      "recommendation": "revise"
+    },
+    {
+      "qrel_changes": [],
+      "query_fields": {
+        "expected_answer_points": {
+          "after": [
+            "函数把可复用逻辑封装，通过参数接收输入并返回结果",
+            "栈常用于函数调用管理",
+            "栈只在一端插入删除，遵循后进先出原则"
+          ],
+          "before": [
+            "栈常用于函数调用管理",
+            "栈只在一端插入删除，遵循后进先出原则"
+          ]
+        },
+        "expected_concepts": {
+          "after": [
+            "函数封装",
+            "参数",
+            "返回结果",
+            "栈",
+            "函数调用",
+            "后进先出"
+          ],
+          "before": [
+            "栈",
+            "后进先出",
+            "函数调用"
+          ]
+        },
+        "notes": {
+          "after": "跨学期：函数特性与栈的调用管理",
+          "before": "跨学期：函数与栈的调用管理"
+        },
+        "query": {
+          "after": "程序设计基础中的函数有哪些特点？它与数据结构中的栈有什么关联？数据结构对栈的操作原则是如何定义的？",
+          "before": "程序设计基础里的函数调用与数据结构中的栈有什么关联？数据结构对栈的操作原则是如何定义的？"
+        }
+      },
+      "query_id": "q005",
+      "reason": "题干原先把 D01 讲成“函数调用”，但 D01 p11 只讲函数封装、参数和返回；修订为由函数特征引向栈的调用管理，并补充函数特征要点。",
+      "recommendation": "revise"
+    },
+    {
+      "qrel_changes": [
+        {
+          "change": "modified",
+          "fields": {
+            "necessary": {
+              "after": false,
+              "before": null
+            }
+          },
+          "key": [
+            "q007",
+            "D02",
+            15
+          ]
+        }
+      ],
+      "query_fields": {},
+      "query_id": "q007",
+      "reason": "D02 p15 为非必要补充证据；D07 p17 直接支持两个要点。",
+      "recommendation": "keep"
+    },
+    {
+      "qrel_changes": [
+        {
+          "change": "modified",
+          "fields": {
+            "evidence_quote": {
+              "after": "查询优化器根据统计信息估计不同执行计划的代价，选择连接顺序与访问方式。常见的优化手段包括合理使用索引、避免在索引列上使用函数、用 EXISTS 替代部分 IN 子查询以及减少不必要的排序。",
+              "before": "查询优化器根据统计信息估计不同执行计划的代价，选择连接顺序与访问方式。"
+            }
+          },
+          "key": [
+            "q011",
+            "D07",
+            15
+          ]
+        },
+        {
+          "after": {
+            "evidence_quote": "程序设计基础中的循环与数组是理解数据库查询执行过程的基础；数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中。树形索引 B+ 树是对二叉树查找结构的一种工程化改进，这一点在数据结构课程的二叉搜索树章节中已有铺垫。",
+            "grade": 2,
+            "necessary": true
+          },
+          "change": "added",
+          "key": [
+            "q011",
+            "D07",
+            17
+          ]
+        }
+      ],
+      "query_fields": {},
+      "query_id": "q011",
+      "reason": "D07 p15 扩为完整段并增加 D07 p17，把查找算法与索引/查询优化的联系纳入证据。",
+      "recommendation": "revise"
+    },
+    {
+      "qrel_changes": [
+        {
+          "change": "modified",
+          "fields": {
+            "evidence_quote": {
+              "after": "排序是把一组数据按某个关键字重新排列的过程。冒泡排序通过相邻元素比较交换逐步把较大元素移到末尾，其平均时间复杂度为 O(n^2)。",
+              "before": "冒泡排序通过相邻元素比较交换逐步把较大元素移到末尾，其平均时间复杂度为 O(n^2)。"
+            }
+          },
+          "key": [
+            "q012",
+            "D01",
+            12
+          ]
+        },
+        {
+          "before": {
+            "evidence_quote": "归并排序稳定且时间复杂度稳定为 O(n log n)，但需要额外的辅助空间。",
+            "grade": 1,
+            "necessary": null
+          },
+          "change": "removed",
+          "key": [
+            "q012",
+            "D02",
+            13
+          ]
+        },
+        {
+          "change": "modified",
+          "fields": {
+            "evidence_quote": {
+              "after": "函数把可复用的逻辑封装起来，通过参数接收输入并返回结果，合理划分函数可以降低程序复杂度。\n排序是把一组数据按某个关键字重新排列的过程。冒泡排序通过相邻元素比较交换逐步把较大元素移到末尾，平均时间复杂度为 O(n^2)。",
+              "before": "冒泡排序通过相邻元素比较交换逐步把较大元素移到末尾，平均时间复杂度为 O(n^2)。"
+            }
+          },
+          "key": [
+            "q012",
+            "D09",
+            4
+          ]
+        }
+      ],
+      "query_fields": {
+        "course": {
+          "after": [
+            "程序设计基础"
+          ],
+          "before": [
+            "程序设计基础",
+            "数据结构"
+          ]
+        },
+        "expected_answer_points": {
+          "after": [
+            "冒泡排序通过相邻元素交换逐步把较大元素移到末尾，平均时间复杂度 O(n^2)",
+            "TXT 笔记与 PDF 讲义对冒泡排序的基本过程与平均复杂度描述一致"
+          ],
+          "before": [
+            "冒泡排序平均 O(n^2)",
+            "TXT 笔记提到后续数据结构课程会介绍快速、归并、堆排序"
+          ]
+        },
+        "expected_concepts": {
+          "after": [
+            "冒泡排序",
+            "时间复杂度",
+            "排序"
+          ],
+          "before": [
+            "冒泡排序",
+            "时间复杂度",
+            "归并排序"
+          ]
+        },
+        "notes": {
+          "after": "同学期同概念在 TXT 与 PDF 复现（multi_hop 对比）",
+          "before": "跨学期：同上概念在 PDF 与 TXT 复现"
+        },
+        "relevant_doc_ids": {
+          "after": [
+            "D01",
+            "D09"
+          ],
+          "before": [
+            "D01",
+            "D02",
+            "D09"
+          ]
+        },
+        "semester": {
+          "after": [
+            "2024-2025-1"
+          ],
+          "before": [
+            "2024-2025-1",
+            "2024-2025-2"
+          ]
+        },
+        "type": {
+          "after": "multi_hop",
+          "before": "cross_semester"
+        }
+      },
+      "query_id": "q012",
+      "reason": "D09 与 D01 同属 2024-2025-1，原 cross_semester 分类不成立；改为 multi_hop 对比题，删除无关的 D02 p13 和未受支持的第二要点。",
+      "recommendation": "revise"
+    },
+    {
+      "qrel_changes": [
+        {
+          "before": {
+            "evidence_quote": "顺序、选择和循环是结构化程序设计的三种基本控制结构。",
+            "grade": 2,
+            "necessary": null
+          },
+          "change": "removed",
+          "key": [
+            "q013",
+            "D01",
+            7
+          ]
+        },
+        {
+          "after": {
+            "evidence_quote": "if 语句根据条件选择执行分支，while 与 for 循环用于重复执行一段代码，循环必须设置合理的终止条件。",
+            "grade": 2,
+            "necessary": true
+          },
+          "change": "added",
+          "key": [
+            "q013",
+            "D01",
+            8
+          ]
+        },
+        {
+          "before": {
+            "evidence_quote": "常用的查询语句由 SELECT、FROM、WHERE、GROUP BY、ORDER BY 等子句组成。",
+            "grade": 2,
+            "necessary": null
+          },
+          "change": "removed",
+          "key": [
+            "q013",
+            "D06",
+            4
+          ]
+        },
+        {
+          "after": {
+            "evidence_quote": "SQL 是关系数据库的标准查询语言，主要包括数据定义（DDL）、数据操纵（DML）和数据控制（DCL）。常用的查询语句由 SELECT、FROM、WHERE、GROUP BY、ORDER BY 等子句组成。现代关系数据库还支持窗口函数和公用表表达式。",
+            "grade": 2,
+            "necessary": true
+          },
+          "change": "added",
+          "key": [
+            "q013",
+            "D07",
+            4
+          ]
+        }
+      ],
+      "query_fields": {
+        "expected_answer_points": {
+          "after": [
+            "程序设计基础的循环与数组是理解数据库查询执行过程的基础",
+            "SQL 是关系数据库的标准查询语言，常用查询由 SELECT、FROM、WHERE、GROUP BY、ORDER BY 等子句组成"
+          ],
+          "before": [
+            "程序设计基础的循环与数组是理解数据库查询执行过程的基础",
+            "SELECT 语句用于从表中选择列"
+          ]
+        },
+        "relevant_doc_ids": {
+          "after": [
+            "D01",
+            "D07"
+          ],
+          "before": [
+            "D01",
+            "D06",
+            "D07"
+          ]
+        }
+      },
+      "query_id": "q013",
+      "reason": "D01 p8 替换 p7，D07 p4 替换未确认版本 D06 p4；补全循环/数组与 SQL 子句要点。",
+      "recommendation": "revise"
+    },
+    {
+      "qrel_changes": [
+        {
+          "change": "modified",
+          "fields": {
+            "necessary": {
+              "after": false,
+              "before": null
+            }
+          },
+          "key": [
+            "q015",
+            "D08",
+            7
+          ]
+        }
+      ],
+      "query_fields": {},
+      "query_id": "q015",
+      "reason": "D06 p10/p11 已足够回答；D08 p7 仅补充，标为非必要证据。",
+      "recommendation": "keep"
+    }
+  ],
+  "generated_on": "2026-12-22",
+  "human_confirmation_required": true,
+  "human_verified": false,
+  "metadata_enrichment": {
+    "applies_to_all": true,
+    "expected_evidence": "由原文段落重建，补齐完整 quote 与版本/复核元数据。",
+    "qrel_count_after": 71,
+    "qrel_count_before": 71,
+    "qrel_fields": [
+      "status",
+      "necessary",
+      "course",
+      "semester",
+      "page",
+      "section",
+      "logical_doc_id",
+      "version_label",
+      "version_relation",
+      "version_relation_to",
+      "review_method",
+      "reviewer_type",
+      "human_verified",
+      "reviewed_on",
+      "review_action",
+      "review_note"
+    ],
+    "query_fields": [
+      "status",
+      "review_method",
+      "reviewer_type",
+      "human_verified",
+      "reviewed_on",
+      "review_recommendation",
+      "review_note"
+    ]
+  },
+  "notes": [
+    "本文件是 AI 辅助审核的变更记录，不是人工审核记录。",
+    "candidate 必须经队长确认后才能冻结用于正式实验。"
+  ],
+  "pending_decision_ids": [
+    "q014",
+    "q020",
+    "q035"
+  ],
+  "recommendation_counts": {
+    "exclude": 0,
+    "keep": 34,
+    "revise": 6
+  },
+  "review_method": "ai_assisted",
+  "reviewer_type": "ai",
+  "revised_query_ids": [
+    "q001",
+    "q003",
+    "q005",
+    "q011",
+    "q012",
+    "q013"
+  ],
+  "schema_version": "stage07-candidate-changes-v2",
+  "source_version": "v1-candidate"
+}

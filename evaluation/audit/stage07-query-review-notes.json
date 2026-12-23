@@ -1,0 +1,339 @@
+{
+  "q001": {
+    "ai_review_findings": [
+      "D01 p12 直接给出冒泡平均 O(n^2)，D02 p12 列出快排/归并/堆排序，证据覆盖两个答案要点",
+      "D02 p12 只列算法名称未展开各算法复杂度；问题问“介绍了哪些算法”，当前回答口径可接受"
+    ],
+    "recommended_action": "保留；人工确认 D02 p12 的 evidence_quote 是否需扩到整段（含快排复杂度）",
+    "review_priority": "low"
+  },
+  "q002": {
+    "ai_review_findings": [
+      "D01 p9 支持数组连续存储/下标从0开始/越界未定义；D02 p3 支持顺序表与链表",
+      "答案要点与原文一致，跨学期证据成立"
+    ],
+    "recommended_action": "保留",
+    "review_priority": "low"
+  },
+  "q003": {
+    "ai_review_findings": [
+      "D02 p9 支持 BST 平衡时 O(log n)；D07 p13 支持 B+ 树结构/范围查询",
+      "证据覆盖两个答案要点"
+    ],
+    "recommended_action": "保留",
+    "review_priority": "low"
+  },
+  "q004": {
+    "ai_review_findings": [
+      "D01 p13 支持复杂度定义与量级；D02 p12 只支持快排 O(n log n)",
+      "答案要点提到二分查找 O(log n)，但 qrels 缺 D02 p14（顺序/二分/哈希）"
+    ],
+    "recommended_action": "补 D02 p14（grade 2）或在答案要点中删去二分查找示例",
+    "review_priority": "medium"
+  },
+  "q005": {
+    "ai_review_findings": [
+      "D01 p11 只讲函数封装/参数/返回，没有讲“函数调用”",
+      "问题前提“程序设计基础里的函数调用”在当前 D01 中缺直接证据；D02 p4/p5 支持栈原则及函数调用管理",
+      "跨学期证据真实存在，但两课程之间的主题连接偏弱"
+    ],
+    "recommended_action": "人工决定：改题为“函数与栈的关联”，或保留并标注前提部分无直接证据",
+    "review_priority": "high"
+  },
+  "q006": {
+    "ai_review_findings": [
+      "D02 p11 只是第3章标题；问题要求“第3章具体讲了什么”",
+      "答案要点只写“讲排序、查找与复杂度”，与问题“具体内容”不匹配",
+      "expected_concepts 含快排/归并/堆/二分，但 qrels 未收录 D02 p12-p14"
+    ],
+    "recommended_action": "补 D02 p12-p14 证据，并把答案要点改为具体算法与复杂度",
+    "review_priority": "high"
+  },
+  "q007": {
+    "ai_review_findings": [
+      "D07 p17 直接引用程序设计基础的循环/数组和数据结构的树/排序/查找；D02 p15 再次说明衔接",
+      "D07 p17 还提到 B+ 树是二叉树查找结构的工程化改进，可作为跨课程脉络",
+      "答案要点均有支持"
+    ],
+    "recommended_action": "保留；可考虑人工确认是否将 D07 p17 第二句列为额外答案要点",
+    "review_priority": "low"
+  },
+  "q008": {
+    "ai_review_findings": [
+      "D01 p13 支持常见复杂度量级；D02 p14 支持顺序/二分查找",
+      "答案要点提到快速排序平均 O(n log n)，qrels 缺 D02 p12",
+      "D01 p13 qrel quote 是句子后半段，仍能精确匹配正文；建议改为完整句子以利人工复核"
+    ],
+    "recommended_action": "补 D02 p12（grade 2），并把 D01 p13 quote 扩为完整句",
+    "review_priority": "medium"
+  },
+  "q009": {
+    "ai_review_findings": [
+      "D02 p7 只说明“二叉树每个节点最多有两棵子树”，不是二叉搜索树定义",
+      "问题要求 BST 与 B+ 异同；qrels 缺 D02 p9（BST 有序性/O(log n)）与 p10（退化 O(n)）",
+      "答案要点仅“每个节点最多两棵子树”，未覆盖 BST 有序性及性能特征"
+    ],
+    "recommended_action": "补 D02 p9/p10，修正答案要点并考虑去掉泛泛的 p7",
+    "review_priority": "high"
+  },
+  "q010": {
+    "ai_review_findings": [
+      "D02 p10 支持 BST 退化 O(n) 与后续引入平衡树/B+ 树",
+      "D07 p13 qrel quote 仅“常见索引实现包括 B/B+/哈希”，未回答“数据库为何引入 B+ 树”",
+      "同段后半句含 B+ 树叶子链表/范围查询原因，应扩引"
+    ],
+    "recommended_action": "把 D07 p13 quote 扩为整段（含 B+ 树结构原因），必要时补 D07 p14",
+    "review_priority": "medium"
+  },
+  "q011": {
+    "ai_review_findings": [
+      "D02 p14 支持有序表二分查找 O(log n)",
+      "D07 p15 只讲优化器选择执行计划，没有直接连接二分查找或索引访问方式",
+      "答案要点“查询优化器…合理使用索引”在 p15 前半句缺“合理使用索引”原话，需扩引或换证据",
+      "D07 p14 更直接（索引加快查询），但仍未明确二分查找"
+    ],
+    "recommended_action": "人工确认联系口径；建议补 D07 p14 并把答案要点改为“索引加速有序/范围访问”",
+    "review_priority": "medium"
+  },
+  "q012": {
+    "ai_review_findings": [
+      "问题只比较 D09 TXT 与 D01 PDF 的冒泡排序，两者均属 2024-2025-1，不是跨学期",
+      "qrel 含 D02 p13 归并排序，与问题无关",
+      "答案要点第二条“TXT 提到后续数据结构…”未被 qrel 支持（该句在 D09 p6），且问题未问",
+      "当前类型 cross_semester 与问题/证据不一致，且会污染跨学期统计"
+    ],
+    "recommended_action": "提交类别修订建议（建议 multi_hop 同文档组对比）；该题为 tune，不在测试集，但未获确认前仍不得改类别；删 D02 证据和第二答案要点需确认",
+    "review_priority": "high"
+  },
+  "q013": {
+    "ai_review_findings": [
+      "qrels 仅 D06/D07，均为 2025-2026-1；无 2024-2025-1 程序设计基础证据",
+      "D07 p17 直接说明循环/数组与数据库查询执行的关系，D06 p4 支持 SELECT",
+      "当前证据不能支撑“跨学期”，需补 D01 p7（控制结构）和 p9（数组）"
+    ],
+    "recommended_action": "补 D01 p7/p9 证据，保留 D07 p17 与 D06 p4；补后仍为跨学期",
+    "review_priority": "high"
+  },
+  "q014": {
+    "ai_review_findings": [
+      "D06 p13 qrel quote 只取第一句，未覆盖答案要点中的索引利弊（同段第二句）",
+      "D07 p14 覆盖最左前缀/覆盖索引，但未覆盖 B+ 树结构（p13）和优化器（p15）",
+      "缺少 v1 完整索引章节与 v2 扩展内容的分段对比"
+    ],
+    "recommended_action": "D06 p13 quote 扩为整段，补 D07 p13/p15；答案要点与证据同步",
+    "review_priority": "high"
+  },
+  "q015": {
+    "ai_review_findings": [
+      "D06 p10/p11 完整支持 ACID 与脏读/不可重复读/幻读",
+      "D08 p7 qrel quote 仅为“容易混淆点三…”，没有支持任何答案要点；若作为补充证据，应扩为整段或删除",
+      "问题本身可由 D06 p10/p11 回答，D08 并非必要"
+    ],
+    "recommended_action": "删除 D08 p7 或扩为整段并标明非必要；保留 D06 p10/p11",
+    "review_priority": "medium"
+  },
+  "q016": {
+    "ai_review_findings": [
+      "D06 p8 整段同时支持范式化目的与过度规范化代价",
+      "答案要点与原文一致"
+    ],
+    "recommended_action": "保留",
+    "review_priority": "low"
+  },
+  "q017": {
+    "ai_review_findings": [
+      "D05 p4 支持两个 SQL 查询任务",
+      "D05 p5 是表格段落，students/courses 是同一段两行；qrels 拆成两条重复证据",
+      "应合并为一条表格段落证据"
+    ],
+    "recommended_action": "合并 D05 p5 的 students/courses 两条为一条（quote 用整段表格），避免重复计量",
+    "review_priority": "medium"
+  },
+  "q018": {
+    "ai_review_findings": [
+      "D07 p15 支持合理索引/避免函数/EXISTS/减少排序；D07 p14 支持联合索引最左前缀/覆盖索引",
+      "两个答案要点均有支持"
+    ],
+    "recommended_action": "保留；p14 可标 grade 1 或必要证据取决于是否要求覆盖索引",
+    "review_priority": "low"
+  },
+  "q019": {
+    "ai_review_findings": [
+      "D04 p1 quote“结构”仅标题片段，不支持答案要点",
+      "D04 p7 是完整复杂度表格；qrels 拆成数组栈/链栈/循环队列三条同段落证据，重复计量",
+      "表格原文支持入队/入栈与出队/出栈全部 O(1)（数组栈入栈 O(1) 均摊）",
+      "当前行导致映射歧义（“结构”也命中表格表头）"
+    ],
+    "recommended_action": "删除 p1，合并 p7 为一条完整表格 quote（含表头与三行）",
+    "review_priority": "high"
+  },
+  "q020": {
+    "ai_review_findings": [
+      "D02 p9/p10 支持平衡 O(log n)/退化 O(n)，D07 p13 支持叶子有序链表/范围查询",
+      "证据跨 2024-2025-2 与 2025-2026-1，但类型为 multi_hop；类别口径与 cross_semester 重叠，需队确认",
+      "该题为测试集，只有2道 multi_hop，不可无确认改划分"
+    ],
+    "recommended_action": "报告分类口径；测试集保持不动，等待队长确认类型规则",
+    "review_priority": "medium"
+  },
+  "q021": {
+    "ai_review_findings": [
+      "问题问 D01 第3页全部内容；答案要点含函数、冒泡、复杂度、后续衔接",
+      "qrels 只有 D01 p10 标题和 p11 函数，缺 p12 冒泡、p13 复杂度、p14 后续衔接",
+      "当前证据不足以支持完整答案要点"
+    ],
+    "recommended_action": "补 D01 p12-p14（grade 2），保留 p10/p11",
+    "review_priority": "high"
+  },
+  "q022": {
+    "ai_review_findings": [
+      "D02 p4 直接支持栈 LIFO、队列 FIFO"
+    ],
+    "recommended_action": "保留",
+    "review_priority": "low"
+  },
+  "q023": {
+    "ai_review_findings": [
+      "D02 p12 直接支持快排平均/最坏复杂度"
+    ],
+    "recommended_action": "保留",
+    "review_priority": "low"
+  },
+  "q024": {
+    "ai_review_findings": [
+      "D02 p8 直接支持前序遍历根-左-右"
+    ],
+    "recommended_action": "保留",
+    "review_priority": "low"
+  },
+  "q025": {
+    "ai_review_findings": [
+      "D02 p14 直接支持有序表二分查找 O(log n)"
+    ],
+    "recommended_action": "保留",
+    "review_priority": "low"
+  },
+  "q026": {
+    "ai_review_findings": [
+      "D02 p14 直接支持哈希表平均查找接近 O(1)"
+    ],
+    "recommended_action": "保留",
+    "review_priority": "low"
+  },
+  "q027": {
+    "ai_review_findings": [
+      "D01 p5 直接支持 int/float/char 与 Python 无需显式类型声明"
+    ],
+    "recommended_action": "保留",
+    "review_priority": "low"
+  },
+  "q028": {
+    "ai_review_findings": [
+      "D06 p13 qrel quote 只取第一句，答案要点含“加速查询但降低写入速度、占存储”（第二句）",
+      "问题问第4节索引初步的描述；建议用整段作为证据"
+    ],
+    "recommended_action": "D06 p13 quote 扩为完整段",
+    "review_priority": "medium"
+  },
+  "q029": {
+    "ai_review_findings": [
+      "D06 p10 直接支持原子性/一致性/隔离性/持久性"
+    ],
+    "recommended_action": "保留",
+    "review_priority": "low"
+  },
+  "q030": {
+    "ai_review_findings": [
+      "D06 p7 直接支持 1NF/2NF/3NF 要求"
+    ],
+    "recommended_action": "保留",
+    "review_priority": "low"
+  },
+  "q031": {
+    "ai_review_findings": [
+      "D07 p11 quote 覆盖四种隔离级别；问题只问哪种允许脏读，证据足够",
+      "可考虑把 quote 收窄到“读未提交允许脏读”以避免无关信息"
+    ],
+    "recommended_action": "保留（可选收窄 quote）",
+    "review_priority": "low"
+  },
+  "q032": {
+    "ai_review_findings": [
+      "D07 p13 直接支持 B+ 树结构、叶子链表、范围查询与排序"
+    ],
+    "recommended_action": "保留",
+    "review_priority": "low"
+  },
+  "q033": {
+    "ai_review_findings": [
+      "D04 p7 完整表格支持三类结构出队/出栈均 O(1)",
+      "qrels 只取“数组栈”“循环队列”两个单元格，缺链栈与复杂度数值，且同段落重复",
+      "D04 无页码（DOCX），答案只能用表格定位"
+    ],
+    "recommended_action": "合并为一条 p7 完整表格 quote（含表头和链栈行）",
+    "review_priority": "high"
+  },
+  "q034": {
+    "no_answer_probe_terms": ["Dijkstra", "最短路径", "图论"],
+    "ai_review_findings": [
+      "全文未发现 Dijkstra/最短路径；D02 只覆盖线性表、树、排序查找，无图论章节",
+      "无答案题不应添加 qrel"
+    ],
+    "recommended_action": "保留 no_answer；用探针结果作为报告依据",
+    "review_priority": "low"
+  },
+  "q035": {
+    "no_answer_probe_terms": ["快照读", "MVCC", "多版本并发控制", "undo", "ReadView"],
+    "ai_review_findings": [
+      "资料提到多版本并发控制保证隔离性，但未给出快照读/MVCC 内部实现细节",
+      "关键词探针可区分“部分命中”与“足够回答”；需要报告说明部分命中不等于可回答"
+    ],
+    "recommended_action": "保留 no_answer；人工确认“仅提到 MVCC”不构成回答",
+    "review_priority": "medium"
+  },
+  "q036": {
+    "no_answer_probe_terms": ["链表反转", "反转", "链表"],
+    "ai_review_findings": [
+      "D01 未讲链表；D02 有链表概念但无链表反转代码；全文无链表反转完整代码",
+      "问题指定讲义，讲义本身无链表内容"
+    ],
+    "recommended_action": "保留 no_answer",
+    "review_priority": "low"
+  },
+  "q037": {
+    "no_answer_probe_terms": ["红黑树", "旋转", "平衡树"],
+    "ai_review_findings": [
+      "全文无红黑树与插入旋转规则；D02 p10 只提“后续引入平衡树与 B+ 树”",
+      "“平衡树”部分命中不代表能回答红黑树旋转"
+    ],
+    "recommended_action": "保留 no_answer；报告注明部分关键词命中",
+    "review_priority": "medium"
+  },
+  "q038": {
+    "no_answer_probe_terms": ["第三范式分解", "分解例题", "例题答案"],
+    "ai_review_findings": [
+      "作业说明只给范式要求，未给第三范式分解例题答案",
+      "请确认作业说明是否有附件/表格未解析；当前盘点只有9段"
+    ],
+    "recommended_action": "保留 no_answer；人工确认 DOCX 无遗漏附件",
+    "review_priority": "medium"
+  },
+  "q039": {
+    "no_answer_probe_terms": ["线性代数", "特征值", "矩阵"],
+    "ai_review_findings": [
+      "样例资料无线性代数课程；无矩阵特征值定义",
+      "no_answer 正确"
+    ],
+    "recommended_action": "保留 no_answer",
+    "review_priority": "low"
+  },
+  "q040": {
+    "ai_review_findings": [
+      "问题“排序的复杂度是多少”未指明算法与复杂度类型，确属歧义",
+      "答案要点要求列出多种情况，但 qrels 仅 D02 p12 快排",
+      "缺 D02 p13 归并/堆排序，无法支持“列出多种情况”"
+    ],
+    "recommended_action": "补 D02 p13（grade 1/2）并明确可接受的澄清回答；测试集不改类型",
+    "review_priority": "high"
+  }
+}

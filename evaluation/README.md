@@ -1,6 +1,10 @@
 # 评估数据集与实验目录（evaluation）
 
-> ⚠️ **本目录当前为空。阶段四只建立结构与规范，未生成任何数据集或实验结果。**
+> **阶段七第三轮状态（2026-12-22）**：10 份合成资料的阶段六解析/分块盘点、40 题评估集、`v1-draft`（62 条证据）、`v1-candidate`（14 题修订、71 条证据）与 **`v2-candidate`（AI 辅助全量审核，71 条证据，待队长确认）**已准备；运行时映射契约 v3、真实运行时 qrels 转换器、指标 schema v2、三组 P0 + 一组 P1 实验协议与运行手册已对齐。**尚无真实向量检索、真实 LLM 或真实检索实验结果。**
+>
+> 按队长 2026-12-22 调整，数据集审核方式为 **AI 辅助全量审核 + 人工重点抽查**：`v2-candidate` 的 `review_method=ai_assisted`、`reviewer_type=ai`、`human_verified=false`，仅待队长确认后冻结。仓库外报告为 `stage-07-dataset-ai-review.md` 与 `stage-07-dataset-review-confirmation.md`；原双人独立人工审核表和 Cohen's Kappa 计算要求已取消。实验二的答案要点审核与实验三的时间线审核仍需真实人员完成，不由 AI 代填。
+>
+> §1–§7 保留为阶段四的初始规划；与当前实现不一致处（尤其是数据集规模、字段、相关性等级口径）以 §9「阶段七实际状态与工具」和 `datasets/v1/README.md` 为准。
 
 ---
 
@@ -65,7 +69,7 @@ evaluation/
 | # | 原则 |
 | --- | --- |
 | 1 | **标注先于实验**。不得边跑边调标注，否则数据被污染 |
-| 2 | **双人标注 + 分歧仲裁**。两人独立标注，分歧由队长裁决 |
+| 2 | **AI 辅助全量审核 + 人工重点抽查**（2026-12-22 队长调整）。不要求双人独立标注，不计算 Cohen's Kappa |
 | 3 | **保留原始标注**。不得因为"结果不好看"而修改标注 |
 | 4 | **记录标注者与时间**。便于追溯 |
 | 5 | **包含负样本**。至少 15% 为"资料中无答案"的问题 |
@@ -102,7 +106,7 @@ evaluation/
 
 | 检查项 | 方法 |
 | --- | --- |
-| 一致性 | 计算双人标注的 Cohen's Kappa，目标 ≥ 0.7 |
+| 可追溯性 | AI 审核逐题记录 `review_method`、`reviewer_type`、`human_verified`；人工抽查范围与决定另记，不使用 Cohen's Kappa |
 | 完整性 | 每条查询至少 1 个 relevant 片段（`no_answer` 类型除外） |
 | 无泄漏 | 标注时不得查看检索结果 |
 
@@ -260,3 +264,56 @@ results/reports/{实验名}_report.md
 - [样例数据说明](../sample-data/README.md)
 - [任务清单](../docs/planning/task-backlog.md)
 - [根 README](../README.md)
+
+---
+
+## 9. 阶段七实际状态与工具（2026-12-22）
+
+### 9.1 当前数据
+
+- 历史版本：`datasets/v1/` 的 `v1-draft` 为 40 题（跨学期 13、多证据 7、单证据 13、无答案 6、歧义 1）、62 条证据；`v1-candidate` 为 14 题修订、71 条证据。两者保留供追溯，均不自动作为正式实验集。
+- 当前审核候选：`datasets/v2-candidate/`，40 题（跨学期 12、多证据 8、单证据 13、无答案 6、歧义 1），调参集 32、测试集 8；测试集为跨学期 2、多证据 2、单证据 2、无答案 1、歧义 1，跨学期测试题仍为 q005、q010。全量 40 题结果只能作描述性分析，不能与独立测试集结果混写。
+- 资料盘点：10 份合成文件，覆盖 6 个课程资料条目、3 个学期；其中 `D02`/`D03` 与 `D09`/`D10` 是两对精确重复文件（相同 SHA256，共 8 份唯一内容），重复文件不视为独立证据；D06/D07 的版本关系仍为 `version_candidate_pending_confirmation`。
+- `v2-candidate` qrels：71 条段落级证据，全部 `chunk_id=null`、`grade` 为 1 或 2；每条都有 `necessary`、页码、章节、课程和学期元数据，其中 q007 的 D02 p15、q015 的 D08 p7 标为 `necessary=false`。**grade 1 和 2 都计入相关证据**，`grade` 是 nDCG 增益。
+- `v2-candidate` 审核：AI 辅助全量审核，keep 34 / revise 6 / exclude 0；内容有变化的 8 题仍需追溯（q001、q003、q005、q007、q011、q012、q013、q015），其余 2 处为不必要的 qrel 标记而非题目改写。`review_method=ai_assisted`、`reviewer_type=ai`、`human_verified=false`，状态 `ai_reviewed_pending_human_confirmation`，**必须由队长确认后才能正式冻结**。原 q005、q012、q013 等问题已在本轮 AI 审核中修订；q014 涉及 D06/D07 未确认版本关系，q040 的歧义仍待队长决定。
+- 仓库外交付：`stage-07-dataset-ai-review.md`（40 题逐题 10 项审核、原文证据和变更建议）、`stage-07-dataset-review-confirmation.md`（队长快速确认版）；原 `stage-07-dataset-human-review.md` 不再要求填写，作为历史材料保留。本轮不计算 Cohen's Kappa，不声称双人独立人工标注。
+
+### 9.2 工具
+
+```powershell
+cd backend
+uv run python ../evaluation/scripts/build_ai_reviewed_dataset.py
+uv run python ../evaluation/scripts/render_dataset_review.py
+uv run python ../evaluation/scripts/map_evidence.py
+uv run python ../evaluation/scripts/build_candidate_dataset.py
+uv run python ../evaluation/scripts/map_evidence.py --dataset-dir ../evaluation/datasets/v1-candidate --prefix stage07-v1-candidate
+uv run python ../evaluation/scripts/map_evidence.py --dataset-dir ../evaluation/datasets/v2-candidate --prefix stage07-v2-candidate
+uv run python ../evaluation/scripts/audit_dataset.py --output-dir ../evaluation/reports --prefix stage07-query-audit
+uv run python ../evaluation/scripts/evaluate_retrieval.py --prefix stage07-not-executed
+uv run python ../evaluation/scripts/evaluate_answers.py --prefix stage07-answer-not-executed
+uv run python ../evaluation/scripts/prepare_experiments.py
+```
+
+- `build_parser_inventory.py` 用阶段六正式解析器读取 `sample-data/evaluation/`。
+- `build_ai_reviewed_dataset.py` 在 `v1-candidate` 基础上生成 `v2-candidate`，不改写 v1 或 v1-candidate；每条 query/qrel 写入审核元数据，`review_method=ai_assisted`、`reviewer_type=ai`、`human_verified=false`，不会声称人工审核。
+- `render_dataset_review.py` 只读取 v2 候选并生成仓库外 `stage-07-dataset-ai-review.md`、`stage-07-dataset-review-confirmation.md`，不修改数据集。
+- `map_evidence.py` 默认只在阶段六参考分块上验证映射算法；提供 `--runtime-map`（v3 字段见 `RUNTIME_MAPPING_CONTRACT.md`）时才做运行时映射，不能猜测生产数据库 ID。v1/v2 映射导出会被拒绝。没有运行时导出时结果 scope 明确标记为 `stage6_reference`，**不是正式运行时映射或真实检索实验**。
+- `convert_runtime_qrels.py` 只接受 `provenance=real_runtime` 的 v3 映射、唯一 child chunk、完整 `version_id` 且 `manual_review_required=false` 的行；缺失、歧义、跨块、父块或非真实 provenance 会整体拒绝，不写部分 qrels，也不修改 v1/v1-candidate/v2-candidate。
+- `evaluate_retrieval.py` 未提供 `--results` 时生成 40 题 `not_executed` 记录；提供结果时必须用 `--provenance` 声明来源。无结果时不生成任何检索指标。文档级与分块级统计分开；失败、缺失、明确未执行、空结果、重复召回、非法 ID 分别计数。检索结果 schema 为 `stage07-eval-metrics-v2`，新增执行成功率、无答案拒答判定来源、零填充排名指标等口径。
+- `evaluate_answers.py` 读取外部回答记录（`answer`、`citations`、`refused`，以及可选的 `ranked_chunk_ids`）和可选人工要点审核 `--judgments`；不调用模型，引用合法率与答案要点覆盖均不会被当作事实正确率。实验二/三的答案要点、时间线审核仍需真实人员完成，AI 审核不能替代。
+- `build_candidate_dataset.py` 从 v1 生成 `v1-candidate`（14 题、71 条证据），只做证据补全/合并与两处答案要点同步；`v2-candidate` 由 `build_ai_reviewed_dataset.py` 基于 v1-candidate 再做 AI 审核修订。
+- 三组 P0 + 一组 P1 的冻结协议、输入输出和统计口径见 `EXPERIMENTS.md`；运行时映射与结果 Schema 见 `RUNTIME_MAPPING_CONTRACT.md`；示例输入见 `examples/`。数据集审核方式按队长 2026-12-22 指令调整为 AI 辅助全量审核 + 人工重点抽查，不计算 Cohen's Kappa。
+- 测试命令：在 `backend` 目录执行 `uv run pytest ../evaluation/tests -q`（或 `uv run --directory backend pytest ../evaluation/tests -q`）；阶段七第三轮评估自测 73 项通过，解析器回归另见最终报告。
+
+### 9.3 结果文件
+
+- 解析盘点：`reports/stage07-parser-inventory.json`。
+- 证据映射：`reports/stage07-v1-reference-evidence-map.jsonl` / `-summary.json` / `-manual-review.csv`；`stage07-v1-candidate-evidence-map*`、`stage07-v2-candidate-evidence-map*` 为候选映射，scope 仍是 `stage6_reference`。
+- 运行时 qrels 示例：`examples/runtime-qrels.example.jsonl`（虚构 ID，仅说明转换后的字段结构）；结构契约见 `RUNTIME_MAPPING_CONTRACT.md`。
+- 评估运行：`reports/stage07-not-executed-run.json` / `-per-query.csv` / `-summary.md`；回答工具未执行记录 `stage07-answer-not-executed-run.json` / `-per-query.csv`。
+- 实验准备：`reports/stage07-experiment-status.json` 与 `EXPERIMENTS.md`。
+- 数据集审核：`datasets/v2-candidate/` 及 `candidate_changes.json`；仓库外 `stage-07-dataset-ai-review.md`、`stage-07-dataset-review-confirmation.md`；阶段二逐题审核记录保留在 `reports/stage07-query-audit.*`、`audit/stage07-query-review-notes.json`、`audit/stage07-manual-review.md`，原 `stage-07-dataset-human-review.md` 作为历史材料保留。
+
+### 9.4 未执行
+
+没有运行真实向量检索、真实 LLM、Agent 或付费 API 实验；三组 P0 与一组 P1 实验均为 `not_executed`，仅准备协议和工具。没有安装额外 AI 依赖，也不修改正式解析器、分块算法、锁文件或队长生产代码。真实运行时映射与运行时 qrels 尚未提供，正式证据映射保持待映射；`v2-candidate` 尚未经队长确认，不能用于正式实验。没有生成或伪造人工审核记录、Kappa 值、人工一致率、实验结果表或提升比例。
