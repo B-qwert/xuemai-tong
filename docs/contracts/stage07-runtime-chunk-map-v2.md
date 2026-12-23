@@ -1,5 +1,11 @@
 # stage07-runtime-chunk-map-v2 — 后端运行时 Chunk 导出契约
 
+> **集成后状态（2026-12-23）**：v2 仅为历史兼容导出，不满足成员 B 最终
+> `stage07-runtime-chunk-map-v3` 的 `schema_version/provenance/documents[].chunks[]`
+> 契约，**不得再用于正式评估映射或转换为运行时 qrels**。当前导出入口见
+> `docs/contracts/stage07-runtime-chunk-map-v3.md` 与
+> `evaluation/RUNTIME_MAPPING_CONTRACT.md`。`build_runtime_chunk_map` 保留用于既有测试。
+
 日期：2026-12-22。实现入口：`backend/app/services/runtime_chunk_export.py` 的
 `build_runtime_chunk_map(session, *, user_id, document_ids=None)`。
 

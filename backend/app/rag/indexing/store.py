@@ -271,7 +271,13 @@ class ChromaVectorStore:
                         path=str(self.persist_dir),
                         settings=ChromaSettings(anonymized_telemetry=False),
                     )
-                    if self.collection_name not in {c.name for c in client.list_collections()}:
+                    # Chroma 0.6 returns collection names (newer versions may
+                    # return Collection objects); accept both read-only forms.
+                    existing_names = {
+                        c if isinstance(c, str) else getattr(c, "name", "")
+                        for c in client.list_collections()
+                    }
+                    if self.collection_name not in existing_names:
                         return 0
                     collection = client.get_collection(
                         name=self.collection_name, embedding_function=None

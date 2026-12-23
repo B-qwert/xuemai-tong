@@ -421,6 +421,15 @@ class TaskWorker:
                     # later rebuild an index when child rows exist.
                     meta.update({"embedding_done": False, "searchable": False})
 
+                if verification is not None:
+                    # The concept/graph contract is triggered when a version
+                    # becomes READY. Best-effort within a savepoint: graph is a
+                    # derived projection and must not invalidate a verified
+                    # index; the same transaction is committed below.
+                    from app.knowledge_graph.service import refresh_user_concepts_safely
+
+                    refresh_user_concepts_safely(session, user_id=task.user_id)
+
                 task_service.succeed_task(
                     session,
                     task_id=task.task_id,

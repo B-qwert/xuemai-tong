@@ -267,15 +267,14 @@ results/reports/{实验名}_report.md
 
 ---
 
-## 9. 阶段七实际状态与工具（2026-12-22）
+## 9. 阶段七实际状态与工具（2026-12-23 统一集成更新）
 
 ### 9.1 当前数据
 
 - 历史版本：`datasets/v1/` 的 `v1-draft` 为 40 题（跨学期 13、多证据 7、单证据 13、无答案 6、歧义 1）、62 条证据；`v1-candidate` 为 14 题修订、71 条证据。两者保留供追溯，均不自动作为正式实验集。
-- 当前审核候选：`datasets/v2-candidate/`，40 题（跨学期 12、多证据 8、单证据 13、无答案 6、歧义 1），调参集 32、测试集 8；测试集为跨学期 2、多证据 2、单证据 2、无答案 1、歧义 1，跨学期测试题仍为 q005、q010。全量 40 题结果只能作描述性分析，不能与独立测试集结果混写。
-- 资料盘点：10 份合成文件，覆盖 6 个课程资料条目、3 个学期；其中 `D02`/`D03` 与 `D09`/`D10` 是两对精确重复文件（相同 SHA256，共 8 份唯一内容），重复文件不视为独立证据；D06/D07 的版本关系仍为 `version_candidate_pending_confirmation`。
-- `v2-candidate` qrels：71 条段落级证据，全部 `chunk_id=null`、`grade` 为 1 或 2；每条都有 `necessary`、页码、章节、课程和学期元数据，其中 q007 的 D02 p15、q015 的 D08 p7 标为 `necessary=false`。**grade 1 和 2 都计入相关证据**，`grade` 是 nDCG 增益。
-- `v2-candidate` 审核：AI 辅助全量审核，keep 34 / revise 6 / exclude 0；内容有变化的 8 题仍需追溯（q001、q003、q005、q007、q011、q012、q013、q015），其余 2 处为不必要的 qrel 标记而非题目改写。`review_method=ai_assisted`、`reviewer_type=ai`、`human_verified=false`，状态 `ai_reviewed_pending_human_confirmation`，**必须由队长确认后才能正式冻结**。原 q005、q012、q013 等问题已在本轮 AI 审核中修订；q014 涉及 D06/D07 未确认版本关系，q040 的歧义仍待队长决定。
+- 当前待冻结候选：`datasets/v3-candidate/`（由 `v2-candidate` 派生，不覆盖历史版本），40 题、71 条 qrel，调参 32 / 测试 8，类型计数仍为跨学期 12、多证据 8、单证据 13、无答案 6、歧义 1。测试集仍为 q005、q010、q015、q020、q025、q030、q035、q040。它已应用项目总协调批准的技术决策，但仍是 `leader_decision_applied_pending_human_spotcheck`、`frozen=false`、`human_verified=false`，不得用于正式实验或对外报告正式指标。
+- 资料盘点：10 份合成文件，3 个学期、8 份唯一内容；`D02`/`D03` 与 `D09`/`D10` 是两对精确重复文件（相同 SHA256）。**统一集成修正**：B 第二轮在 CRLF 工作副本上计算了 D06–D10 的 SHA256；仓库 `.gitattributes` 将文本文件规范为 LF，集成已按当前 Git 文件重生成盘点，只有 SHA 随之改变（D06 `d8da…`、D07 `3ba3…`、D08 `8be5…`、D09/D10 `0612…`），段落/分块计数未变。真实运行时上传 SHA 与修正后的盘点一致。D06/D07 已由项目总协调确认为合成资料设计中的先后版本；隔离运行通过实际“上传新版本”接口建立 v1→v2 关系。
+- `v3-candidate`：q005 D01 p11 为直接支持必要要点，grade 1→2；q007 必要证据仅 D07 p17（2025-2026-1），D02 p15 `necessary=false`，保留知识关联类但不计入必须跨学期证据；q010 题干与要点新增 D07 p13 的 B+ 树结构/范围查询要求；q011 修正报告描述（联合索引/覆盖索引在 D07 p14，p17 是课程关联），JSONL 原文不变；q014 的 D06/D07 已确认，且仅该题要求显式历史检索范围；q020 主类 `multi_hop` 并记录跨学期属性；q035 保留 `no_answer`，限定当前资料是否说明 MVCC 快照读实现；q040 保留 `ambiguous`。`review_method=ai_assisted`、`reviewer_type=ai`、`human_verified=false` 保持，真实人员重点抽查尚未执行。
 - 仓库外交付：`stage-07-dataset-ai-review.md`（40 题逐题 10 项审核、原文证据和变更建议）、`stage-07-dataset-review-confirmation.md`（队长快速确认版）；原 `stage-07-dataset-human-review.md` 不再要求填写，作为历史材料保留。本轮不计算 Cohen's Kappa，不声称双人独立人工标注。
 
 ### 9.2 工具
@@ -302,8 +301,9 @@ uv run python ../evaluation/scripts/prepare_experiments.py
 - `evaluate_retrieval.py` 未提供 `--results` 时生成 40 题 `not_executed` 记录；提供结果时必须用 `--provenance` 声明来源。无结果时不生成任何检索指标。文档级与分块级统计分开；失败、缺失、明确未执行、空结果、重复召回、非法 ID 分别计数。检索结果 schema 为 `stage07-eval-metrics-v2`，新增执行成功率、无答案拒答判定来源、零填充排名指标等口径。
 - `evaluate_answers.py` 读取外部回答记录（`answer`、`citations`、`refused`，以及可选的 `ranked_chunk_ids`）和可选人工要点审核 `--judgments`；不调用模型，引用合法率与答案要点覆盖均不会被当作事实正确率。实验二/三的答案要点、时间线审核仍需真实人员完成，AI 审核不能替代。
 - `build_candidate_dataset.py` 从 v1 生成 `v1-candidate`（14 题、71 条证据），只做证据补全/合并与两处答案要点同步；`v2-candidate` 由 `build_ai_reviewed_dataset.py` 基于 v1-candidate 再做 AI 审核修订。
+- `build_leader_decisions_candidate.py` 只读 `v2-candidate` 与阶段六盘点，生成新的 `v3-candidate` 及 `candidate_changes.json`、`leader_decisions.json`、`human_spotcheck_v3.md`；不覆盖 v1/v2，不伪造人工审核。`stage07-runtime-chunk-map-v3` 由 `backend/app/services/runtime_chunk_export.py::build_runtime_chunk_map_v3` 从隔离运行的真实 DB/storage/Chroma 导出；v3 loader 只接受显式 `real_runtime`，全 ID 唯一匹配，不接受截断/前缀/模糊匹配。
 - 三组 P0 + 一组 P1 的冻结协议、输入输出和统计口径见 `EXPERIMENTS.md`；运行时映射与结果 Schema 见 `RUNTIME_MAPPING_CONTRACT.md`；示例输入见 `examples/`。数据集审核方式按队长 2026-12-22 指令调整为 AI 辅助全量审核 + 人工重点抽查，不计算 Cohen's Kappa。
-- 测试命令：在 `backend` 目录执行 `uv run pytest ../evaluation/tests -q`（或 `uv run --directory backend pytest ../evaluation/tests -q`）；阶段七第三轮评估自测 73 项通过，解析器回归另见最终报告。
+- 测试命令：在 `backend` 目录执行 `uv run pytest ../evaluation/tests -q`（或 `uv run --directory backend pytest ../evaluation/tests -q`）；阶段七统一集成后评估自测 86 项通过（含 v3 候选与必要/可选跨学期证据口径回归），解析器回归另见最终报告。
 
 ### 9.3 结果文件
 
@@ -316,4 +316,4 @@ uv run python ../evaluation/scripts/prepare_experiments.py
 
 ### 9.4 未执行
 
-没有运行真实向量检索、真实 LLM、Agent 或付费 API 实验；三组 P0 与一组 P1 实验均为 `not_executed`，仅准备协议和工具。没有安装额外 AI 依赖，也不修改正式解析器、分块算法、锁文件或队长生产代码。真实运行时映射与运行时 qrels 尚未提供，正式证据映射保持待映射；`v2-candidate` 尚未经队长确认，不能用于正式实验。没有生成或伪造人工审核记录、Kappa 值、人工一致率、实验结果表或提升比例。
+正式 40 题检索/Agent 对照实验与真实 DeepSeek 调用仍为 `not_executed`；三组 P0 与一组 P1 实验均为 `not_executed`。统一集成只在隔离 SQLite/storage/Chroma 中完成真实本地 Ollama 合成索引与映射验证，并生成仓库外 `runtime-mapping/`、`runtime-qrels-v3/`；它们不是正式实验指标。没有安装额外 AI 依赖、修改锁文件或调用真实付费 API；`v3-candidate` 仍待真实人员重点抽查/复核，不能视为人工批准或正式冻结。没有生成或伪造人工审核记录、Kappa 值、人工一致率、实验结果表或提升比例。

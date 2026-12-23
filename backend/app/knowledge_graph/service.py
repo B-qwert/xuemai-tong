@@ -529,6 +529,26 @@ def refresh_user_concepts(session: Session, *, user_id: str) -> list[str]:
         return sorted(touched)
 
 
+def refresh_user_concepts_safely(session: Session, *, user_id: str) -> bool:
+    """Best-effort derived-graph refresh inside a savepoint.
+
+    Indexing/README/delete state is authoritative; a concept refresh failure
+    must not roll back a successfully verified index or block deletion. The
+    savepoint prevents partial derived rows from leaking into the caller.
+    """
+    try:
+        with session.begin_nested():
+            refresh_user_concepts(session, user_id=user_id)
+        return True
+    except Exception as exc:
+        logger.warning(
+            "概念/图谱派生刷新失败，保留权威资料状态 user=%s type=%s",
+            user_id,
+            type(exc).__name__,
+        )
+        return False
+
+
 def _peer(concept: Concept) -> ConceptPeer:
     return ConceptPeer(id=concept.id, name=concept.name)
 

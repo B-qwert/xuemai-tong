@@ -297,6 +297,8 @@ def _empty_aggregate(queries: list[dict[str, Any]]) -> dict[str, Any]:
         "necessary_recall": None,
         "cross_semester_all_required_rate": None,
         "cross_semester_mean_semester_coverage": None,
+        "cross_semester_evaluated_query_ids": [],
+        "cross_semester_attribute_count": 0,
         "citation_legal_rate": None,
         "citation_count": 0,
         "no_answer_refusal_signal_rate": None,
@@ -458,18 +460,33 @@ def evaluate_retrieval(
                     hit_count = len(necessary_chunks & set(chunk_norm.ids))
                     row_out["necessary_recall"] = hit_count / len(necessary_chunks)
 
-            required_semesters = {str(row["semester"]) for row in rows if row.get("semester")}
+            # Cross-semester coverage uses *necessary* evidence only. A query
+            # whose optional/context evidence spans semesters but whose
+            # necessary evidence is in one semester is not a required
+            # cross-semester retrieval case. Without explicit necessary=true
+            # annotations this metric is not applicable (never default true).
+            required_rows = necessary_rows
+            required_semesters = {
+                str(row["semester"]) for row in required_rows if row.get("semester")
+            }
             if not required_semesters and logical_semester:
                 required_semesters = {
                     logical_semester.get(str(row.get("doc_id")), "")
-                    for row in rows
+                    for row in required_rows
                     if logical_semester.get(str(row.get("doc_id")), "")
                 }
-            if query_type == "cross_semester" and required_semesters and rankings_provided:
+            declared_cross_required = query.get("requires_multi_semester_evidence")
+            cross_scope_declared = declared_cross_required is not False
+            if (
+                query_type != "no_answer"
+                and cross_scope_declared
+                and len(required_semesters) >= 2
+                and rankings_provided
+            ):
                 retrieved_docs = set(doc_norm.ids)
                 retrieved_chunks = set(chunk_norm.ids)
                 hit_semesters: set[str] = set()
-                for row in rows:
+                for row in required_rows:
                     semester = row.get("semester")
                     if not semester and logical_semester:
                         semester = logical_semester.get(str(row.get("doc_id")), "")
@@ -485,6 +502,7 @@ def evaluate_retrieval(
                     if doc_id_match or chunk_id_match:
                         hit_semesters.add(str(semester))
                 row_out["cross_semester"] = {
+                    "required_evidence_only": True,
                     "required_semesters": sorted(required_semesters),
                     "hit_semesters": sorted(hit_semesters),
                     "coverage": len(hit_semesters) / len(required_semesters),
@@ -633,6 +651,16 @@ def _aggregate(
         and row["status"] in SUCCESS_STATUSES
         and row.get("cross_semester") is not None
     ]
+    # This is the *required multi-semester evidence* attribute, not the primary
+    # query type. q020 (multi_hop) may belong here; q007 (cross_semester
+    # knowledge relation only) does not. The 40-question total is never
+    # increased by adding this overlapping attribute.
+    aggregate["cross_semester_evaluated_query_ids"] = [
+        row["query_id"] for row in rows if row.get("cross_semester") is not None
+    ]
+    aggregate["cross_semester_attribute_count"] = len(
+        aggregate["cross_semester_evaluated_query_ids"]
+    )
     if cross_rows:
         aggregate["cross_semester_all_required_rate"] = sum(
             1 for item in cross_rows if item["all_required"]

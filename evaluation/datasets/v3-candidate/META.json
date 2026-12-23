@@ -1,0 +1,85 @@
+{
+  "version": "v3-candidate",
+  "created": "2026-12-23",
+  "generated_on": "2026-12-23",
+  "derived_from": "v2-candidate",
+  "creator": "队长A统一集成（执行项目总协调已批准决策；AI辅助）",
+  "status": "leader_decision_applied_pending_human_spotcheck",
+  "frozen": false,
+  "review_method": "ai_assisted",
+  "reviewer_type": "ai",
+  "human_verified": false,
+  "human_review_required": true,
+  "query_count": 40,
+  "qrel_count": 71,
+  "split_counts": {
+    "tune": 32,
+    "test": 8
+  },
+  "type_counts": {
+    "cross_semester": 12,
+    "multi_hop": 8,
+    "single_hop": 13,
+    "no_answer": 6,
+    "ambiguous": 1
+  },
+  "changed_query_ids": [
+    "q005",
+    "q007",
+    "q010",
+    "q011",
+    "q012",
+    "q013",
+    "q014",
+    "q015",
+    "q020",
+    "q035",
+    "q040"
+  ],
+  "leader_decision_date": "2026-12-23",
+  "leader_decision_report": "stage-07-leader-decisions-v3.json",
+  "changes_file": "candidate_changes.json",
+  "requires_multi_semester_evidence_query_ids": [
+    "q001",
+    "q002",
+    "q003",
+    "q004",
+    "q005",
+    "q006",
+    "q008",
+    "q009",
+    "q010",
+    "q011",
+    "q013",
+    "q020"
+  ],
+  "requires_multi_semester_evidence_count": 12,
+  "primary_cross_semester_type_count": 12,
+  "cross_semester_required_count": 12,
+  "primary_cross_semester_required_count": 11,
+  "secondary_cross_semester_multi_hop_ids": [
+    "q020"
+  ],
+  "requires_explicit_history_query_ids": [
+    "q014"
+  ],
+  "pending_human_spotcheck_ids": [
+    "q005",
+    "q007",
+    "q010",
+    "q011",
+    "q012",
+    "q013",
+    "q014",
+    "q015",
+    "q020",
+    "q035",
+    "q040"
+  ],
+  "notes": [
+    "v2-candidate/v1-candidate/v1-draft 保留未覆盖。",
+    "AI 辅助审核元数据保留；队长批准属于技术决策，不是逐题人工核验；human_verified=false。",
+    "q014 历史版本范围不得并入默认 current-only 检索；运行时 version_ids 以真实 v3 映射为准。",
+    "v3-candidate 仍是待冻结候选，正式冻结等待真实人员重点抽查和项目总协调确认。"
+  ]
+}

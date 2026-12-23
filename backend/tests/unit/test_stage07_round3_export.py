@@ -4,9 +4,15 @@ from __future__ import annotations
 
 import hashlib
 
+import pytest
 from app.core import constants as C
 from app.models import Chunk, Course, Document, DocumentVersion, Semester
-from app.services.runtime_chunk_export import CONTRACT_NAME, build_runtime_chunk_map
+from app.services.runtime_chunk_export import (
+    CONTRACT_NAME,
+    CONTRACT_NAME_V3,
+    build_runtime_chunk_map,
+    build_runtime_chunk_map_v3,
+)
 from app.utils.ids import make_chunk_id
 
 
@@ -229,3 +235,74 @@ def test_runtime_chunk_map_exports_only_current_version(db_session):
     exported = build_runtime_chunk_map(db_session, user_id=C.DEFAULT_USER_ID)
     assert exported["chunks"] == []
     assert old_version_id not in {row["version_id"] for row in exported["chunks"]}
+
+
+def _v3_inventory(ids, *, file_id="D01", logical="L-TEST-RUNTIME-01", suffix="r3export"):
+    return [
+        {
+            "file_id": file_id,
+            "logical_doc_id": logical,
+            "file_sha256": ids["sha256"],
+            "file_name": f"{suffix}.md",
+        }
+    ]
+
+
+def test_runtime_chunk_map_v3_nests_real_documents_and_full_ids(db_session):
+    ids = _seed_export_doc(db_session)
+    exported = build_runtime_chunk_map_v3(
+        db_session,
+        user_id=C.DEFAULT_USER_ID,
+        inventory_documents=_v3_inventory(ids),
+        version_files={ids["version_id"]: "D01"},
+        dataset_version="v3-candidate",
+        git_sha="a" * 40,
+        index_build_id="isolated-build-001",
+    )
+    assert exported["schema_version"] == CONTRACT_NAME_V3 == "stage07-runtime-chunk-map-v3"
+    assert exported["provenance"] == "real_runtime"
+    assert exported["dataset_version"] == "v3-candidate"
+    assert exported["git_sha"] == "a" * 40
+    assert exported["index_build_id"] == "isolated-build-001"
+    assert exported["stats"]["documents"] == 1 and exported["stats"]["chunks"] == 2
+    document = exported["documents"][0]
+    assert document["file_id"] == "D01"
+    assert document["logical_doc_id"] == "L-TEST-RUNTIME-01"
+    assert document["file_sha256"] == ids["sha256"]
+    assert document["version_id"] == ids["version_id"]
+    assert document["version_status"] == "ready" and document["is_current"] is True
+    assert document["document_id"] == ids["doc_id"]
+    assert [chunk["chunk_type"] for chunk in document["chunks"]] == ["parent", "child"]
+    child = document["chunks"][1]
+    assert child["chunk_id"] == ids["child_id"] and child["version_id"] == ids["version_id"]
+    assert child["parent_chunk_id"] == ids["parent_id"]
+    assert child["content"] == ids["content"]
+    assert child["para_start"] == 2 and child["para_end"] == 3
+    assert child["page_start"] == 2 and child["page_end"] == 2
+    assert child["section"] == document["chunks"][0]["section"] == "第2章 > 2.1"
+    assert len(child["chunk_id"]) == 36 + len("_00001_child")
+
+
+def test_runtime_chunk_map_v3_rejects_sha_filename_and_incomplete_bindings(db_session):
+    ids = _seed_export_doc(db_session)
+    kwargs = {
+        "user_id": C.DEFAULT_USER_ID,
+        "version_files": {ids["version_id"]: "D01"},
+        "dataset_version": "v3-candidate",
+        "git_sha": "b" * 40,
+        "index_build_id": "isolated-build-002",
+    }
+    wrong_sha = _v3_inventory(ids)
+    wrong_sha[0]["file_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="file_sha256 mismatch"):
+        build_runtime_chunk_map_v3(db_session, inventory_documents=wrong_sha, **kwargs)
+    wrong_name = _v3_inventory(ids)
+    wrong_name[0]["file_name"] = "another.md"
+    with pytest.raises(ValueError, match="file_name mismatch"):
+        build_runtime_chunk_map_v3(db_session, inventory_documents=wrong_name, **kwargs)
+    missing = [
+        *_v3_inventory(ids),
+        {**_v3_inventory(ids)[0], "file_id": "D02", "logical_doc_id": "L-MISSING"},
+    ]
+    with pytest.raises(ValueError, match="missing"):
+        build_runtime_chunk_map_v3(db_session, inventory_documents=missing, **kwargs)

@@ -214,6 +214,11 @@ def test_worker_ready_is_committed_with_success_only_after_real_index(
     assert version_row.ready_at is not None
     assert vector_count(store) == 2
     assert '"embedding_done": true' in (task_row.meta_json or "")
+    # The knowledge-graph contract says ingestion READY triggers the derived
+    # concept index. The worker must actually populate it, not just READY.
+    from app.models import ConceptOccurrence
+
+    assert db_session.query(ConceptOccurrence).count() > 0
 
 
 def test_worker_embedding_failure_failed_and_not_ready(db_session, tmp_path, monkeypatch):

@@ -2,15 +2,15 @@
 
 > **冻结日期：2026-12-22**。本文件冻结 **3 组 P0 实验 + 1 组 P1 实验** 的研究问题、对照关系、参数口径、输入输出和统计方法；2026-12-22 仅补充数据集审核方式调整说明，不改变实验对照关系。
 > **当前状态：全部 `not_executed`**。没有运行任何真实向量检索、真实 LLM、Agent 或付费 API 实验；`evaluation/reports/` 中的空运行记录只是 `not_executed` 记录，不是实验结果。
-> 后端 HTTP 接口、部署路径和结果导出字段尚未最终定稿；在队长提供最终接口文件和运行时 chunk 导出前，不能猜测字段或执行真实实验。评估命令本身可直接使用，见 `stage-07-experiment-runbook.md`（仓库外）。
+> **2026-12-23 统一集成补充**：当前待冻结候选为 `v3-candidate`（由已审核的 `v2-candidate` 按项目总协调批准的技术决策修订），仍是 `human_verified=false` 的候选，未冻结。后端真实导出入口、运行时映射 v3、真实运行时 qrels 转换和接口口径已见 `stage-07-integrated-interface-contract.md` 与 `RUNTIME_MAPPING_CONTRACT.md`。少量真实合成索引/映射验证不等于正式实验；正式 40 题对照实验和真实 DeepSeek 调用仍须另获授权。
 
 ## 0. 共同约束
 
-1. **数据集**：当前审核候选为 `v2-candidate`（40 题、调参 32 / 测试 8，测试集跨学期题 2 题），状态为 `ai_reviewed_pending_human_confirmation`，必须经队长确认并冻结后才能用于正式实验；`v1-draft`/`v1-candidate` 仅保留追溯，不自动作为正式实验集。测试集不用于调参；所有结果必须同时报告真实样本量。全量 40 题可作描述性分析，但不得与独立测试集结果混写。
+1. **数据集**：当前待冻结候选为 `v3-candidate`（40 题、调参 32 / 测试 8；由 `v2-candidate` 按批准决策修订），状态为 `leader_decision_applied_pending_human_spotcheck`、`human_verified=false`，必须先完成真实人员重点抽查并由项目总协调确认冻结后才能用于正式实验；`v1-draft`/`v1-candidate`/`v2-candidate` 仅保留追溯，不自动作为正式实验集。测试集不用于调参；所有结果必须同时报告真实样本量。全量 40 题可作描述性分析，但不得与独立测试集结果混写。
 2. **运行时映射**：只接受 `stage07-runtime-chunk-map-v3`（字段见 `RUNTIME_MAPPING_CONTRACT.md`），必须显式声明 `provenance`。必须保留完整 `version_id`、`chunk_id`，不使用截断 UUID、前缀匹配或模糊相似度。阶段六参考映射 `stage6_reference` 只能验证算法，不能作为正式实验证据。
 3. **结果来源**：外部结果通过 `--provenance` 显式声明。所有真实系统导出的结果声明 `real_retrieval`；`synthetic_fixture` 仅用于测试工具；`not_executed` 不得写成结果。
 4. **统一口径**：同一实验内各系统使用相同问题集、资料范围、TopK、参数、证据映射和指标定义；不得根据结果修改测试题、split 或阈值。
-5. **无答案题**：不进入 Hit/Recall/Precision/MRR/nDCG 分母，单独统计正确拒答率。`v2-candidate` 每道可回答题均有 `necessary` 标注；历史 `v1-draft` 的 `necessary` 为空，必要证据覆盖率应返回 `null`，不得把 grade 1/2 全当必要证据。
+5. **无答案题**：不进入 Hit/Recall/Precision/MRR/nDCG 分母，单独统计正确拒答率。`v3-candidate` 每道可回答题均有 `necessary` 标注；历史 `v1-draft` 的 `necessary` 为空，必要证据覆盖率应返回 `null`，不得把 grade 1/2 全当必要证据。
 6. **引用与正确性**：引用合法率只检查引用 ID/结构合法，不等于事实正确率。实验二答案要点覆盖与实验三时间线/前置关系判断必须由真实人员完成，不能由 AI 审核替代；数据集本身的审核已按队长指令改为 AI 辅助全量审核 + 人工重点抽查。
 7. **边界**：本轮不调用真实模型、不安装 Ollama/MSVC、不升级依赖、不修改锁文件；正式实验需队长另行批准和真实运行时映射。Git 交付以本轮授权范围为准。
 
@@ -18,7 +18,7 @@
 
 | 参数 | 冻结值 | 说明 |
 | --- | --- | --- |
-| 数据集版本 | 队长确认并冻结的版本 | 当前审核候选 `v2-candidate`，待确认；40 题，32/8 |
+| 数据集版本 | 队长确认并冻结的版本 | 当前待冻结候选 `v3-candidate`（已应用批准决策，仍待人工重点抽查）；40 题，32/8 |
 | 文档范围 | 清单中的 10 份文件 | 重复文件按 `file_id` 保留，不当作独立证据 |
 | 报告 TopK | `k=10` | 三系统一致；所有 @K 指标均按 K=10 |
 | 检索块类型 | `child` | 文档级结果与分块级指标分开报告 |
@@ -84,7 +84,7 @@ Agent 组替换 prefix、结果、judgments 和 system 参数后重复。真实 
 **研究问题**：在官方 `type == cross_semester` 子集（当前 `v2-candidate`：12 题，调参 10 / 测试 2；`v1-draft` 为 13 题，供追溯）上，普通检索与跨学期证据组织/追溯系统在真实学期覆盖、时间线和前置关系上有什么区别？**不预设追溯系统优越。**
 
 - **系统**：`plain_retrieval`、`cross_semester_trace`。
-- **子集**：以队长确认冻结的数据集为准；当前 `v2-candidate` 的 `type == cross_semester` 为 12 题，其中测试集 2 题（q005、q010）。q012 经审核由 `cross_semester` 改为 `multi_hop`；q013 修订后证据覆盖 2024-2025-1 与 2025-2026-1，原先“只有单学期证据”的问题已处理。q014 的 D06/D07 版本关系仍待确认；不因结果删除题目，报告同时列出真实证据学期覆盖。
+- **子集**：以真实人员确认并冻结的数据集为准；当前 `v3-candidate` 的 `type == cross_semester` 仍为 12 题，但 q007 的必要证据仅覆盖 2025-2026-1（D02 p15 为 `necessary=false`），只能算知识关联，**不是必须跨学期检索成功样例**；必须跨学期（必要证据）统计只纳入 `requires_multi_semester_evidence=true` 的题（本候选 12 题，包括主类 `multi_hop` 的 q020，排除 q007），按属性单独报告，不与主类型相加。测试集跨学期主类型 2 题（q005、q010），q020 主类仍为 `multi_hop`。q012 经审核由 `cross_semester` 改为 `multi_hop`（同学期 2024-2025-1 跨资料）；q013 修订后证据覆盖 2024-2025-1 与 2025-2026-1；q014 的 D06→D07 已由项目总协调确认。不因结果删除题目，报告同时列出真实必要证据学期覆盖。
 - **控制变量**：模型、资料范围、TopK、回答要求、预算与证据映射；普通检索与追溯使用同一问题子集。
 - **输入**：两个系统的检索结果（同实验一 schema），以及非强制的时间线/前置关系人工审核文件。模型自述不能当作证据。
 - **自动指标**：`cross_semester_all_required_rate`、`cross_semester_mean_semester_coverage`、Recall/MRR、必要证据覆盖率等。
@@ -108,3 +108,10 @@ Agent 组替换 prefix、结果、judgments 和 system 参数后重复。真实 
 - 禁止把 `stage07-not-executed*`、`synthetic_fixture` 或空运行记录写成真实结果；禁止只报最好一次、隐瞒失败/未执行/缺失；禁止把 RRF 分数写成概率/置信度。
 - 禁止把全量 40 题结果与测试集 8 题混同；禁止把人工审核建议写成人工结论；禁止伪造 Kappa、引用、论文或提升比例。
 - 正式实验状态：3 组 P0 + 1 组 P1 均为 `not_executed`；见 `reports/stage07-experiment-status.json`。
+
+## 7. 统一集成口径补遗（2026-12-23）
+
+1. **跨学期属性与主类型分开**：`type=cross_semester` 的主类型计数与“必须用跨学期资料证据”属性分开报告。后者只由显式 `necessary=true` 的 qrel 学期集合判断，至少跨两个真实学期才适用；没有 `necessary` 标注返回“不适用”，不得默认 true。`q007` 不作为必须跨学期样例；`q020` 主类保持 `multi_hop`，另计入跨学期属性。二者都不是新增题目，40 题总数不变。
+2. **MRR 口径**：有相关证据定义但未命中时，MRR 为 `0`（已执行的成功空结果同理）；只有该层级**没有相关证据定义**（如尚未映射 `chunk_id`）时排名指标为 `null`（不适用）。不可把“未命中”写成不适用，也不可把“无相关证据”硬填 0。
+3. **历史版本检索范围**：q014 必须使用 D06(v1) 与 D07(v2) 的完整运行时 `version_id`，并显式设置 `include_history=true`、`version_ids=[D06 的 version_id, D07 的 version_id]`；仅对 q014 生效，默认 current-only 检索不得全局放宽。该题单列或作为历史检索敏感性结果报告，不混入当前版本默认实验。运行时实际 ID 只在真实 `stage07-runtime-chunk-map-v3` 中取得，不在此处猜写。
+4. **结果状态**：正式实验尚未执行。真实运行时映射/qrels 的隔离生成与转换验证仅是工程验收，不能写成 40 题模型指标或提升结论。

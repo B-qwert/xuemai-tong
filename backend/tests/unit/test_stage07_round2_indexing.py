@@ -37,6 +37,22 @@ class FlakyStore:
         return self.inner.get(*args, **kwargs)
 
 
+def test_count_records_reopens_persisted_collection_without_chroma_060_name_error(tmp_path):
+    """Real Chroma 0.6 list_collections returns names, not Collection objects."""
+    store = ChromaVectorStore(persist_dir=tmp_path / "chroma", collection_name="persisted_count")
+    store.upsert(
+        ids=["chunk-a", "chunk-b"],
+        embeddings=[[0.1, 0.2], [0.3, 0.4]],
+        metadatas=[{"user_id": "u1"}, {"user_id": "u1"}],
+    )
+    store.close()
+    reopened = ChromaVectorStore(persist_dir=tmp_path / "chroma", collection_name="persisted_count")
+    assert reopened.count_records() == 2
+    assert reopened.count_records(where={"user_id": "u1"}) == 2
+    assert reopened.count_records(where={"user_id": "u2"}) == 0
+    reopened.close()
+
+
 def test_partial_staged_write_failure_cleans_written_vectors_and_retry_succeeds(
     db_session, tmp_path
 ):

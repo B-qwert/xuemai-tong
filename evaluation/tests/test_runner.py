@@ -135,8 +135,8 @@ def test_manifest_supplies_logical_doc_and_semester_mapping(tmp_path: Path) -> N
         tmp_path / "dataset",
         queries=[{"id": "q1", "query": "跨学期问题", "type": "cross_semester", "split": "test"}],
         qrels=[
-            _qrel("q1", "D1", None),
-            _qrel("q1", "D2", None, para_index=2),
+            _qrel("q1", "D1", None, necessary=True),
+            _qrel("q1", "D2", None, para_index=2, necessary=True),
         ],
     )
     manifest = {

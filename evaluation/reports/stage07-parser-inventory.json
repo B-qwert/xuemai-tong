@@ -2582,7 +2582,7 @@
       "exists": true,
       "file_id": "D06",
       "file_name": "2025-2026-1_数据库原理_笔记_01.md",
-      "file_sha256": "26e6f6c4b398a3e65533f4dc8cd1a960c78eefea09dd4c06b96489bca6f82ea5",
+      "file_sha256": "d8da5e40ce9d8df16139e7c53db5929c217987b9a577dcf4eea31f9e6235d4d6",
       "file_type": "md",
       "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
       "main_concepts": [
@@ -3160,7 +3160,7 @@
       "exists": true,
       "file_id": "D07",
       "file_name": "2025-2026-1_数据库原理_笔记_02.md",
-      "file_sha256": "f341b069498c10e85cc1b9a6b66c79a578d5868f3779050d0360c9ec1fa82b1b",
+      "file_sha256": "3ba3709ff9c4b638ecc74d4f441de3ffb9e296edbd912fe2c812e137eeb630f7",
       "file_type": "md",
       "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
       "main_concepts": [
@@ -3561,7 +3561,7 @@
       "exists": true,
       "file_id": "D08",
       "file_name": "2025-2026-1_数据库原理_易混概念辨析_01.md",
-      "file_sha256": "3ea37d62bffa4b7d29bc2c58b4829dfe76ce96977832cf7d1f551e2210f0ba03",
+      "file_sha256": "8be595329e0644d38d3a5a8dcd849e9d93c62481fdc313625a477585e4667157",
       "file_type": "md",
       "logical_doc_id": "L-DB-2025-2026-1-CONFUSION-01",
       "main_concepts": [
@@ -3891,7 +3891,7 @@
       "exists": true,
       "file_id": "D09",
       "file_name": "2024-2025-1_程序设计基础_笔记_01.txt",
-      "file_sha256": "5038e9cadfdcc19cb0f151c8c4a7b41cea2927cb4f1489a860e48ea6293c82a8",
+      "file_sha256": "06121c594f5b4d3a808c198202ba4a3cc539f3d32ba49717786c79dc6ccb3ed8",
       "file_type": "txt",
       "logical_doc_id": "L-PROG-FOUND-2024-2025-1-NOTES-01",
       "main_concepts": [
@@ -4207,7 +4207,7 @@
       "exists": true,
       "file_id": "D10",
       "file_name": "2024-2025-1_程序设计基础_笔记_02.txt",
-      "file_sha256": "5038e9cadfdcc19cb0f151c8c4a7b41cea2927cb4f1489a860e48ea6293c82a8",
+      "file_sha256": "06121c594f5b4d3a808c198202ba4a3cc539f3d32ba49717786c79dc6ccb3ed8",
       "file_type": "txt",
       "logical_doc_id": "L-PROG-FOUND-2024-2025-1-NOTES-01",
       "main_concepts": [

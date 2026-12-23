@@ -996,6 +996,14 @@ def delete_document(
     task_service.cancel_active_tasks(
         session, user_id=user_id, version_ids=version_ids, reason="document_deleted"
     )
+    # Graph/occurrence rows are derived from eligible READY chunks. Remove them
+    # in the same transaction (best effort) so a deleted document does not stay
+    # visible in real graph/timeline views. No historical citation snapshot is
+    # touched. The savepoint keeps helper failures from aborting deletion.
+    session.flush()
+    from app.knowledge_graph.service import refresh_user_concepts_safely
+
+    refresh_user_concepts_safely(session, user_id=user_id)
 
     if hard:
         # 待提交后清理的物理文件（★ 只登记，不在事务内删除）
