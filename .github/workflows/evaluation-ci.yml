@@ -71,12 +71,12 @@ jobs:
           echo "✓ 未安装无关 AI/模型依赖"
 
       - name: Ruff 检查（evaluation）
-        working-directory: .
-        run: backend/.venv/bin/ruff check evaluation
+        # 保持与本地验证一致的 backend 配置上下文（backend/pyproject.toml 的
+        # Ruff 规则/行宽）；目标为 ../evaluation。不能在仓库根直接用默认规则。
+        run: uv run --no-sync ruff check ../evaluation
 
       - name: Ruff 格式检查（evaluation）
-        working-directory: .
-        run: backend/.venv/bin/ruff format --check evaluation
+        run: uv run --no-sync ruff format --check ../evaluation
 
       - name: 运行评估测试
         run: uv run --no-sync pytest -q ../evaluation/tests --tb=short
