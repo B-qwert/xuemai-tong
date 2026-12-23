@@ -1,5 +1,5 @@
 import { apiRequest } from '@/api/client';
-import type { Paginated } from '@/types/api';
+import type { ApiMode, Paginated } from '@/types/api';
 import type { ChatMessage, SessionDetail, SessionSummary } from '@/types/chat';
 
 export function listSessions(
@@ -45,10 +45,14 @@ export function listSessionMessages(
   id: string,
   params: { order?: 'asc' | 'desc'; page?: number; page_size?: number } = {},
   signal?: AbortSignal,
+  mode?: ApiMode,
 ): Promise<Paginated<ChatMessage>> {
-  return apiRequest<Paginated<ChatMessage>>({
-    url: `/sessions/${encodeURIComponent(id)}/messages`,
-    params: { ...params },
-    signal,
-  });
+  return apiRequest<Paginated<ChatMessage>>(
+    {
+      url: `/sessions/${encodeURIComponent(id)}/messages`,
+      params: { ...params },
+      signal,
+    },
+    mode,
+  );
 }

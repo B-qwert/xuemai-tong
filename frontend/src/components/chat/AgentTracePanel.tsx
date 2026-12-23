@@ -39,10 +39,17 @@ const STATUS_LABEL: Record<StepStatus, string> = {
   skipped: '已跳过',
 };
 
-function StatusIcon({ status }: { status: StepStatus }): React.ReactElement {
-  if (status === 'running') {
+function StatusIcon({
+  status,
+  active,
+}: {
+  status: StepStatus;
+  active: boolean;
+}): React.ReactElement {
+  if (status === 'running' && active) {
     return <LoaderCircle size={17} className={styles.spin} aria-hidden="true" />;
   }
+  if (status === 'running') return <CircleDashed size={17} aria-hidden="true" />;
   if (status === 'succeeded') return <CheckCircle2 size={17} aria-hidden="true" />;
   if (status === 'failed') return <XCircle size={17} aria-hidden="true" />;
   return <MinusCircle size={17} aria-hidden="true" />;
@@ -55,13 +62,28 @@ function ToolIcon({ name }: { name?: string | null }): React.ReactElement {
   return <TerminalSquare size={15} aria-hidden="true" />;
 }
 
+/** 即使后端误把密钥或标签放进摘要，也不在界面原样展示。 */
+function sanitizePublicText(text: string): string {
+  return text
+    .replace(/<think>[\s\S]*?<\/think>/gi, '[已隐藏非公开内容]')
+    .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, 'sk-***')
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1[已隐藏]')
+    .replace(
+      /\b(api[_-]?key|authorization|password|secret|access_token|refresh_token|cookie)(\s*[:=]\s*)[^\s,;]+/gi,
+      '$1$2[已隐藏]',
+    );
+}
+
+function publicText(text: string, maxLength = 180): string {
+  return truncate(sanitizePublicText(text.trim()), maxLength);
+}
+
 function inputSummary(step: AgentStep): string | null {
   if (!step.input_json) return null;
   const argsSummary = step.input_json.args_summary;
-  if (typeof argsSummary === 'string' && argsSummary.trim())
-    return truncate(argsSummary.trim(), 180);
+  if (typeof argsSummary === 'string' && argsSummary.trim()) return publicText(argsSummary, 180);
   try {
-    return truncate(JSON.stringify(step.input_json), 180);
+    return publicText(JSON.stringify(step.input_json), 180);
   } catch {
     return null;
   }
@@ -104,6 +126,15 @@ export function AgentTracePanel({
     latency != null ? `耗时 ${formatDuration(latency)}` : null,
     tokens > 0 ? `${formatCount(tokens)} tokens` : null,
   ].filter(Boolean);
+  const statusTag =
+    !streaming && trace
+      ? trace.status === 'succeeded'
+        ? { color: 'success' as const, text: '已完成' }
+        : trace.status === 'degraded'
+          ? { color: 'warning' as const, text: '安全降级' }
+          : { color: 'error' as const, text: '未完成' }
+      : null;
+  const hasUnresolvedStep = !streaming && steps.some((step) => step.status === 'running');
 
   return (
     <section
@@ -119,7 +150,8 @@ export function AgentTracePanel({
         <span className={styles.toggleLeft}>
           <CircleDashed size={16} aria-hidden="true" />
           <strong>执行轨迹</strong>
-          {streaming && <Tag color="processing">生成中</Tag>}
+          {streaming && <Tag color="processing">执行中</Tag>}
+          {statusTag && <Tag color={statusTag.color}>{statusTag.text}</Tag>}
           {mock && <Tag color="gold">模拟数据</Tag>}
         </span>
         <span className={styles.toggleRight}>
@@ -178,6 +210,26 @@ export function AgentTracePanel({
             </div>
           )}
 
+          {trace?.public_plan && trace.public_plan.length > 0 && (
+            <div className={styles.plan} aria-label="公开执行计划摘要">
+              <strong>公开执行计划</strong>
+              <ol>
+                {trace.public_plan.map((item) => (
+                  <li key={`${item.step}-${item.tool}`}>
+                    <span>{labelForTool(item.tool)}</span>
+                    <small>{publicText(item.args_summary, 140)}</small>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {hasUnresolvedStep && (
+            <p className={styles.unresolved} role="note">
+              流已结束，但以下工具没有收到明确的 tool_result；其状态显示为“未确认”，不推断为成功。
+            </p>
+          )}
+
           {steps.length > 0 && (
             <ol className={styles.steps}>
               {steps.map((step) => {
@@ -187,12 +239,17 @@ export function AgentTracePanel({
                   : labelForNode(step.node_name, step.node_label);
                 const purpose = isTool && step.tool_name ? TOOL_PURPOSE[step.tool_name] : undefined;
                 const args = inputSummary(step);
-                const output = step.output_summary ?? step.summary;
-                const statusText = STATUS_LABEL[step.status] ?? step.status;
+                const rawOutput = step.output_summary ?? step.summary;
+                const output = rawOutput ? publicText(rawOutput, 320) : null;
+                const active = streaming && step.status === 'running';
+                const statusText =
+                  step.status === 'running' && !active
+                    ? '状态未确认（流已结束）'
+                    : (STATUS_LABEL[step.status] ?? step.status);
                 return (
                   <li key={`${step.step_index}-${step.step_type}`} className={styles.step}>
                     <span className={`${styles.statusIcon} ${styles[`status_${step.status}`]}`}>
-                      <StatusIcon status={step.status} />
+                      <StatusIcon status={step.status} active={active} />
                       <span className="xm-sr-only">{statusText}</span>
                     </span>
                     <div className={styles.stepBody}>
@@ -219,8 +276,13 @@ export function AgentTracePanel({
                       {isTool && typeof step.count === 'number' && (
                         <p className={styles.count}>{countLabel(step.tool_name, step.count)}</p>
                       )}
+                      {isTool && step.status === 'succeeded' && typeof step.count !== 'number' && (
+                        <p className={styles.count}>后端未提供证据数量（不推算）</p>
+                      )}
                       {step.status === 'failed' && step.error_message && (
-                        <p className={styles.stepError}>失败原因：{step.error_message}</p>
+                        <p className={styles.stepError}>
+                          失败原因：{publicText(step.error_message, 240)}
+                        </p>
                       )}
                       {isTool && mock && toolNameIsBeyondP0(step.tool_name) && (
                         <p className={styles.p1Note}>

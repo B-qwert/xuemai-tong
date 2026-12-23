@@ -40,6 +40,44 @@
   color: #274c72;
 }
 
+.queryLabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+}
+
+.queryLabel code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #edf3f9;
+  color: #58718c;
+  font-family: Consolas, monospace;
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+
+.firstNote,
+.relationNote {
+  padding: 6px 8px;
+  border-left: 3px solid #9ec8f4;
+  border-radius: 0 6px 6px 0;
+  background: #f5f9ff;
+}
+
+.scopeNote {
+  padding: 6px 8px;
+  border-left: 3px solid #b7c7d8;
+  border-radius: 0 6px 6px 0;
+  background: #f7fafc;
+  color: #4d6580 !important;
+}
+
+.relationNote {
+  border-left-color: #f0c36b;
+  background: #fffaf0;
+}
+
 .sourceNote {
   color: #6a7e93 !important;
   font-size: 11.5px !important;

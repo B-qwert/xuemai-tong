@@ -10,7 +10,13 @@ import {
 } from 'lucide-react';
 
 import type { ChatMessage, CitationSummary, MessageStatus } from '@/types/chat';
+import {
+  displayMessageStatus,
+  findMissingCitationMarkers,
+  semanticSupportLabel,
+} from '@/utils/chatTrust';
 import { formatCount, formatDuration } from '@/utils/format';
+import { DEGRADED_REASON_LABEL } from '@/utils/labels';
 
 import { MarkdownRenderer } from './MarkdownRenderer';
 import styles from './MessageList.module.css';
@@ -32,7 +38,7 @@ function MessageStatusLine({ status }: { status: MessageStatus }): React.ReactEl
     return (
       <span className={`${styles.statusLine} ${styles.statusStreaming}`}>
         <LoaderCircle size={13} className={styles.spin} aria-hidden="true" />
-        正在生成
+        正在接收回答
       </span>
     );
   }
@@ -58,37 +64,51 @@ function MessageStatusLine({ status }: { status: MessageStatus }): React.ReactEl
 function citationTrustNote(message: ChatMessage, streaming: boolean): React.ReactElement | null {
   if (streaming) return null;
   const citations = message.citations ?? [];
-  const parts: string[] = [];
-  if (message.citation_status) {
-    const label: Record<string, string> = {
-      valid: '引用编号均合法',
-      mixed: '引用部分非法，后端已标记降级',
-      invalid: '引用非法',
-      none: '未提供引用',
-    };
-    parts.push(label[message.citation_status] ?? `citation_status=${message.citation_status}`);
-  } else if (citations.length > 0) {
-    parts.push('引用编号与后端引用列表对应');
+  const warnings: string[] = [];
+  if (message.citation_status === 'mixed') {
+    warnings.push('citation_status=mixed：部分引用不合法，回答不应视为完整成功');
   }
-  if (message.evidence_supported === true) parts.push('后端标记引用证据检查通过');
-  else if (message.evidence_supported === false) parts.push('后端标记证据或引用检查未通过');
-  if (
-    message.status === 'completed' &&
-    citations.length === 0 &&
-    message.citation_status !== 'invalid'
-  ) {
+  if (message.citation_status === 'invalid') {
+    warnings.push('citation_status=invalid：引用不合法，不能把回答当作已受支持');
+  }
+  if (message.evidence_supported === false) {
+    warnings.push('后端证据支持标记为 false：回答未通过证据检查');
+  }
+  if (message.citation_status === 'none' && citations.length > 0) {
+    warnings.push('citation_status=none，但后端同时提供了引用列表，引用合法性存在歧义');
+  }
+  if (message.citation_status === 'valid' && citations.length === 0) {
+    warnings.push('citation_status=valid，但后端没有提供对应引用记录');
+  }
+  const missing = findMissingCitationMarkers(message.content, citations);
+  if (missing.length > 0) {
+    warnings.push(
+      `引用缺失：正文中的 ${missing.map((index) => `[${index}]`).join('、')} 不在后端引用列表中，页面没有补造来源`,
+    );
+  }
+  if (warnings.length > 0) {
+    return (
+      <div className={`${styles.trustLine} ${styles.trustWarning}`} role="note">
+        引用校验警告：{warnings.join('；')}。 {semanticSupportLabel(message.semantic_support)}。
+      </div>
+    );
+  }
+  if (citations.length === 0) {
     return (
       <div className={styles.noCitation}>本次回答未使用资料引用，不能视为已由资料证据支持。</div>
     );
   }
-  if (parts.length === 0 && !message.semantic_support) return null;
-  return (
-    <div className={styles.trustLine}>
-      {parts.join(' · ')}
-      {parts.length > 0 ? ' · ' : ''}
-      语义事实核验：未核验
-    </div>
-  );
+  const parts: string[] = [];
+  if (message.citation_status === 'valid') {
+    parts.push('引用合法性：后端标记引用编号合法（不等于语义已核验）');
+  } else if (!message.citation_status) {
+    parts.push('引用合法性：后端未提供 citation_status，合法性待核对');
+  }
+  if (message.evidence_supported === true) {
+    parts.push('后端标记：有证据且引用检查通过（不等于语义已核验）');
+  }
+  parts.push(semanticSupportLabel(message.semantic_support));
+  return <div className={styles.trustLine}>{parts.join(' · ')}</div>;
 }
 
 export function MessageList({
@@ -141,9 +161,10 @@ export function MessageList({
           }
           const isStreaming = activeAssistantId === message.id || message.status === 'streaming';
           const citations = isStreaming ? liveCitations : (message.citations ?? []);
+          const displayStatus = isStreaming ? 'streaming' : displayMessageStatus(message);
           const showRetry =
             !isStreaming &&
-            (message.status === 'failed' || message.status === 'degraded') &&
+            (displayStatus === 'failed' || displayStatus === 'degraded') &&
             onRetry &&
             message.id === messages[messages.length - 1]?.id;
           return (
@@ -171,16 +192,17 @@ export function MessageList({
                   </div>
                 )}
 
-                {message.status === 'degraded' && message.degraded_reason && (
+                {displayStatus === 'degraded' && message.degraded_reason && (
                   <div className={styles.degradedInline} role="status">
-                    安全降级：{message.degraded_reason}
+                    安全降级：
+                    {DEGRADED_REASON_LABEL[message.degraded_reason] ?? message.degraded_reason}
                   </div>
                 )}
                 {citationTrustNote(message, isStreaming)}
 
                 <div className={styles.messageFooter}>
-                  <MessageStatusLine status={message.status} />
-                  {message.status === 'completed' && message.latency_ms != null && (
+                  <MessageStatusLine status={displayStatus} />
+                  {displayStatus === 'completed' && message.latency_ms != null && (
                     <span className={styles.meta}>
                       <CheckCircle2 size={13} aria-hidden="true" /> 已完成 ·{' '}
                       {formatDuration(message.latency_ms)}

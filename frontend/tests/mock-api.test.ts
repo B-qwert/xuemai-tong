@@ -208,6 +208,12 @@ describe('Mock 引用、错误与图谱查询约束', () => {
   });
 
   it('图谱按根节点与关系筛选；其他根在 Mock 中返回空而非伪造节点', async () => {
+    const overview = await getGraph({ root_type: 'overview', depth: 2 });
+    expect(overview.meta.root_type).toBe('overview');
+    expect(overview.meta.root_id).toBeNull();
+    expect(overview.elements.nodes).toHaveLength(9);
+    expect(overview.elements.edges).toHaveLength(8);
+
     const full = await getGraph({ root_type: 'course', root_id: ML_COURSE_ID, depth: 2 });
     expect(full.elements.nodes).toHaveLength(9);
     expect(full.elements.edges).toHaveLength(8);

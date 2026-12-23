@@ -15,10 +15,7 @@ export type RelationType =
   | 'part_of';
 export type JudgeMethod = 'cooccurrence' | 'embedding' | 'llm' | 'rule' | 'manual';
 export type Category = ConceptCategory;
-/**
- * 预留 `overview` 作为未来全局概览根类型；root_id/其他参数尚未确认，
- * 本阶段不发起 overview 查询，也不把某门课程冒充全局概览。
- */
+/** overview 是 OpenAPI 定义的全局概览根类型；此时 root_id 必须省略或为 null。 */
 export type GraphRootType = GraphNodeType | 'overview';
 
 export interface GraphNodeData {
@@ -41,9 +38,15 @@ export interface GraphEdgeData {
   target: string;
   label?: string;
   type: RelationType;
-  confidence: number;
+  /** 结构/规则边可为 null，不能转换为 0 或可信度。 */
+  confidence: number | null;
   judge_method?: JudgeMethod;
   has_evidence?: boolean;
+  evidence?: RelationEvidence | null;
+  /** GET /graph/relations/{relation_id} 使用的完整关系 ID；旧 Mock 可能未提供。 */
+  relation_id?: string | null;
+  /** 真实源的 directed 字段；related_to 必须 false，prerequisite_of 必须 true 且有证据。 */
+  directed?: boolean | null;
   cross_semester?: boolean;
   cross_course?: boolean;
   line_style: 'solid' | 'dashed' | 'dotted';
@@ -58,7 +61,7 @@ export interface GraphResponse {
   };
   meta: {
     root_type: GraphRootType;
-    root_id: string;
+    root_id: string | null;
     depth: number;
     node_count: number;
     edge_count: number;
@@ -69,7 +72,7 @@ export interface GraphResponse {
 
 export interface GraphQuery {
   root_type: GraphRootType;
-  root_id: string;
+  root_id?: string | null;
   depth?: number;
   relation_types?: string;
   min_confidence?: number;
@@ -95,7 +98,7 @@ export interface ConceptRelated {
   id: string;
   name: string;
   relation_type: RelationType;
-  confidence?: number;
+  confidence?: number | null;
   direction?: 'in' | 'out';
 }
 
@@ -124,15 +127,42 @@ export interface TimelineCourse {
 }
 
 export interface TimelineSemester {
-  semester: { id: string; name: string; start_date?: ISODate | null };
+  semester: {
+    id: string;
+    name: string;
+    start_date?: ISODate | null;
+    end_date?: ISODate | null;
+    academic_year?: string | null;
+    term_no?: number | null;
+  };
   courses: TimelineCourse[];
+}
+
+export interface TimelineEarliestObserved {
+  [key: string]: unknown;
+  semester?: { id?: string; name?: string; start_date?: ISODate | null } | string | null;
+  semester_id?: string | null;
+  semester_name?: string | null;
+  name?: string | null;
+  start_date?: ISODate | null;
+  course?: { id?: string; name?: string } | string | null;
+  document?: { id?: string; title?: string } | string | null;
+  course_name?: string | null;
+  document_title?: string | null;
+  page_no?: number | null;
+  chunk_id?: string | null;
+  page?: number | null;
+  quote?: string | null;
 }
 
 export interface ConceptTimeline {
   concept: { id: string; name: string };
   cross_semester: boolean;
+  /** 后端限定为当前资料库/查询范围内最早观察到的证据，不是客观知识起源。 */
+  earliest_observed?: string | TimelineEarliestObserved | null;
   timeline: TimelineSemester[];
   total_occurrences: number;
+  scope_note?: string | null;
 }
 
 export interface RelationEvidence {
@@ -149,7 +179,8 @@ export interface RelationDetail {
   source: { id: string; name: string; type?: string };
   target: { id: string; name: string; type?: string };
   relation_type: RelationType;
-  confidence: number;
+  confidence: number | null;
+  directed?: boolean | null;
   judge_method: JudgeMethod;
   cross_semester?: boolean;
   cross_course?: boolean;

@@ -157,15 +157,14 @@ describe('ConceptTimelineDrawer 跨学期知识脉络', () => {
     );
     expect(await screen.findByText('跨学期时间线 · 梯度下降')).toBeInTheDocument();
     expect(await screen.findByText('跨学期出现')).toBeInTheDocument();
-    expect(
-      screen.getByText(/记录中的“首次出现”仅指当前返回时间线中最早的一条/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/“最早出现”仅指/)).toBeInTheDocument();
+    expect(screen.getByText('当前资料库与当前查询范围内')).toBeInTheDocument();
     const headings = await screen.findAllByRole('heading', { level: 4 });
     expect(headings.map((item) => item.textContent)).toEqual([
       '2024-2025学年第一学期',
       '2025-2026学年第一学期',
     ]);
-    expect(screen.getByText('记录中的首次出现')).toBeInTheDocument();
+    expect(screen.getByText('当前查询范围内最早证据')).toBeInTheDocument();
     expect(
       screen.getByText(/梯度下降法是最基础的一阶迭代优化方法，其更新规则为/),
     ).toBeInTheDocument();
@@ -187,6 +186,8 @@ describe('ConceptTimelineDrawer 跨学期知识脉络', () => {
     );
     expect(await screen.findByText('时间线加载失败')).toBeInTheDocument();
     expect(screen.getAllByText(/CONCEPT_NOT_FOUND/).length).toBeGreaterThan(0);
-    await waitFor(() => expect(screen.queryByText('记录中的首次出现')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByText('当前查询范围内最早证据')).not.toBeInTheDocument(),
+    );
   });
 });

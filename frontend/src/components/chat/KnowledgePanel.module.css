@@ -187,6 +187,30 @@
   line-height: 1.55;
 }
 
+.trustTags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  color: #5f7489;
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.trustTags :global(.ant-tag) {
+  margin: 0;
+  height: auto;
+  white-space: normal;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.card :global(.ant-alert) {
+  width: 100%;
+  padding: 8px 9px;
+}
+
 .citationFootnote {
   display: flex;
   align-items: flex-start;

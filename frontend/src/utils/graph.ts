@@ -14,6 +14,7 @@ import type {
   GraphNodeData,
   GraphNodeType,
   GraphResponse,
+  RelationDetail,
   RelationType,
 } from '@/types/graph';
 
@@ -110,12 +111,41 @@ export const RELATION_META: Record<
   },
 };
 
-export function relationDirection(type: RelationType, hasEvidence?: boolean): EdgeDirection {
-  if (type === 'prerequisite_of') return hasEvidence === true ? 'directed' : 'invalid';
-  if (type === 'related_to' || type === 'belongs_to_semester' || type === 'belongs_to_course') {
-    return 'undirected';
+export function relationDirection(
+  type: RelationType,
+  hasEvidence?: boolean | null,
+  directed?: boolean | null,
+  evidence?: unknown | null,
+): EdgeDirection {
+  const hasSourceEvidence = hasEvidence === true || evidence != null;
+  if (type === 'prerequisite_of') {
+    if (!hasSourceEvidence || directed === false) return 'invalid';
+    return 'directed';
   }
-  return 'directed';
+  if (type === 'related_to') {
+    // related_to 的真实契约是无向；若后端标为有向，不能悄悄画箭头或反向匹配。
+    return directed === true ? 'invalid' : 'undirected';
+  }
+  if (typeof directed === 'boolean') return directed ? 'directed' : 'undirected';
+  return RELATION_META[type]?.directed ? 'directed' : 'undirected';
+}
+
+/** 真实关系详情请求使用 relation_id；旧 Mock 没有该字段时才回退到边的 id。 */
+export function relationLookupId(edge: Pick<GraphEdgeData, 'id' | 'relation_id'>): string {
+  return edge.relation_id || edge.id;
+}
+
+/** 关系详情必须与当前图谱边使用同一完整关系 ID、方向、端点及关系类型。 */
+export function relationDetailMatchesEdge(detail: RelationDetail, edge: GraphEdgeData): boolean {
+  return (
+    detail.id === relationLookupId(edge) &&
+    detail.relation_type === edge.type &&
+    detail.source.id === edge.source &&
+    detail.target.id === edge.target &&
+    (typeof detail.directed !== 'boolean' ||
+      typeof edge.directed !== 'boolean' ||
+      detail.directed === edge.directed)
+  );
 }
 
 export interface AdaptedGraph {
@@ -126,6 +156,10 @@ export interface AdaptedGraph {
   droppedDanglingEdgeIds: string[];
   /** prerequisite_of 缺少证据的边，不按先修关系渲染。 */
   droppedUnevidencedPrerequisiteIds: string[];
+  /** 未知节点/关系类型不进入画布，不改写为其他关系。 */
+  droppedUnknownIds: string[];
+  /** directed 与关系语义不一致的边，不悄悄改变方向或渲染为其他关系。 */
+  droppedInconsistentDirectionIds: string[];
   warnings: string[];
 }
 
@@ -167,9 +201,14 @@ function edgeElement(edge: GraphEdgeData, direction: EdgeDirection): ElementDefi
 export function adaptGraphResponse(graph: GraphResponse): AdaptedGraph {
   const nodeIds = new Set<string>();
   const nodes: ElementDefinition[] = [];
+  const droppedUnknownIds: string[] = [];
   for (const item of graph.elements.nodes) {
     const data = item.data;
     if (!data.id || nodeIds.has(data.id)) continue;
+    if (!Object.prototype.hasOwnProperty.call(NODE_TYPE_META, data.type)) {
+      droppedUnknownIds.push(data.id);
+      continue;
+    }
     nodeIds.add(data.id);
     nodes.push(nodeElement(data));
   }
@@ -178,17 +217,27 @@ export function adaptGraphResponse(graph: GraphResponse): AdaptedGraph {
   const edgeIds: string[] = [];
   const droppedDanglingEdgeIds: string[] = [];
   const droppedUnevidencedPrerequisiteIds: string[] = [];
+  const droppedInconsistentDirectionIds: string[] = [];
 
   for (const item of graph.elements.edges) {
     const data = item.data;
     if (!data.id || edgeIds.includes(data.id)) continue;
+    if (!Object.prototype.hasOwnProperty.call(RELATION_META, data.type)) {
+      droppedUnknownIds.push(data.id);
+      continue;
+    }
     if (!nodeIds.has(data.source) || !nodeIds.has(data.target)) {
       droppedDanglingEdgeIds.push(data.id);
       continue;
     }
-    const direction = relationDirection(data.type, data.has_evidence);
+    const direction = relationDirection(data.type, data.has_evidence, data.directed, data.evidence);
     if (direction === 'invalid') {
-      droppedUnevidencedPrerequisiteIds.push(data.id);
+      const hasSourceEvidence = data.has_evidence === true || data.evidence != null;
+      if (data.type === 'prerequisite_of' && !hasSourceEvidence) {
+        droppedUnevidencedPrerequisiteIds.push(data.id);
+      } else {
+        droppedInconsistentDirectionIds.push(data.id);
+      }
       continue;
     }
     edges.push(edgeElement(data, direction));
@@ -204,6 +253,14 @@ export function adaptGraphResponse(graph: GraphResponse): AdaptedGraph {
   if (droppedDanglingEdgeIds.length > 0) {
     warnings.push(`有 ${droppedDanglingEdgeIds.length} 条关系的端点不在当前节点范围内，已跳过。`);
   }
+  if (droppedUnknownIds.length > 0) {
+    warnings.push(`有 ${droppedUnknownIds.length} 条关系使用未知类型，未在画布中渲染。`);
+  }
+  if (droppedInconsistentDirectionIds.length > 0) {
+    warnings.push(
+      `有 ${droppedInconsistentDirectionIds.length} 条关系的 directed 字段与关系语义不一致，未在画布中渲染。`,
+    );
+  }
 
   return {
     elements: [...nodes, ...edges],
@@ -211,6 +268,8 @@ export function adaptGraphResponse(graph: GraphResponse): AdaptedGraph {
     edgeIds,
     droppedDanglingEdgeIds,
     droppedUnevidencedPrerequisiteIds,
+    droppedUnknownIds,
+    droppedInconsistentDirectionIds,
     warnings,
   };
 }

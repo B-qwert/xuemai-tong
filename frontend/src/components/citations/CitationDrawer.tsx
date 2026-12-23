@@ -6,6 +6,13 @@ import { getCitation } from '@/api/citations';
 import { getApiMode, isAbortedError, toApiError, type ApiError } from '@/api/client';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews';
 import type { CitationDetail, CitationSummary } from '@/types/chat';
+import {
+  canAccessCitationFile,
+  citationLocationLabel,
+  getSourceAvailability,
+  semanticSupportLabel,
+  sourceAvailabilityLabel,
+} from '@/utils/chatTrust';
 import { RELEVANCE_LABEL } from '@/utils/labels';
 import { resolvePreviewUrl } from '@/utils/pdf';
 
@@ -21,12 +28,18 @@ interface CitationDrawerProps {
   onClose: () => void;
 }
 
-function trustText(detail: CitationDetail): { label: string; tone: 'ok' | 'warn' | 'muted' } {
-  if (detail.evidence_supported === true)
-    return { label: '后端标记：引用合法性检查通过', tone: 'ok' };
-  if (detail.evidence_supported === false)
-    return { label: '后端标记：证据或引用未通过检查', tone: 'warn' };
-  return { label: '后端未提供证据支持标记', tone: 'muted' };
+function evidenceLabel(detail: CitationDetail): string {
+  if (detail.evidence_supported === true) {
+    return '后端标记：有证据且引用检查通过（不等于语义已核验）';
+  }
+  if (detail.evidence_supported === false) return '后端标记：证据或引用未通过检查';
+  return '后端未提供证据支持标记';
+}
+
+function withPdfPage(url: string, pageNo: number | null | undefined, isPdf: boolean): string {
+  if (!isPdf || pageNo == null) return url;
+  const base = url.split('#')[0];
+  return `${base}#page=${pageNo}`;
 }
 
 export function CitationDrawer({ citation, onClose }: CitationDrawerProps): React.ReactElement {
@@ -69,16 +82,22 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
     return () => controller.abort();
   }, [citation, loadCitation, reloadKey]);
 
-  const isPdf = detail?.version?.file_ext?.toLowerCase() === 'pdf';
-  const hasPreview = Boolean(detail?.is_valid && detail?.file_available && detail?.file_url);
+  const ext = detail?.version?.file_ext?.toLowerCase() ?? '';
+  const isPdf = ext === 'pdf';
+  const availability = getSourceAvailability(detail);
   const fileUrl = detail?.file_url ?? null;
-  const trust = detail ? trustText(detail) : null;
-  const semanticLabel =
-    detail?.semantic_support === undefined || detail.semantic_support === null
-      ? '未核验（后端未提供 semantic_support 字段）'
-      : detail.semantic_support === 'not_checked'
-        ? '未核验（semantic_support=not_checked）'
-        : `后端返回：${detail.semantic_support}（页面未独立核验）`;
+  // 引用失效后只保留快照：即使后端误带 file_url/file_available=true，也不暴露下载入口。
+  const fileReadable = canAccessCitationFile(detail);
+  const externalUrl = fileUrl
+    ? withPdfPage(resolvePreviewUrl(fileUrl), detail?.page_no, isPdf)
+    : null;
+  const semanticLabel = semanticSupportLabel(detail?.semantic_support);
+  const citationStatusWarning =
+    detail?.citation_status === 'mixed'
+      ? 'citation_status=mixed：部分引用不合法，应安全降级而不是完整成功。'
+      : detail?.citation_status === 'invalid'
+        ? 'citation_status=invalid：引用不合法，不能把本回答作为有依据的结论。'
+        : null;
 
   return (
     <Drawer
@@ -112,19 +131,52 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
               showIcon
               icon={<ShieldAlert size={18} aria-hidden="true" />}
               message="引用已失效"
-              description="原资料可能已删除或引用不再有效。下面仍保留后端返回的引用快照，仅用于核对，不能当作当前答案证据。"
+              description="原资料可能已删除、替换，或来源块不再可用。下面仍保留后端返回的引用快照，仅用于核对，不能当作当前答案证据。页面不提供失效引用的原文件下载入口。"
             />
           )}
-          {detail.is_valid && !detail.file_available && (
+          {detail.is_valid && availability === 'unavailable' && (
             <Alert
               type="warning"
               showIcon
               icon={<Info size={18} aria-hidden="true" />}
               message="来源文件当前不可用"
-              description="引用记录仍被标记为有效，但后端没有提供可读取的来源文件；下面展示已返回的原文摘要。"
+              description="引用记录仍被标记为有效，但后端标记来源文件不可用；下面展示已返回的原文摘录。"
             />
           )}
-          {mode === 'mock' && detail.is_valid && detail.file_available && (
+          {detail.is_valid && availability === 'unknown' && (
+            <Alert
+              type="warning"
+              showIcon
+              icon={<Info size={18} aria-hidden="true" />}
+              message="来源文件可用状态未提供"
+              description="后端未返回 file_available，不能据此认定文件可用或不可用；下面仅展示引用快照与原文摘录。"
+            />
+          )}
+          {detail.is_valid && availability === 'available' && !fileUrl && (
+            <Alert
+              type="warning"
+              showIcon
+              message="来源文件地址缺失"
+              description="后端标记文件可用，但没有返回 file_url，因此无法打开或预览来源文件。"
+            />
+          )}
+          {citationStatusWarning && (
+            <Alert
+              type="warning"
+              showIcon
+              message="引用校验警告"
+              description={citationStatusWarning}
+            />
+          )}
+          {detail.evidence_supported === false && (
+            <Alert
+              type="warning"
+              showIcon
+              message="后端证据检查未通过"
+              description="后端将证据支持标记为 false；这不是语义事实已核验的结论。"
+            />
+          )}
+          {mode === 'mock' && detail.is_valid && availability === 'available' && (
             <Alert
               type="warning"
               showIcon
@@ -133,19 +185,11 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
               description="引用元数据与来源文本来自仓库样例；页面不会去请求真实 PDF。可用下方按钮单独体验 PDF.js 演示样张，该样张不是本引用原文。"
             />
           )}
-          {mode === 'real' && detail.is_valid && detail.file_available && !fileUrl && (
-            <Alert
-              type="warning"
-              showIcon
-              message="来源文件地址缺失"
-              description="后端标记文件可用，但没有返回 file_url，因此无法打开来源预览。以下展示引用快照。"
-            />
-          )}
 
           <section aria-labelledby="citation-meta-heading">
             <h3 id="citation-meta-heading" className={styles.sectionTitle}>
               <span className={styles.citationNumber}>[{detail.citation_index}]</span>
-              {detail.document?.title || citation?.document_title || '未命名资料'}
+              {detail.document?.title || citation?.document_title || '未命名资料（仅保留引用快照）'}
             </h3>
             <dl className={styles.metaGrid}>
               <div>
@@ -161,14 +205,12 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
                 <dd>
                   {detail.version
                     ? `v${detail.version.version_no} · ${detail.version.file_ext?.toUpperCase() ?? '类型未提供'}`
-                    : '未提供'}
+                    : '版本信息未提供'}
                 </dd>
               </div>
               <div>
                 <dt>来源位置</dt>
-                <dd>
-                  {detail.page_no ? `第 ${detail.page_no} 页` : '未提供可靠页码（页级定位不可用）'}
-                </dd>
+                <dd>{citationLocationLabel(detail)}</dd>
               </div>
               <div className={styles.metaWide}>
                 <dt>章节 / 段落</dt>
@@ -178,11 +220,15 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
                 <dt>引用合法性</dt>
                 <dd>
                   {detail.is_valid ? (
-                    <Tag color="success">引用合法</Tag>
+                    <Tag color="success">引用合法（来源仍可用）</Tag>
                   ) : (
-                    <Tag color="warning">引用已失效</Tag>
+                    <Tag color="warning">引用已失效（仅保留快照）</Tag>
                   )}
                 </dd>
+              </div>
+              <div>
+                <dt>来源文件可用性</dt>
+                <dd>{sourceAvailabilityLabel(detail)}</dd>
               </div>
               <div>
                 <dt>来源相关度</dt>
@@ -206,16 +252,16 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
               </div>
               <div>
                 <dt>证据支持标记</dt>
-                <dd className={styles.trustText}>{trust?.label}</dd>
+                <dd className={styles.trustText}>{evidenceLabel(detail)}</dd>
               </div>
             </dl>
-            <div className={styles.trustBox} aria-label="语义事实核验状态">
+            <div className={styles.trustBox} aria-label="语义支持状态">
               <ShieldCheck size={16} aria-hidden="true" />
               <div>
-                <strong>语义事实核验：{semanticLabel}</strong>
+                <strong>语义支持：{semanticLabel}</strong>
                 <p>
-                  引用 ID 合法、具有引用记录，不等于答案内容已被原文语义验证。is_valid
-                  只表示引用可用性； 未提供语义核验结果时，必须按“未核验”理解。
+                  引用合法、来源文件可访问，不等于原文在语义上支持答案结论。当前状态只展示后端字段；
+                  未提供有效语义核验时，页面不会宣称“事实已验证”或“完全可信”。
                 </p>
                 {detail.citation_status && (
                   <p>
@@ -232,15 +278,15 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
           <section aria-labelledby="citation-quote-heading">
             <h3 id="citation-quote-heading" className={styles.sectionTitleSmall}>
               <BookOpen size={16} aria-hidden="true" />
-              来源文本摘要（后端返回）
+              来源原文摘录（后端返回）
             </h3>
             <blockquote className={styles.quote}>
-              {detail.quote || '后端没有返回来源文本摘要。'}
+              {detail.quote || '后端没有返回来源原文摘录。'}
             </blockquote>
             {detail.char_offset_start != null && detail.char_offset_end != null && (
               <p className={styles.offset}>
-                文本偏移：{detail.char_offset_start}–{detail.char_offset_end}（来源于引用详情；不是
-                PDF 坐标）
+                文本偏移：{detail.char_offset_start}–{detail.char_offset_end}
+                （后端返回的子块内偏移，不是全文偏移或 PDF 高亮坐标）
               </p>
             )}
           </section>
@@ -248,59 +294,55 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
           <section aria-labelledby="citation-preview-heading">
             <h3 id="citation-preview-heading" className={styles.sectionTitleSmall}>
               <FileText size={16} aria-hidden="true" />
-              来源预览
+              来源预览与定位
             </h3>
 
-            {detail.is_valid &&
-              detail.file_available &&
-              hasPreview &&
-              mode === 'real' &&
-              fileUrl &&
-              isPdf && (
-                <div className={styles.viewerWrap}>
-                  <Suspense fallback={<LoadingState label="正在载入 PDF.js" rows={4} />}>
-                    <PdfViewer
-                      fileUrl={fileUrl}
-                      initialPage={detail.page_no ?? 1}
-                      fileLabel={`${detail.document?.title || '来源资料'} · v${detail.version?.version_no ?? '—'} · 第 ${detail.page_no ?? 1} 页`}
-                    />
-                  </Suspense>
-                </div>
-              )}
+            {mode === 'real' && fileReadable && isPdf && externalUrl && (
+              <div className={styles.viewerWrap}>
+                <Suspense fallback={<LoadingState label="正在载入 PDF.js" rows={4} />}>
+                  <PdfViewer
+                    fileUrl={fileUrl as string}
+                    initialPage={detail.page_no ?? 1}
+                    fileLabel={`${detail.document?.title || '来源资料'} · v${detail.version?.version_no ?? '—'} · ${
+                      detail.page_no != null
+                        ? `定位到后端返回的第 ${detail.page_no} 页`
+                        : '后端未提供页码，从第 1 页开始，仅可手动翻阅'
+                    }`}
+                  />
+                </Suspense>
+              </div>
+            )}
 
-            {detail.is_valid &&
-              detail.file_available &&
-              hasPreview &&
-              mode === 'real' &&
-              !isPdf &&
-              fileUrl && (
-                <div className={styles.textSource}>
-                  <p>
-                    该引用来自非 PDF 资料（{detail.version?.file_ext?.toUpperCase() ?? '类型未知'}
-                    ）。
-                    依据当前契约，仅展示后端返回的章节/段落与来源文本摘要，不据此伪造精确定位或高亮。
-                  </p>
-                  <Button
-                    icon={<ExternalLink size={14} aria-hidden="true" />}
-                    href={resolvePreviewUrl(fileUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    打开来源文件
-                  </Button>
-                </div>
-              )}
+            {mode === 'real' && fileReadable && !isPdf && externalUrl && (
+              <div className={styles.textSource}>
+                <p>
+                  {ext
+                    ? `该引用来自非 PDF 资料（${ext.toUpperCase()}）。仅按后端返回的章节/段落与原文摘录定位，不虚构页码、PDF 坐标或高亮矩形。`
+                    : '后端未提供文件类型；仅按后端返回的章节/段落与原文摘录核对，不虚构页码、PDF 坐标或高亮矩形。'}
+                </p>
+                <Button
+                  icon={<ExternalLink size={14} aria-hidden="true" />}
+                  href={externalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  打开来源文件
+                </Button>
+              </div>
+            )}
 
-            {mode === 'real' && hasPreview && isPdf && fileUrl && (
+            {mode === 'real' && fileReadable && isPdf && externalUrl && (
               <div className={styles.fileActions}>
                 <Button
                   size="small"
                   icon={<ExternalLink size={13} aria-hidden="true" />}
-                  href={resolvePreviewUrl(fileUrl)}
+                  href={externalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  在新窗口打开原文件
+                  {detail.page_no != null
+                    ? `在新窗口打开原文件（第 ${detail.page_no} 页）`
+                    : '在新窗口打开原文件'}
                 </Button>
               </div>
             )}
@@ -327,10 +369,13 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
               </div>
             )}
 
-            {(!detail.is_valid || !detail.file_available) && (
+            {mode === 'real' && !fileReadable && (
               <p className={styles.noPreview}>
-                因为引用已失效或来源文件不可用，无法打开原文件或渲染
-                PDF；上述来源文本快照仅用于核对。
+                {availability === 'unknown'
+                  ? '后端未提供来源文件可用性，页面没有尝试打开或渲染原文件；上述来源原文摘录仅用于核对。'
+                  : availability === 'available' && !fileUrl
+                    ? '后端未提供 file_url，无法打开或渲染原文件；上述来源原文摘录仅用于核对。'
+                    : '因为引用已失效或来源文件不可用，无法打开原文件或渲染 PDF；上述来源原文摘录仅用于核对。'}
               </p>
             )}
           </section>

@@ -15,10 +15,7 @@ export type CitationOutcome =
   | 'fallback_uncited_answer'
   | 'fallback_no_evidence';
 
-/**
- * 阶段 5.5 安全降级字段。它们尚未写入 OpenAPI / 08 设计，
- * 前端只在响应中观察到这些可选字段时展示，不据此宣称语义已核验。
- */
+/** 引用/证据检查字段；字段缺失或为 null 时不能推断为通过或语义已核验。 */
 export interface AnswerTrustFields {
   citation_status?: CitationStatus | null;
   evidence_supported?: boolean | null;
@@ -33,8 +30,16 @@ export interface CitationSummary {
   semester_name?: string | null;
   course_name?: string | null;
   page_no?: number | null;
+  section_path?: string | null;
   quote?: string | null;
   relevance?: Relevance | null;
+  chunk_id?: string | null;
+  document_id?: string | null;
+  version_id?: string | null;
+  /** citation 事件与详情接口均提供；缺失时按待核对/未核验处理。 */
+  is_valid?: boolean | null;
+  file_available?: boolean | null;
+  semantic_support?: string | null;
 }
 
 export interface CitationDetail extends AnswerTrustFields {
@@ -61,7 +66,8 @@ export interface CitationDetail extends AnswerTrustFields {
   char_offset_end?: number | null;
   relevance?: Relevance | null;
   is_valid: boolean;
-  file_available: boolean;
+  /** OpenAPI 未列为 required；缺省/ null 时按“未提供可用状态”处理。 */
+  file_available?: boolean | null;
   file_url?: string | null;
   created_at?: ISODateTime;
 }
@@ -114,6 +120,8 @@ export interface AgentRun {
   created_at: ISODateTime;
   finished_at?: ISODateTime | null;
   steps?: AgentStep[];
+  /** 仅本次浏览器会话从 SSE plan_ready 汇总的公开摘要，不来自后端执行记录。 */
+  public_plan?: PlanItem[];
 }
 
 export interface SessionSummary {
@@ -172,7 +180,7 @@ export interface SseEventMap {
     user_message_id: string;
     degraded_mode: boolean;
   };
-  plan_ready: { intent: AgentIntent; confidence: number; plan: PlanItem[] };
+  plan_ready: { intent: AgentIntent; plan: PlanItem[] };
   tool_start: { step: number; tool: string; args_summary: string };
   tool_result: {
     step: number;
@@ -186,12 +194,16 @@ export interface SseEventMap {
   citation: CitationSummary;
   graph_update: { highlight_ids: string[]; mode: 'highlight' | 'replace' };
   answer_delta: { delta: string };
-  error: { code: string; message: string; recoverable: boolean };
+  error: {
+    code: string;
+    message: string;
+    recoverable: boolean;
+  };
   done: {
     run_id: string;
     message_id: string;
-    /** OpenAPI 为 succeeded/failed/degraded；阶段 5.5 可能扩展 fallback_* 状态。 */
-    status: 'succeeded' | 'failed' | 'degraded' | CitationOutcome;
+    /** 真实接口契约：仅 succeeded / failed / degraded；fallback_* 只出现在降级原因。 */
+    status: 'succeeded' | 'failed' | 'degraded';
     total_latency_ms: number;
     total_tokens: number;
     tool_call_count: number;
@@ -201,12 +213,14 @@ export interface SseEventMap {
 }
 
 export type SseEventName = keyof SseEventMap;
+export type DoneStatus = SseEventMap['done']['status'];
 
 export type TypedSseEvent = {
   [K in SseEventName]: { event: K; data: SseEventMap[K] };
 }[SseEventName];
 
-export type StreamStatus = 'idle' | 'connecting' | 'streaming' | 'completed' | 'degraded' | 'error';
+export type StreamStatus =
+  'idle' | 'connecting' | 'streaming' | 'completed' | 'degraded' | 'canceled' | 'error';
 
 export interface StreamErrorNotice {
   code: string;
