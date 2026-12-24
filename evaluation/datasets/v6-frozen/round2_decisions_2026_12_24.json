@@ -1,0 +1,96 @@
+{
+  "schema_version": "stage07-final-round2-decisions-v1",
+  "decision_date": "2026-12-24",
+  "source": "项目总协调对话中队长第二轮最终人工复核（本轮任务输入）",
+  "all_ten_no_additional_comment": true,
+  "counts": {
+    "judgments": 10,
+    "agree_keep": 9,
+    "pending_redesign": 1,
+    "pending_redesign_query_ids": [
+      "q029"
+    ]
+  },
+  "decisions": [
+    {
+      "query_id": "q003",
+      "decision": "A",
+      "summary": "同意v4新题、标准答案及两条必要证据；保留tune/cross_semester/required cross-semester",
+      "round": 2,
+      "decision_date": "2026-12-24",
+      "no_additional_comment": true
+    },
+    {
+      "query_id": "q007",
+      "decision": "A",
+      "summary": "同意v4新题/答案/两条必要证据；保留D02 p15与D07 p17及tune/cross_semester",
+      "round": 2,
+      "decision_date": "2026-12-24",
+      "no_additional_comment": true
+    },
+    {
+      "query_id": "q011",
+      "decision": "A",
+      "summary": "同意v4新题/答案/两条必要证据；不宣称DB哈希索引实现/复杂度等同哈希表；接受与q025/q026合理共享",
+      "round": 2,
+      "decision_date": "2026-12-24",
+      "no_additional_comment": true
+    },
+    {
+      "query_id": "q013",
+      "decision": "A",
+      "summary": "同意v4题干、四个答案要点及四条必要证据",
+      "round": 2,
+      "decision_date": "2026-12-24",
+      "no_additional_comment": true
+    },
+    {
+      "query_id": "q015",
+      "decision": "A",
+      "summary": "同意D06→D07现绑并保留D08 p7非必要；保留test；暂留multi_hop",
+      "round": 2,
+      "decision_date": "2026-12-24",
+      "no_additional_comment": true
+    },
+    {
+      "query_id": "q016",
+      "decision": "A",
+      "summary": "同意D06→D07现绑；正式授权multi_hop→single_hop，保留D07 p8必要证据",
+      "round": 2,
+      "decision_date": "2026-12-24",
+      "no_additional_comment": true
+    },
+    {
+      "query_id": "q020",
+      "decision": "A",
+      "summary": "同意v4新题/三要点/两条必要证据；保留test/multi_hop/required cross-semester",
+      "round": 2,
+      "decision_date": "2026-12-24",
+      "no_additional_comment": true
+    },
+    {
+      "query_id": "q028",
+      "decision": "A",
+      "summary": "保留原题/答案/D06历史证据；tune/single_hop/history仅D06 v1",
+      "round": 2,
+      "decision_date": "2026-12-24",
+      "no_additional_comment": true
+    },
+    {
+      "query_id": "q029",
+      "decision": "B",
+      "summary": "确认D06→D07重绑正确，但不接受原ACID题；授权重新设计(tune/single_hop，不同DB知识点)",
+      "round": 2,
+      "decision_date": "2026-12-24",
+      "no_additional_comment": true
+    },
+    {
+      "query_id": "q030",
+      "decision": "A",
+      "summary": "同意D06→D07重绑；保留原题/答案/test/single_hop/D07 p7",
+      "round": 2,
+      "decision_date": "2026-12-24",
+      "no_additional_comment": true
+    }
+  ]
+}

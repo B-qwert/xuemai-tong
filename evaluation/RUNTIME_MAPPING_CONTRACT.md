@@ -154,6 +154,10 @@ uv run python ../evaluation/scripts/map_evidence.py `
 > ```
 >
 > 转换器只接受 `provenance=real_runtime`、`match_status=matched`、唯一 child chunk、完整 `version_id` 且 `manual_review_required=false` 的行；遇到缺失、歧义、跨块、父块或 provenance 非真实运行时即拒绝，不猜 ID、不写部分 qrels。输出 qrels 保留原始字段，并显式记录 `version_id`、`chunk_id`、`verification_scope`、`runtime_map_provenance`。**不得修改 `v1-draft`/`v1-candidate`/`v2-candidate`，不得用阶段六参考 chunk ID 冒充运行时 qrels。** 结构示例见 `evaluation/examples/runtime-qrels.example.jsonl`；示例中的 ID 均为虚构占位符，`provenance` 不得自动标为真实运行时。
+>
+> **正式运行时输入目录（2026-12-23 收尾核对）**：`evaluate_retrieval.py` / `evaluate_answers.py` 只有 `--dataset-dir`，没有独立 `--qrels` 参数；`load_dataset(dataset_dir)` 固定读取该目录的 `queries.jsonl`、`qrels.jsonl`、`META.json`。因此正式评分前，应在仓库外新建一个**派生评估输入目录**（例如 `stage-07-integration-work/runtime-eval-input-v3/`）：复制待冻结且已批准的 `queries.jsonl`/`META.json`，把 `convert_runtime_qrels.py` 的完整 runtime qrels 复制为该目录的 `qrels.jsonl`，再用 `--dataset-dir` 指向该目录。不要将 runtime qrels 写回 v3-candidate，更不要把原始 `chunk_id=null` 的候选 qrels 当正式分块级输入。离线受控 smoke 已验证：runtime qrels 产生 34 个有评估的 chunk 指标（fixture 结果，不是真实实验）；原始 qrels 的 chunk 指标为 `null`、`has_chunk_qrels=false`、`ranking_metric_counts.chunk=0`。
+>
+> **构建一致性**：输出 qrels 行携带完整 `version_id`/`chunk_id`、`verification_scope=runtime`、`runtime_map_provenance=real_runtime`，但不内嵌 `git_sha`/`index_build_id`；`evaluate_*.py` 也不会自动校验这些字段。正式运行的最小纪律是：保留 v3 map 的 `dataset_version`/`git_sha`/`exported_at`/`index_build_id` 与 `runtime-ingestion-state`/run-info 一并归档；确认 `dataset_version` 与冻结数据版本相等、`git_sha` 与检索代码版本相等、同一 `index_build_id` 的索引/映射/qrels 成套使用；重建索引或重建 documents/versions 后重新导出/映射/转换，旧构建 ID 的 chunk_id 不能混用。**收尾实测**：`evaluate_retrieval.py` CLI 不传 `valid_chunk_ids`；旧/未知 chunk ID 不会被匹配（该题 hit=0、MRR=0/排名为零），但 `invalid_id_count` 不会增加，CLI 不会主动报错或拒绝整份旧构建结果。因此 `git_sha`/`index_build_id`/qrels 与结果文件成套的人工或包装器前置校验仍是必要的；不能只靠最终指标发现旧 ID 混用。
 
 ### 3.2 检索/回答结果（`stage07-retrieval-result-v1`）
 
@@ -206,3 +210,34 @@ uv run python ../evaluation/scripts/map_evidence.py `
 4. 评估工具只读导出文件，不访问/修改真实数据库，不调用模型或付费 API。
 5. 真实运行时 ID 尚未提供时，不得伪造或把阶段六参考 ID 写成正式 ID；评估报告必须明确标注 `pending_runtime_mapping`/`stage6_reference`。
 6. 任何 `provenance` 必须由队长导出方显式声明并保留；评估工具不得改为 `real_runtime`，也不得把 `synthetic_fixture` / `external_unverified` 写入正式运行时结果。
+
+## 5. v4 收尾修复的独立真实运行环境（2026-12-24）
+
+- 独立目录：`stage-07-integration-work/final-remediation/runtime-v4-data/`（SQLite、临时storage、Chroma、logs）；真实上传/新版本/Git/SHA与解析分块经实际服务/worker完成，使用真实本地 Ollama `qwen3-embedding:0.6b`。无真实付费模型调用。
+- `index_build_id=stage07-remediation-20b9dd36f39c`；8个唯一物理文件映射，75 chunks（37 parent/38 child），D06→D07为同一Document的v1→v2，D03/D10是精确重复文件经运行时去重未重复上传；实际映射 `final-remediation/runtime-mapping/stage07-v4-runtime-chunk-map.json`（schema仍是`stage07-runtime-chunk-map-v3`）。
+- v4逻辑qrels 69条经 `map_evidence.py --runtime-map ...` 全部 matched=69 / runtime_verified=69 / ambiguous=0 / unmatched=0 / manual_review_required=0；再经 `convert_runtime_qrels.py` 转换69/69、拒绝0，输出 `final-remediation/runtime-qrels-v4/qrels.jsonl`。正式派生输入目录为 `final-remediation/runtime-eval-input-v4/`（queries/META + runtime qrels；原始v4-candidate未被改写为运行时ID）。
+- 显式历史范围仅 `q014`（D06 v1 + D07 v2）与 `q028`（D06 v1）；runtime version IDs为：D06 `945843cc-d823-408e-be2f-c0c0c1be61e0`，D07 `c3dbdc93-2bea-4284-b659-98cce9fc0da1`（source `runtime-ingestion-state-v4.json`）。默认current-only对q014/q028的技术探针不含D06；显式历史检索可同时返回D06/D07（q014）或D06（q028）。技术探针不是正式实验，不据此调参。
+- 任何重建索引/重新上传生成新version_id后，必须重新导出映射→映射证据→转换qrels并更新history_scope版本ID；不能沿用旧构建ID的chunk/version ID。v3的运行环境和历史数据集保持未覆盖。
+
+## 6. v5最终候选的独立真实运行环境（2026-12-24）
+
+- 目录：`stage-07-integration-work/final-consolidation/runtime-v5-data/`（独立 SQLite/storage/Chroma/logs；真实上传/版本/解析/分块/真实Ollama `qwen3-embedding:0.6b` 1024维）。`index_build_id=stage07-final-8e9f5654bfd4`；`dataset_version=v5-candidate`；8文件绑定、8版本、7逻辑Document、75 chunks（37 parent/38 child）、vector_count38、SQLite searchable current-child=31。Git基线 `6f9a5a32…` + 未提交工作区；导出时diff摘要与全部新v5 version/chunk IDs记录在`runtime-ingestion-state-v5.json`/`runtime-mapping/stage07-v5-runtime-chunk-map.json`。
+- 新运行时的D06v1/D07v2真实版本：D06 `460985e8-6e59-4613-81e2-5d420df9f226`（is_current=false）；D07 `28010239-90e9-4737-9d41-e93dc288bc10`（is_current=true）；同Document `77c5b3f0-12f0-4dd2-a391-84845692c360`。**v4的version/chunk IDs在v5均为旧构建，未复用（检查交集为空）。** `history_scope.version_ids`仅 q014=[D06,D07]、q028=[D06]，只在真实v5派生输入出现。
+- v5逻辑qrels68条→真实运行时映射：**matched68 / runtime_verified68 / ambiguous0 / unmatched0 / manual_review0**；转换 **converted68 / rejected0**，输出 `final-consolidation/runtime-qrels-v5/qrels.jsonl`。注意首稿q029的D08 p5在真实v5映射为两个child同时精确包含而`ambiguous_chunk`（已保留首轮日志）——已将其依据重新设计为D07p8 BCNF，q032改用D08p3关系模型；最终68/68才记全部通过。不得把首稿失败掩盖或作为成功。
+- 真实派生评测输入：`final-consolidation/runtime-eval-input-v5/`（queries/META + runtime qrels，`PROVENANCE.json`中映射/查询/元数据SHA及构建ID）。evaluator只有`--dataset-dir`；必须指向该派生目录；raw v5-candidate的qrels `chunk_id=null`不能提供chunk级输入（synthetic_fixture smoke：runtime输入有33个chunk指标查询、raw输入chunk指标0/null）。evaluator当前不会自动校验索引过期/旧构建：使用前必须由本契约核对映射、构建ID、git/preimage、资料SHA与state一致。
+- v5验证：`issues=[]`、`evidence_in_scope_reachable=true`；68条runtime qrel指向实际child、parent存在且同version；默认current-only top20对q014/q028均不含D06；显式历史q014必要4条映射到D06/D07（其中D07p13/p14/p15为同一child，重复命中同一chunk不等多跳）、q028必要1条仅D06。v5普通题33/33有qrel者在Top10命中全部必要child（技术探针、非正式实验，未调参）。
+- **重建索引/上传新版本/换分块必须重跑全新ingestion→导出新mapping→map_evidence→convert_runtime_qrels→派生输入→校验并重新附history version_ids**。不可手动拼UUID；不可拿v4或任何旧构建ID冒充v5；对q029类似第一轮`ambiguous_chunk`必须拒绝映射或修正数据后再出；不得将失败标成通过。清晰区分本工程验证、真实模型复验和正式40题对照实验。
+
+## 7. v6最终修正候选的独立真实运行环境（2026-12-24，G1前）
+
+- **必须重建原因**：D07合成资料已作授权专业知识纠错，旧语料D07 SHA-256 `3ba3709f…`→新 `55cf941a406b4cbb7e7a1875fdd15ff1f024edb24db5810cb750f8e420d673fc`。v5运行时的version/chunk/build ID不得复用；旧语料快照/索引/映射/报告全部保留并明确仅为历史。
+- 新隔离环境：`stage-07-integration-work/final-delivery/runtime-v6-data/`；`index_build_id=stage07-delivery-6cb4287151de`；`dataset_version=v6-candidate`；真实本地Ollama `qwen3-embedding:0.6b` 实测1024维；独立SQLite/storage/Chroma `xuemai_stage07_final_delivery_v6`。实际8文件绑定/8版本/7逻辑Document/75chunks(37parent+38child)/vector_count38；SQLite可检索current child31。D03/D10精确重复去重；D06v1/D07v2同Document；D08独立相似文档。
+- 新D06/D07真实version IDs：D06v1 `93552cd1-e7de-4506-ac58-973d7aff1b5b`（current=false），D07v2 `6a30d751-9ce8-440b-b318-053e35ad6990`（current=true）；同Document `11ece549-5b1e-47a4-889c-8e26d25c40b2`。与v5版本/chunk交集为空（独立核验）；v6派生input仅q014用这两个ID、q028仅D06。
+- v6逻辑qrels68 → `map_evidence` **matched68/runtime_verified68/ambiguous0/unmatched0/manual_review0**；`convert_runtime_qrels` **converted68/rejected0**；`runtime-qrels-v6/qrels.jsonl`68行、映射到20个不同child（多段同child正常）。所有必要child/parent/version/current/scope检查 `issues=[]`。
+- 真实派生评价输入 `final-delivery/runtime-eval-input-v6/`（queries、META、runtime qrels、PROVENANCE）；PROVENANCE绑定v6 runtime build、mapping/qrels/queries/meta hash、合并语料指纹 `f8750363dab249256184ef722a327241f83de6a44c2e8bdb1b46bb7167aa6ae8`、D07新SHA、盘点/manifest SHA。raw `v6-candidate/qrels.jsonl`仍为可移植逻辑qrels(chunk_id=null)，不能直接当chunk指标输入。合成fixture smoke验证runtime派生输入有33个chunk指标查询，raw逻辑输入chunk指标0/null；不是正式实验指标。
+- 默认current-only top20 q014/q028均不含D06；显式Top10 q014包含D06+D07、q028仅D06；无越界version。普通有qrel33题必要证据Top10全部命中（仅技术探针、未调参、不是正式结果）。
+- **q015/q018 分类与检索难度分离**：按最终遗留决策2/3保留multi_hop（逻辑上各需综合两个独立证据段）。v6实际：q015的D07p10+p11均映射同一child `6a30d751…_00009_child`（覆盖p9–11），q018的D07p14+p15均映射同一child `6a30d751…_00011_child`（覆盖p12–15）；各自child及parent已覆盖完整答案。因此一次child命中即可取得完整证据；报告需披露这个运行时分块局限，不能把multi_hop解释为复杂链式推理或必定多次检索。题型分类按逻辑证据单位判定，不随分块策略自动改；运行时难度另列。
+- **q029/q033**：q029用D07p8 corrected superkey原始段落；q033用D04p4（数组/链表实现栈队列+分析入栈/出栈/入队/出队复杂度），field均为grade2 necessary，独立唯一child可完整支持；不再用旧D04p7表。D07p8仍被q016/q029共用同一child（`6a30d751…_00007_child`）。
+- **过期索引检查**：evaluator仍无自动过期检测；正式使用前必须核对dataset版本、runtime build、mapping/qrels、语料指纹、工作区状态和PROVENANCE。任何后续重建/修改D07等均需重跑独立隔离ingestion→mapping→conversion→derived input→history IDs，不能沿用本报告UUID。本v6运行时/探针仅为冻结前技术验收。
+
+**G1后正式冻结（2026-12-24T19:49:49+08:00）**：`evaluation/datasets/v6-frozen/` 是v6-candidate的G1授权正式冻结，`frozen=true`。queries/qrels字节与v6-candidate相同，**未重建索引**，仍绑定真实构建 `stage07-delivery-6cb4287151de`；不是新索引或新实验。正式派生评价输入在仓库外 `stage-07-integration-work/g1-delivery/runtime-eval-input-v6-frozen/`，PROVENANCE绑定frozen META/freeze receipt/相同runtime qrels。逻辑qrels仍chunk_id=null；运行时IDs只对原构建有效，下一轮任何重建必须重新导出映射，不能把v6-frozen目录改名当新索引。

@@ -6,6 +6,14 @@
 >
 > §1–§7 保留为阶段四的初始规划；与当前实现不一致处（尤其是数据集规模、字段、相关性等级口径）以 §9「阶段七实际状态与工具」和 `datasets/v1/README.md` 为准。
 
+> **2026-12-24 收尾修复状态**：当前候选是 `datasets/v4-candidate/`（保留 v1-draft/v1-candidate/v2-candidate/v3-candidate）。v4 为40题（tune 32 / test 8）、**69条qrel**、`frozen=false`、`human_verified=false`；15题队长真实抽查决定与待再次确认状态见 `leader_decisions_2026_12_24.json` 和 `candidate_changes.json`。**人工重点抽查仍仅是15/40，不是全量人工核验；新题/实质改题待再次确认，v4仍是候选。** q040 的歧义处理支持独立统计；`evaluate_retrieval.py` 的普通排名分母排除 ambiguous 和 no_answer（分别计 `ambiguous_query_count`/`no_answer_query_count`），真实人工路径判断通过 `evaluate_answers.py --ambiguous-judgments` 提供；无人工判断保持 not_provided/null。v4 真实运行时映射/qrels 与此派生输入在仓库外 `stage-07-integration-work/final-remediation/`，不能把探针或 synthetic_fixture 当正式实验。
+>
+> **2026-12-24 最终集中修订（冻结前候选）**：当前候选为 `datasets/v5-candidate/`（由 v4 派生；v1-draft/v1-candidate/v2-candidate/v3-candidate/v4-candidate 均保留）。40题、tune32/test8、**68 qrel**；类型实际为 `cross_semester=12`、`multi_hop=6`、`single_hop=15`、`no_answer=6`、`ambiguous=1`。两轮真实人工共25次判断、18道不同题（重叠7、第二轮新增q016/q028/q029），已覆盖全部8测试题与10调优题，22题未逐题人工审核；六项集中决策是处理方案授权，不是6道题逐题人工通过。第二轮9题同意保留、`q029`待重新设计；最终实质性新题 `q009`（集中决策2条件触发）、`q029`、`q032`（集中决策1）为待最后人工确认草稿，**不得声称已人工通过**。`human_verified`全部false、`frozen=false`，状态 `FINAL_CANDIDATE_READY_PENDING_HUMAN_CONFIRMATION`。`q016`按第二轮授权、`q019`按集中决策3条件核验改为 `single_hop`；`q015`按集中决策4暂留 `multi_hop`但在质量/运行映射报告披露实际单child覆盖局限。`requires_explicit_history`仅q014/q028，新v5临时索引的真实version IDs在 `stage-07-integration-work/final-consolidation/` 的报告/派生目录，严禁复用v4旧UUID。正式实验仍未执行。
+>
+> **2026-12-24 最终修正与G1前验收**：最新候选是 `datasets/v6-candidate/`（由v5派生；v1-draft至v5-candidate全程保留）。q029最终选择B：D07合成资料的BCNF由错误“候选键”纠正为“关系模式的超键（Superkey）”并同步标准答案；生成器、D07样本、清单/盘点均更新；旧语料快照见 `reports/archive/pre-bcnf-correction-2026-12-24/`，v1-v5不可宣称无条件按纠错后语料复现。q009/q032最终A确认；q033按遗留决策1最小修订到D04p4（数组/链表实现栈队列+四操作复杂度分析，tune/single_hop不变）；q015/q018按遗留2/3保留multi_hop并披露v6实际同child覆盖局限。**累计28次逐题人工判断/20道不同题（8/8测试、12/32调优，20题未逐题审）；六项集中+三项遗留授权不新增覆盖率。** `frozen=false`、`human_verified=false`、`status=FINAL_CANDIDATE_READY_FOR_G1_FREEZE_AUTHORIZATION`；v6独立真实运行时/派生输入/报告在仓库外 `stage-07-integration-work/final-delivery/`。正式冻结需G1授权，正式实验未执行。
+>
+> **2026-12-24 G1后正式冻结**：队长审阅四份G1报告并明确授权正式冻结。**当前正式冻结版为 `datasets/v6-frozen/`**（`dataset_version=v6-frozen`、`frozen=true`、`status=FROZEN_STAGE_07_G1_AUTHORIZED`，冻结时间2026-12-24T19:49:49+08:00）；它由v6-candidate派生，queries/qrels字节完全相同，只更新版本/冻结元数据及来源绑定。候选v6-candidate及更早版本全部保留。正式冻结不等于全40题独立人工验证，`human_verified=false`保持；G1不含合并develop/main或阶段八。G1运行时仍为v6候选构建的`stage07-delivery-6cb4287151de`（未重建，未伪造新索引）；冻结派生输入在仓库外 `stage-07-integration-work/g1-delivery/runtime-eval-input-v6-frozen/`。正式实验未执行。
+
 ---
 
 ## 1. 目录结构
@@ -303,7 +311,7 @@ uv run python ../evaluation/scripts/prepare_experiments.py
 - `build_candidate_dataset.py` 从 v1 生成 `v1-candidate`（14 题、71 条证据），只做证据补全/合并与两处答案要点同步；`v2-candidate` 由 `build_ai_reviewed_dataset.py` 基于 v1-candidate 再做 AI 审核修订。
 - `build_leader_decisions_candidate.py` 只读 `v2-candidate` 与阶段六盘点，生成新的 `v3-candidate` 及 `candidate_changes.json`、`leader_decisions.json`、`human_spotcheck_v3.md`；不覆盖 v1/v2，不伪造人工审核。`stage07-runtime-chunk-map-v3` 由 `backend/app/services/runtime_chunk_export.py::build_runtime_chunk_map_v3` 从隔离运行的真实 DB/storage/Chroma 导出；v3 loader 只接受显式 `real_runtime`，全 ID 唯一匹配，不接受截断/前缀/模糊匹配。
 - 三组 P0 + 一组 P1 的冻结协议、输入输出和统计口径见 `EXPERIMENTS.md`；运行时映射与结果 Schema 见 `RUNTIME_MAPPING_CONTRACT.md`；示例输入见 `examples/`。数据集审核方式按队长 2026-12-22 指令调整为 AI 辅助全量审核 + 人工重点抽查，不计算 Cohen's Kappa。
-- 测试命令：在 `backend` 目录执行 `uv run pytest ../evaluation/tests -q`（或 `uv run --directory backend pytest ../evaluation/tests -q`）；阶段七统一集成后评估自测 86 项通过（含 v3 候选与必要/可选跨学期证据口径回归），解析器回归另见最终报告。
+- 测试命令：在 `backend` 目录执行 `uv run pytest ../evaluation/tests -q`（或 `uv run --directory backend pytest ../evaluation/tests -q`）；阶段七 2026-12-24 G1正式冻结后评估自测 **107 项通过**（含 v3/v4/v5 历史候选回归、v6纠错与q033不变量、v6-frozen冻结完整性、歧义路径与必要跨学期证据口径）；解析器/后端回归另见 final-delivery/g1-delivery 报告。
 
 ### 9.3 结果文件
 
