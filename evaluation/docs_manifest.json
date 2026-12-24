@@ -1,6 +1,19 @@
 {
   "schema_version": "stage07-doc-manifest-v1",
   "note": "file_id 是仓库内稳定合成文件 ID，不是运行时数据库 ID。logical_doc_id 在精确重复文件之间共享；version_family_id 只表示待确认的候选版本关系，不表示已确认合并。runtime_database_id 保持 null，不得用队长本机随机 UUID 回填。",
+  "content_corrections": [
+    {
+      "date": "2026-12-24",
+      "file_id": "D07",
+      "kind": "synthetic_material_knowledge_correction",
+      "summary": "BCNF定义由“每个非平凡函数依赖的决定因素都是候选键”纠正为“必须是该关系模式的超键（Superkey）”；候选键是最小超键，但超键不一定是候选键。",
+      "previous_sha256": "3ba3709ff9c4b638ecc74d4f441de3ffb9e296edbd912fe2c812e137eeb630f7",
+      "corrected_sha256": "55cf941a406b4cbb7e7a1875fdd15ff1f024edb24db5810cb750f8e420d673fc",
+      "supersedes_git_source": "6f9a5a32a67d5b43035ef6f7989ea3bd9102dbf2:sample-data/generate_samples.py",
+      "pre_correction_archive": "evaluation/reports/archive/pre-bcnf-correction-2026-12-24/",
+      "not_a_new_version": true
+    }
+  ],
   "documents": [
     {
       "file_id": "D01",
@@ -133,7 +146,7 @@
       "version_relation": "version_candidate_pending_confirmation",
       "duplicate_of": null,
       "main_concepts": ["窗口函数/CTE", "BCNF", "隔离级别", "B+ 树结构", "联合/覆盖索引", "查询优化器"],
-      "notes": "与 D06 存在版本候选关系；未确认前按独立文件 ID 映射。"
+        "notes": "与 D06 存在版本候选关系；未确认前按独立文件 ID 映射。2026-12-24授权纠正合成内容中的BCNF定义错误（决定因素须为关系模式的超键，非候选键）；仍为同一D07合成文件的专业知识纠错，不新增资料版本。"
     },
     {
       "file_id": "D08",
