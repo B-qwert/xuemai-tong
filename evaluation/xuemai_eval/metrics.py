@@ -4,7 +4,9 @@
 --------
 - 相关证据的等级来自 qrels.grade（1=弱相关，2=核心证据）。
 - 文档级与分块级指标分开计算，绝不把文档 Hit 当成分块 Hit。
-- 无答案题（type == "no_answer"）不进入 Hit/Recall/Precision/MRR/nDCG 的分母。
+- 无答案题（type == "no_answer"）和歧义题（type == "ambiguous"）不进入
+  Hit/Recall/Precision/MRR/nDCG 的普通排名分母；二者分别计数。歧义题的
+  多种合理回答路径由 evaluate_answers 的独立人工判定口径统计。
   无答案题分两种口径：
   1. ``no_answer_refusal_signal_rate`` 仅是对外部 ``refused`` 字段或明显拒答文本的辅助信号；
   2. ``no_answer_correct_refusal_rate`` 只来自真实人工审核记录，没有人工审核时保持 ``null``。
@@ -95,7 +97,10 @@ def normalize_ranking(
 
 
 def _answerable(query: dict[str, Any]) -> bool:
-    return query.get("type") != "no_answer"
+    # Ambiguous questions have deliberately multiple valid answer paths, so a
+    # single fixed ranking target cannot be a fair standard retrieval metric.
+    # They are counted separately (not silently folded into no_answer).
+    return query.get("type") not in {"no_answer", "ambiguous"}
 
 
 def _relevance(
@@ -276,7 +281,8 @@ def _empty_aggregate(queries: list[dict[str, Any]]) -> dict[str, Any]:
         "query_count": len(queries),
         "planned_count": len(queries),
         "ranking_query_count": sum(1 for query in queries if _answerable(query)),
-        "no_answer_query_count": sum(1 for query in queries if not _answerable(query)),
+        "no_answer_query_count": sum(1 for query in queries if query.get("type") == "no_answer"),
+        "ambiguous_query_count": sum(1 for query in queries if query.get("type") == "ambiguous"),
         "attempted_count": 0,
         "successful_count": 0,
         "successful_empty_count": 0,

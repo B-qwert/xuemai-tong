@@ -56,6 +56,16 @@ def main() -> int:
         default=None,
         help=("人工无答案正确拒答审核 JSONL/JSON：query_id, correct_refusal, reviewer, note"),
     )
+    parser.add_argument(
+        "--ambiguous-judgments",
+        type=Path,
+        default=None,
+        help=(
+            "人工歧义题处理审核 JSONL/JSON：query_id, answer_path"
+            "(clarification/algorithm_classification/other), handling_pass,"
+            " evidence_supported(bool|null), reviewer, note"
+        ),
+    )
     parser.add_argument("--output-dir", type=Path, default=EVALUATION_ROOT / "reports")
     parser.add_argument("--prefix", default="stage07-answer")
     parser.add_argument(
@@ -80,6 +90,9 @@ def main() -> int:
     no_answer_judgments = (
         _load_json_records(args.no_answer_judgments) if args.no_answer_judgments else None
     )
+    ambiguous_judgments = (
+        _load_json_records(args.ambiguous_judgments) if args.ambiguous_judgments else None
+    )
 
     run_info = run_answer_evaluation(
         args.dataset_dir,
@@ -93,13 +106,20 @@ def main() -> int:
         output_csv=args.output_dir / f"{args.prefix}-per-query.csv",
         judgments=judgments,
         no_answer_judgments=no_answer_judgments,
+        ambiguous_judgments=ambiguous_judgments,
         docs_manifest_path=args.docs_manifest,
     )
     print(
         json.dumps(
             {
                 key: run_info[key]
-                for key in ("run_status", "provenance", "answer_metrics", "answer_points")
+                for key in (
+                    "run_status",
+                    "provenance",
+                    "answer_metrics",
+                    "answer_points",
+                    "ambiguous_handling",
+                )
             },
             ensure_ascii=False,
             indent=2,

@@ -1,19 +1,16 @@
-"""API v1 路由汇总。
+"""API v1 路由汇总（阶段七统一集成后的实际注册清单）。
 
-已实现的模块（阶段六）：
-- `health`    : `GET /health`
-- `system`    : `GET /system/stats`、`GET /system/settings`
-- `semesters` : 学期 CRUD
-- `courses`   : 课程 CRUD
-- `documents` : 文档列表/上传/详情/更新/删除/版本/下载/块/重建
-- `tasks`     : 任务查询与文档任务列表
+已注册的组：
+- `health` / `system`：健康、统计、只读设置；
+- `semesters` / `courses`：学期、课程 CRUD；
+- `documents` / `tasks`：资料、版本、分块、重建、任务；
+- `search`：真实 Vector/BM25/Hybrid 检索；
+- `chat` / `sessions` / `citation_router` / `graph`：问答与 SSE、会话/消息、
+  引用详情与按资料引用、图谱/概念/时间线/关系；`/agent/runs/{run_id}` 也在
+  `sessions.py` 注册。
 
-尚未实现（契约已定义，阶段六不实现，**不得**伪造响应）：
-`/search`、`/chat`、`/chat/stream`、`/sessions/*`、`/citations/*`、
-`/graph/*`、`/documents/{id}/diff`、`/documents/{id}/citations`、
-`/agent/runs/{id}`、`/auth/*`。
-
-★ 契约校验脚本只断言"已实现路径 ⊆ 契约路径"，因此未实现不影响校验通过。
+OpenAPI 仍有但本 router **未注册**的路径：`/auth/*`（本地默认单用户）与
+`/documents/{id}/diff`（版本差异比较）。不得伪造这些响应。
 """
 
 from __future__ import annotations

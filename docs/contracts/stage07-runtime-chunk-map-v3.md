@@ -43,8 +43,8 @@ payload = build_runtime_chunk_map_v3(
 使用真实上传/新版本接口、真实解析/分块、真实本地 `qwen3-embedding:0.6b` 与临时
 SQLite/storage/Chroma 生成：
 
-- 8 个唯一物理文件（D01/D02/D04/D05/D06/D07/D08/D09）→ 8 个文档绑定；
-  D06/D07 为同一运行时 Document 的 v1/v2（同一逻辑文档）。
+- 8 个唯一物理文件（D01/D02/D04/D05/D06/D07/D08/D09）→ v3 `documents[]` **8 个绑定条目**；
+  D06/D07 为同一运行时 Document 的 v1/v2。SQLite 实际为 **7 个 logical Document 行、8 个 DocumentVersion 行、8 个 file_id 绑定**（不要把 `documents[]` 的 8 条目、8 个版本和 7 个逻辑文档混为一个数）。
 - 75 chunks：37 parent + 38 child；v2 page/hash 等真实字段随 DB 导出。
 - 向量维度实测 1024；检索 Vector/BM25/Hybrid 各返回真实来源；默认 current 排除 D06，
   显式 `include_history=true + version_ids=[D06,D07]` 才召回 v1。

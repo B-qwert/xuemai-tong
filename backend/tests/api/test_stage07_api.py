@@ -15,6 +15,8 @@ from app.core.budget import TaskBudget
 from app.core.config import settings
 from app.llm.deepseek_client import DeepSeekClient
 from app.models import (
+    AgentRun,
+    ChatMessage,
     Chunk,
     Citation,
     Course,
@@ -953,3 +955,128 @@ def test_chat_partial_tool_failure_keeps_other_tool_evidence_but_degrades(api_en
     assert trace_step["input_json"]["step"] == 1
     assert trace_step["input_json"]["error_category"] == "unexpected"
     assert steps[1]["input_json"]["step"] == 2
+
+
+def _truncated_choice(content: str) -> dict:
+    item = _choice(content)
+    item["choices"][0]["finish_reason"] = "length"
+    return item
+
+
+def test_sse_truncated_plan_without_evidence_is_failed_and_persisted_consistently(api_env):
+    from app.schemas.chat import ChatRequest
+
+    llm = ChoiceLLM([_truncated_choice("规划输出被长度截断。")])
+    factory = sessionmaker(bind=api_env["engine"])
+    generator = chat_service.run_stream(
+        factory,
+        user_id=C.DEFAULT_USER_ID,
+        payload=ChatRequest(question="没有证据时规划被截断", stream=True),
+        client=llm,
+    )
+    events = _parse_sse("".join(list(generator)))
+    names = [name for name, _data in events]
+    assert names[0] == "agent_start" and names[-1] == "done"
+    assert "error" in names
+    error = next(data for name, data in events if name == "error")
+    done = events[-1][1]
+    assert error["code"] == "PLANNER_OUTPUT_TRUNCATED"
+    assert error["recoverable"] is True
+    assert done["status"] == "failed" and done["degraded"] is True
+    assert done["degraded_reason"] == "planner_output_truncated"
+    assert done["citation_status"] == "none" and done["evidence_supported"] is False
+    run_id = done["run_id"]
+    with factory() as s:
+        run = s.get(AgentRun, run_id)
+        assert run is not None and run.status == "failed"
+        assert run.llm_call_count == 1 and run.tool_call_count == 0
+        message = s.get(ChatMessage, done["message_id"])
+        assert message is not None and message.status == "failed"
+        trust = json.loads(run.plan_json)["trust"]
+        assert trust["degraded_reason"] == "planner_output_truncated"
+        diagnostics = json.loads(run.plan_json)["diagnostics"]
+        assert diagnostics[-1]["code"] == "PLANNER_OUTPUT_TRUNCATED"
+        assert diagnostics[-1]["action"] == "failed_no_evidence"
+    assert llm.calls == ["agent_plan"]
+
+
+def test_sse_truncated_plan_with_evidence_completes_and_persists_diagnostic(api_env):
+    from app.schemas.chat import ChatRequest
+
+    llm = ChoiceLLM(
+        [
+            _tool("search_knowledge", {"query": "导数是什么"}),
+            _truncated_choice("被截断的规划草稿，不应作为最终回答。"),
+            _choice("根据已取得的资料，导数描述函数变化率[1]。"),
+        ]
+    )
+    factory = sessionmaker(bind=api_env["engine"])
+    generator = chat_service.run_stream(
+        factory,
+        user_id=C.DEFAULT_USER_ID,
+        payload=ChatRequest(question="导数是什么？", stream=True),
+        client=llm,
+    )
+    events = _parse_sse("".join(list(generator)))
+    names = [name for name, _data in events]
+    assert names[-1] == "done" and "error" not in names
+    done = events[-1][1]
+    assert done["status"] == "succeeded" and done["degraded"] is False
+    assert done["citation_status"] == "valid" and done["evidence_supported"] is True
+    assert llm.calls == ["agent_plan", "agent_plan", "agent_answer"]
+    with factory() as s:
+        run = s.get(AgentRun, done["run_id"])
+        assert run is not None and run.status == "succeeded"
+        message = s.get(ChatMessage, done["message_id"])
+        assert message is not None and message.status == "completed"
+        assert "被截断的规划草稿" not in message.content
+        plan = json.loads(run.plan_json)
+        diagnostics = plan["diagnostics"]
+        assert diagnostics[-1]["code"] == "PLANNER_OUTPUT_TRUNCATED"
+        assert diagnostics[-1]["action"] == "discarded_then_answer"
+
+
+def test_chat_source_status_conflict_replaces_answer_and_persists_degraded_state(
+    api_env, monkeypatch
+):
+    from tests.unit.test_citation_history import _seed_with_citation
+    from tests.unit.test_stage07_round3_agent import _write_version_file
+
+    factory = sessionmaker(bind=api_env["engine"])
+    with factory() as seed:
+        ids = _seed_with_citation(seed, suffix="fr6")
+        _write_version_file(seed, ids)
+        seed.commit()
+    # The fixture uses a temporary storage root; this is a real owned citation
+    # whose file resolver is the same one used by production locate_source.
+    assert Path(settings.DOCUMENT_STORAGE_DIR).exists()
+    llm = ChoiceLLM(
+        [
+            _tool("locate_source", {"citation_id": ids["citation_id"]}),
+            _choice("定位完成，结束规划。"),
+            _choice("本次没有 tool 调用返回结果，无法确认文件当前是否仍可用。"),
+        ]
+    )
+    monkeypatch.setattr("app.api.v1.chat._client", lambda: llm)
+    response = api_env["client"].post(
+        "/api/v1/chat", json={"question": "请定位已有引用的来源", "stream": False}
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assistant = body["assistant_message"]
+    assert assistant["status"] == "degraded"
+    assert assistant["degraded_reason"] == "source_status_conflict"
+    assert assistant["citation_status"] == "none" and body["citations"] == []
+    assert assistant["evidence_supported"] is False
+    assert assistant["semantic_support"] == "not_checked"
+    assert "没有 tool 调用返回结果" not in assistant["content"]
+    assert "file_available=true" in assistant["content"]
+    assert "semantic_support=not_checked" in assistant["content"]
+    assert body["agent_run"]["status"] == "degraded"
+    assert body["agent_run"]["llm_call_count"] == 3
+    with factory() as s:
+        run = s.get(AgentRun, body["agent_run"]["id"])
+        assert run is not None
+        plan = json.loads(run.plan_json)
+        assert plan["diagnostics"][-1]["code"] == "SOURCE_STATUS_CONFLICT"
+        assert plan["diagnostics"][-1]["action"] == "discarded_answer_then_backend_status"

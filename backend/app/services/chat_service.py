@@ -838,6 +838,7 @@ def _execute(
                 "error_message": outcome["error_message"],
                 "tool_failures": list(state.get("tool_failures", [])),
             },
+            "diagnostics": list(state.get("diagnostics") or []),
         },
         ensure_ascii=False,
     )

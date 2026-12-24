@@ -18,6 +18,7 @@ from .metrics import evaluate_answer_points
 from .runner import PROVENANCE_VALUES, run_retrieval_evaluation
 
 ANSWER_RUN_SCHEMA_VERSION = "stage07-answer-run-v2"
+AMBIGUOUS_HANDLING_PATHS = ("clarification", "algorithm_classification", "other")
 
 
 def _answer_point_rate(status_counts: dict[str, int]) -> float | None:
@@ -25,6 +26,97 @@ def _answer_point_rate(status_counts: dict[str, int]) -> float | None:
     if not total:
         return None
     return (status_counts.get("covered", 0) + 0.5 * status_counts.get("partial", 0)) / total
+
+
+def evaluate_ambiguous_handling(
+    queries: list[dict[str, Any]], judgments: list[dict[str, Any]] | None
+) -> dict[str, Any]:
+    """Count path-aware human judgments for ambiguous questions separately.
+
+    A clarification path legitimately needs no citations; classification paths
+    must be supported by real evidence. This function never infers either
+    property from text or a model's self-label: without real human judgments it
+    reports ``status=not_provided`` and null rates. It does not alter the
+    ordinary ranked metrics (ambiguous questions are excluded there).
+    """
+    ambiguous = [q for q in queries if str(q.get("type")) == "ambiguous"]
+    if judgments is None:
+        return {
+            "status": "not_provided",
+            "query_ids": [str(q["id"]) for q in ambiguous],
+            "judgment_count": 0,
+            "judged_count": 0,
+            "pass_count": 0,
+            "pass_rate": None,
+            "human_review_coverage": None,
+            "path_counts": dict.fromkeys(AMBIGUOUS_HANDLING_PATHS, 0),
+            "classification_evidence_supported_count": 0,
+            "classification_evidence_supported_rate": None,
+            "per_query": [],
+        }
+    by_id = {str(q["id"]): q for q in queries}
+    validated: dict[str, dict[str, Any]] = {}
+    for index, judgment in enumerate(judgments):
+        if not isinstance(judgment, dict):
+            raise ValueError(f"歧义人工判定[{index}] 必须是对象")
+        query_id = str(judgment.get("query_id") or "").strip()
+        query = by_id.get(query_id)
+        if query is None:
+            raise ValueError(f"歧义人工判定[{index}] 引用了未知 query_id={query_id!r}")
+        if str(query.get("type")) != "ambiguous":
+            raise ValueError(f"歧义人工判定[{index}] 只能用于 ambiguous 题: {query_id!r}")
+        if query_id in validated:
+            raise ValueError(f"歧义人工判定存在重复 query_id={query_id!r}")
+        path = judgment.get("answer_path")
+        if path not in AMBIGUOUS_HANDLING_PATHS:
+            raise ValueError(
+                f"歧义人工判定[{index}] 的 answer_path 必须是 {AMBIGUOUS_HANDLING_PATHS}: {query_id!r}"
+            )
+        passed = judgment.get("handling_pass")
+        if not isinstance(passed, bool):
+            raise ValueError(f"歧义人工判定[{index}] 的 handling_pass 必须是布尔值: {query_id!r}")
+        evidence_supported = judgment.get("evidence_supported")
+        if evidence_supported is not None and not isinstance(evidence_supported, bool):
+            raise ValueError(
+                f"歧义人工判定[{index}] 的 evidence_supported 必须是布尔值或 null: {query_id!r}"
+            )
+        reviewer = str(judgment.get("reviewer") or "").strip()
+        if not reviewer:
+            raise ValueError(f"歧义人工判定[{index}] 缺少可追溯的 reviewer: {query_id!r}")
+        validated[query_id] = {
+            "query_id": query_id,
+            "answer_path": path,
+            "handling_pass": passed,
+            "evidence_supported": evidence_supported,
+            "reviewer": reviewer,
+            "note": str(judgment.get("note") or ""),
+        }
+    rows = [validated[qid] for qid in sorted(validated)]
+    paths = dict.fromkeys(AMBIGUOUS_HANDLING_PATHS, 0)
+    for row in rows:
+        paths[row["answer_path"]] += 1
+    classification = [row for row in rows if row["answer_path"] == "algorithm_classification"]
+    evidence_values = [
+        row["evidence_supported"]
+        for row in classification
+        if isinstance(row.get("evidence_supported"), bool)
+    ]
+    supported_count = sum(1 for value in evidence_values if value)
+    return {
+        "status": "provided",
+        "query_ids": [str(q["id"]) for q in ambiguous],
+        "judgment_count": len(judgments),
+        "judged_count": len(rows),
+        "pass_count": sum(1 for row in rows if row["handling_pass"]),
+        "pass_rate": (sum(1 for row in rows if row["handling_pass"]) / len(rows)) if rows else None,
+        "human_review_coverage": (len(rows) / len(ambiguous)) if ambiguous else None,
+        "path_counts": paths,
+        "classification_evidence_supported_count": supported_count,
+        "classification_evidence_supported_rate": (
+            supported_count / len(evidence_values) if evidence_values else None
+        ),
+        "per_query": rows,
+    }
 
 
 def run_answer_evaluation(
@@ -40,6 +132,7 @@ def run_answer_evaluation(
     output_csv: str | Path | None = None,
     judgments: list[dict[str, Any]] | None = None,
     no_answer_judgments: list[dict[str, Any]] | None = None,
+    ambiguous_judgments: list[dict[str, Any]] | None = None,
     docs_manifest_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """统计外部回答结果；人工要点审核缺失时明确返回 not_provided。"""
@@ -80,6 +173,7 @@ def run_answer_evaluation(
         point_by_query = {
             item["query_id"]: item["status_counts"] for item in point_summary["per_query"]
         }
+    ambiguous_summary = evaluate_ambiguous_handling(queries, ambiguous_judgments)
 
     per_query: list[dict[str, Any]] = []
     for row in base["results"]["per_query"]:
@@ -116,6 +210,10 @@ def run_answer_evaluation(
         "no_answer_correct_refusal_count": overall.get("no_answer_correct_refusal_count", 0),
         "no_answer_human_reviewed_count": overall.get("no_answer_human_reviewed_count", 0),
         "no_answer_human_review_coverage": overall.get("no_answer_human_review_coverage"),
+        "ambiguous_query_count": overall.get("ambiguous_query_count"),
+        "ambiguous_judged_count": ambiguous_summary["judged_count"],
+        "ambiguous_pass_rate": ambiguous_summary["pass_rate"],
+        "ambiguous_human_review_coverage": ambiguous_summary["human_review_coverage"],
         "cross_semester_all_required_rate": overall.get("cross_semester_all_required_rate"),
         "cross_semester_mean_semester_coverage": overall.get(
             "cross_semester_mean_semester_coverage"
@@ -151,6 +249,7 @@ def run_answer_evaluation(
         "answer_metrics": answer_metrics,
         "retrieval_metrics": base["results"],
         "answer_points": point_summary,
+        "ambiguous_handling": ambiguous_summary,
         "per_query": per_query,
     }
 
