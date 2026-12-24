@@ -64,14 +64,16 @@ test.describe('阶段六 · 真实浏览器验证（Mock 构建）', () => {
       ).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await saveScreenshot(page, `chat-welcome-${viewport.label}`, false);
-      await page.getByRole('button', { name: /梯度下降最早是在哪门课学的/ }).click();
+      await page.getByRole('button', { name: '梯度下降最早是在哪门课学的？', exact: true }).click();
       await page.getByRole('button', { name: '发送' }).click();
       const log = page.getByRole('log', { name: '对话消息' });
       await expect(log).toContainText('这次侧重学习率的工程选择策略', { timeout: 15_000 });
       await expect(page.getByRole('button', { name: '停止生成' })).toBeHidden({ timeout: 15_000 });
-      await expect(
-        page.getByRole('button', { name: '打开会话 梯度下降最早是在哪门课学的？' }),
-      ).toContainText('2 条消息');
+      // Mock 现在会在当前标签页恢复会话；同一测试的第二轮视口可能已有同名历史会话，
+      // 用当前会话按钮（aria-current=page）验证新发送的会话，避免依赖旧的内存重置假设。
+      const currentSessionButton = page.locator('aside button[aria-current="page"]');
+      await expect(currentSessionButton).toContainText('梯度下降最早是在哪门课学的？');
+      await expect(currentSessionButton).toContainText('2 条消息');
       await page.waitForTimeout(300);
       await expectNoHorizontalOverflow(page);
       await saveScreenshot(page, `chat-${viewport.label}`, false);
@@ -188,7 +190,7 @@ test.describe('阶段六 · 真实浏览器验证（Mock 构建）', () => {
     // 1366 像素宽度下为给范围选择器留出完整可选文字，说明文字在视觉上隐藏（仍保留在 DOM 中）。
     await expect(page.getByText(/后续提问只检索所选范围/)).toBeAttached();
 
-    await page.getByRole('button', { name: /梯度下降最早是在哪门课学的/ }).click();
+    await page.getByRole('button', { name: '梯度下降最早是在哪门课学的？', exact: true }).click();
     await page.getByRole('button', { name: '发送' }).click();
     await expect(page.getByRole('button', { name: '停止生成' })).toBeVisible();
     const log = page.getByRole('log', { name: '对话消息' });
@@ -208,9 +210,9 @@ test.describe('阶段六 · 真实浏览器验证（Mock 构建）', () => {
     await log.getByRole('button', { name: '查看引用 1：最优化方法讲义' }).click();
     const drawer = page.locator('.ant-drawer-content');
     await expect(drawer.getByText('引用来源', { exact: true })).toBeVisible();
-    await expect(drawer.getByText(/语义事实核验：未核验/)).toBeVisible();
+    await expect(drawer.getByText(/语义支持：语义未核验/)).toBeVisible();
     await expect(drawer.getByText(/梯度下降法是最基础的一阶迭代优化方法/)).toBeVisible();
-    await expect(drawer.getByText('第 18 页', { exact: true })).toBeVisible();
+    await expect(drawer.getByText('PDF 第 18 页', { exact: true })).toBeVisible();
     await saveScreenshot(page, 'chat-citation-1366x768', false);
 
     await drawer.getByRole('button', { name: '打开 PDF.js 演示样张（非引用原文）' }).click();
@@ -238,7 +240,7 @@ test.describe('阶段六 · 真实浏览器验证（Mock 构建）', () => {
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await page.goto('/chat');
     await acknowledgePrivacyIfNeeded(page);
-    await page.getByRole('button', { name: /梯度下降最早是在哪门课学的/ }).click();
+    await page.getByRole('button', { name: '梯度下降最早是在哪门课学的？', exact: true }).click();
     await page.getByRole('button', { name: '发送' }).click();
     const log = page.getByRole('log', { name: '对话消息' });
     await expect(log).toContainText('根据你的资料', { timeout: 8000 });
@@ -292,7 +294,7 @@ test.describe('阶段六 · 真实浏览器验证（Mock 构建）', () => {
       '2024-2025学年第一学期',
       '2025-2026学年第一学期',
     ]);
-    await expect(timelineDrawer.getByText('记录中的首次出现')).toBeVisible();
+    await expect(timelineDrawer.getByText('当前查询范围内最早证据')).toBeVisible();
     await expect(
       timelineDrawer.getByText(/在训练神经网络时，我们通常使用梯度下降的变体/),
     ).toBeVisible();
@@ -308,9 +310,7 @@ test.describe('阶段六 · 真实浏览器验证（Mock 构建）', () => {
     // ★ 注意：修正方向后 `梯度下降 → 反向传播` 会同时匹配两条边
     //   （`先修（有向）` 与 `应用场景`），必须用关系类型限定到先修边，
     //   否则 Playwright 严格模式会因匹配到 2 个元素而失败。
-    await textGraph
-      .getByRole('button', { name: /^梯度下降\s*→\s*反向传播\s*先修/ })
-      .click();
+    await textGraph.getByRole('button', { name: /^梯度下降\s*→\s*反向传播\s*先修/ }).click();
     await expect(detailPanel.getByText('有方向的先修关系')).toBeVisible();
     await expect(detailPanel.getByText('有证据')).toBeVisible();
     await expect(

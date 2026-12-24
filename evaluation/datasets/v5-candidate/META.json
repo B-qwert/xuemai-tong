@@ -1,0 +1,248 @@
+{
+  "version": "v5-candidate",
+  "created": "2026-12-24",
+  "generated_on": "2026-12-24",
+  "derived_from": "v4-candidate",
+  "creator": "阶段七最终集中修订（AI依据两轮真实人工与六项集中决策执行；human_verified=false）",
+  "status": "FINAL_CANDIDATE_READY_PENDING_HUMAN_CONFIRMATION",
+  "frozen": false,
+  "review_method": "ai_assisted",
+  "reviewer_type": "ai",
+  "human_verified": false,
+  "human_review_required": true,
+  "query_count": 40,
+  "qrel_count": 68,
+  "split_counts": {
+    "tune": 32,
+    "test": 8
+  },
+  "type_counts": {
+    "ambiguous": 1,
+    "cross_semester": 12,
+    "multi_hop": 6,
+    "no_answer": 6,
+    "single_hop": 15
+  },
+  "leader_spotcheck_2026_12_24": {
+    "completed_on": "2026-12-24",
+    "query_ids": [
+      "q001",
+      "q003",
+      "q005",
+      "q007",
+      "q010",
+      "q011",
+      "q012",
+      "q013",
+      "q014",
+      "q015",
+      "q020",
+      "q025",
+      "q030",
+      "q035",
+      "q040"
+    ],
+    "total": 15,
+    "test": 8,
+    "tune": 7,
+    "original_agree_retain_count": 8,
+    "original_pending_revision_count": 7,
+    "agree_retain_ids": [
+      "q005",
+      "q010",
+      "q025",
+      "q035",
+      "q040",
+      "q001",
+      "q012",
+      "q014"
+    ],
+    "pending_revision_ids": [
+      "q015",
+      "q020",
+      "q030",
+      "q003",
+      "q007",
+      "q011",
+      "q013"
+    ],
+    "decision_file": "round1_decisions_2026_12_24.json",
+    "does_not_imply_full_40_human_review": true
+  },
+  "changed_query_ids": [
+    "q009",
+    "q014",
+    "q016",
+    "q019",
+    "q028",
+    "q029",
+    "q032"
+  ],
+  "requires_multi_semester_evidence_query_ids": [
+    "q001",
+    "q002",
+    "q003",
+    "q004",
+    "q005",
+    "q006",
+    "q007",
+    "q008",
+    "q009",
+    "q010",
+    "q011",
+    "q013",
+    "q020"
+  ],
+  "requires_multi_semester_evidence_count": 13,
+  "primary_cross_semester_type_count": 12,
+  "primary_cross_semester_required_count": 12,
+  "cross_semester_required_count": 13,
+  "secondary_cross_semester_multi_hop_ids": [
+    "q020"
+  ],
+  "requires_explicit_history_query_ids": [
+    "q014",
+    "q028"
+  ],
+  "history_scope_status": "logical_file_ids_and_fresh_real_runtime_version_ids_recorded",
+  "requires_human_reconfirmation_query_ids": [
+    "q009",
+    "q029",
+    "q032"
+  ],
+  "requires_human_reconfirmation_count": 3,
+  "changes_file": "candidate_changes.json",
+  "leader_decision_report": "human_decisions_final_2026_12_24.json",
+  "notes": [
+    "v1-draft/v1-candidate/v2-candidate/v3-candidate/v4-candidate保留未覆盖。",
+    "第二轮9题同意保留、q029待重新设计；q009/q029/q032新题待最后人工确认，不标human_verified=true。",
+    "q016按第二轮授权multi_hop→single_hop；q019按集中决策3条件核验→single_hop；q015按集中决策4暂留multi_hop并披露实际child级分类局限。",
+    "requires_explicit_history仅q014/q028；v4运行时的version_ids已清除；v5重建索引后必须重新解析并补齐，不得直接复用旧UUID。",
+    "q004/q008与q019/q033核验结果见集中决策记录和质量审计；未获授权的实质重写未执行。",
+    "本轮最终候选未冻结；frozen=false；formal experiments not executed."
+  ],
+  "quality_audit": {
+    "date": "2026-12-24",
+    "mode": "AI-assisted structural/text/overlap audit; not human verification",
+    "dataset_validation_ok": true,
+    "validation_errors": [],
+    "bad_quotes_or_metadata": 0,
+    "expected_vs_qrel_mismatch": [],
+    "unordered_pairs_audited": 780,
+    "split_pair_counts": {
+      "tune/tune": 496,
+      "tune/test": 256,
+      "test/test": 28
+    },
+    "shared_evidence_paragraph_pairs": 53,
+    "shared_child_chunk_pairs": 103,
+    "all_pairs_file": "stage-07-integration-work/final-consolidation/v5-all-pair-overlap-audit.json",
+    "report_file": "stage-07-integration-work/final-consolidation/v5-quality-audit.json",
+    "unresolved_substantive_overlap": "q019/q033 (q033 is a strict answer subset on same child); q033 not rewritten without further authorization",
+    "classification_limitations": {
+      "q015": "central decision 4 explicitly retains multi_hop; actual v5 necessary p10/p11 map to one child chunk 28010239-90e9-4737-9d41-e93dc288bc10_00009_child, which covers full answer",
+      "q018_additional_observation": "not reclassified; its necessary D07 p14/p15 also map to one child chunk; report only"
+    },
+    "authorized_retained_cases": [
+      "q004/q008 retained distinct",
+      "q007/q013, q011/q025 retained",
+      "q020 retained",
+      "q023/q040 ambiguous path policy"
+    ]
+  },
+  "decision_metadata_updated_query_ids": [
+    "q001",
+    "q003",
+    "q005",
+    "q007",
+    "q009",
+    "q010",
+    "q011",
+    "q012",
+    "q013",
+    "q014",
+    "q015",
+    "q016",
+    "q020",
+    "q025",
+    "q028",
+    "q029",
+    "q030",
+    "q032",
+    "q035",
+    "q040"
+  ],
+  "pending_final_human_confirmation_query_ids": [
+    "q009",
+    "q029",
+    "q032"
+  ],
+  "round2_human_decisions": {
+    "judgments": 10,
+    "agree_keep": 9,
+    "pending_redesign": 1,
+    "pending_redesign_query_ids": [
+      "q029"
+    ]
+  },
+  "central_decisions_count": 6,
+  "human_decision_coverage": {
+    "round1_judgments": 15,
+    "round2_judgments": 10,
+    "total_judgments": 25,
+    "distinct_questions": 18,
+    "overlap_7": true,
+    "round2_newly_covered_ids": [
+      "q016",
+      "q028",
+      "q029"
+    ],
+    "covered_test_count": 8,
+    "covered_tune_count": 10,
+    "unreviewed_count": 22,
+    "unreviewed_query_ids": [
+      "q002",
+      "q004",
+      "q006",
+      "q008",
+      "q009",
+      "q017",
+      "q018",
+      "q019",
+      "q021",
+      "q022",
+      "q023",
+      "q024",
+      "q026",
+      "q027",
+      "q031",
+      "q032",
+      "q033",
+      "q034",
+      "q036",
+      "q037",
+      "q038",
+      "q039"
+    ],
+    "central_decision_count": 6,
+    "central_decisions_are_not_question_verifications": true,
+    "human_verified_definition": "this field remains false for all: not a complete independent formal human evidence verification; real partial leader decisions are recorded separately"
+  },
+  "round2_decisions_file": "round2_decisions_2026_12_24.json",
+  "central_decisions_file": "central_decisions_2026_12_24.json",
+  "round1_decisions_file": "round1_decisions_2026_12_24.json",
+  "human_decisions_file": "human_decisions_final_2026_12_24.json",
+  "history_scope_runtime": {
+    "index_build_id": "stage07-final-8e9f5654bfd4",
+    "runtime_map": "final-consolidation/runtime-mapping/stage07-v5-runtime-chunk-map.json",
+    "mapping_dataset_version": "v5-candidate",
+    "q014_version_ids": [
+      "460985e8-6e59-4613-81e2-5d420df9f226",
+      "28010239-90e9-4737-9d41-e93dc288bc10"
+    ],
+    "q028_version_ids": [
+      "460985e8-6e59-4613-81e2-5d420df9f226"
+    ],
+    "note": "version IDs come from the fresh real v5 runtime ingestion; no v4 IDs reused and no fake/placeholder IDs"
+  }
+}

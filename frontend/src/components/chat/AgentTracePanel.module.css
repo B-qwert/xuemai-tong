@@ -88,6 +88,52 @@
   margin-bottom: 8px;
 }
 
+.plan {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--xm-line-soft);
+  border-radius: 7px;
+  background: #f7fbff;
+  color: #48617b;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.plan strong {
+  color: #2e557c;
+  font-weight: 650;
+}
+
+.plan ol {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.plan li span {
+  margin-right: 6px;
+  color: #315d87;
+  font-weight: 600;
+}
+
+.plan small {
+  color: #657a91;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.unresolved {
+  margin: 0 0 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: #fff8e8;
+  color: #7a4a00;
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
 .retrieval {
   display: flex;
   flex-wrap: wrap;

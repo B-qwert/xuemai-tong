@@ -221,8 +221,15 @@ def _isolate_env() -> Iterator[None]:
 def client() -> Iterator[TestClient]:
     """FastAPI 测试客户端（会执行 lifespan，使用临时目录）。"""
     from app.main import create_app
+    from app.services.task_worker import stop_worker
 
     with TestClient(create_app()) as test_client:
+        # Lifespan starts the process-global worker. A session-scoped client
+        # would otherwise leave that thread polling while per-test worker
+        # fixtures monkeypatch get_session_factory/db_engine; it could steal a
+        # test's queued task between commit and _claim_one (CI flake observed
+        # 2026-12-22). Tests needing a running worker own it explicitly.
+        stop_worker()
         yield test_client
 
 

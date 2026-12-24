@@ -1,0 +1,34 @@
+{
+  "changes_file": "candidate_changes.json",
+  "created": "2026-12-20",
+  "creator": "队员 B（AI 助手生成草案，待人工核验与双人标注）",
+  "cross_semester_ratio": 0.325,
+  "derived_from": "v1-draft",
+  "generated_on": "2026-12-21",
+  "human_review_required": true,
+  "no_answer_ratio": 0.15,
+  "note": "候选证据修订；未获人工审核前不得当作正式数据集或用于调参刷分。",
+  "notes": [
+    "标注尚未完成双人独立标注与 Kappa 计算，不得作为正式实验数据集使用",
+    "expected_evidence 为原文段落级证据（doc_id + para_index + quote），chunk_id 待正式入库后生成，qrels 中暂为 null",
+    "relevant_chunk_ids 目前为空数组，待切分完成后按段落映射回填",
+    "split 规则：id 数字为 5 的倍数划入 test（20%），其余 tune",
+    "双人标注规范见 evaluation/README.md §3 与 dataset README"
+  ],
+  "qrel_count": 71,
+  "query_count": 40,
+  "sample_source": "sample-data/public（全部为合成资料）",
+  "split_counts": {
+    "test": 8,
+    "tune": 32
+  },
+  "status": "candidate_pending_human_review",
+  "type_counts": {
+    "ambiguous": 1,
+    "cross_semester": 13,
+    "multi_hop": 7,
+    "no_answer": 6,
+    "single_hop": 13
+  },
+  "version": "v1-candidate"
+}

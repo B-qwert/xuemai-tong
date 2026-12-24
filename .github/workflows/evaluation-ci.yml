@@ -1,0 +1,100 @@
+name: Evaluation CI
+
+# 阶段七统一集成：评估改动必须有实际测试，不再无声跳过。
+# 仅安装锁定文件中的 dev 工具（pytest/ruff），不安装 AI/embedding 备用依赖，
+# 不下载模型、不启动 Ollama、不访问真实密钥或付费 API。
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'evaluation/**'
+      - 'backend/app/parsers/**'
+      - 'backend/app/rag/chunking/**'
+      - '.github/workflows/evaluation-ci.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'evaluation/**'
+      - 'backend/app/parsers/**'
+      - 'backend/app/rag/chunking/**'
+      - '.github/workflows/evaluation-ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: evaluation-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python 3.12 · Evaluation Ruff · pytest · candidate audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      DEEPSEEK_API_KEY: ''
+      APP_ENV: ci
+      PYTHONIOENCODING: utf-8
+      XUEMAI_TEST_OLLAMA: ''
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: '0.14.0'
+          enable-cache: true
+          cache-dependency-glob: 'backend/uv.lock'
+
+      - name: 安装 Python 3.12
+        run: uv python install 3.12
+
+      - name: 仅按锁安装 dev 工具
+        # 评估 tests 自身不导入后端 AI 组件；不安装 embedding-local / 模型。
+        run: uv sync --locked --extra dev
+
+      - name: 确认未安装 AI 备用依赖
+        run: |
+          if uv run --no-sync python -c "import torch" 2>/dev/null; then
+            echo "::error::Evaluation CI 不应安装 torch"
+            exit 1
+          fi
+          echo "✓ 未安装无关 AI/模型依赖"
+
+      - name: Ruff 检查（evaluation）
+        # 保持与本地验证一致的 backend 配置上下文（backend/pyproject.toml 的
+        # Ruff 规则/行宽）；目标为 ../evaluation。不能在仓库根直接用默认规则。
+        run: uv run --no-sync ruff check ../evaluation
+
+      - name: Ruff 格式检查（evaluation）
+        run: uv run --no-sync ruff format --check ../evaluation
+
+      - name: 运行评估测试
+        run: uv run --no-sync pytest -q ../evaluation/tests --tb=short
+
+      - name: v3-candidate 审计且无告警
+        run: |
+          uv run --no-sync python ../evaluation/scripts/audit_dataset.py \
+            --dataset-dir ../evaluation/datasets/v3-candidate \
+            --output-dir /tmp/stage07-v3-audit \
+            --prefix stage07-v3-candidate-query-audit
+          uv run --no-sync python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("/tmp/stage07-v3-audit/stage07-v3-candidate-query-audit.json")
+          summary = json.loads(p.read_text(encoding="utf-8"))["summary"]
+          warnings = summary["validation"].get("warnings", [])
+          assert not warnings, warnings
+          assert summary["query_count"] == 40
+          assert summary["qrel_count"] == 71
+          print("✓ v3-candidate 40 题 / 71 qrel，审计无告警（仍待人工抽查，未冻结）")
+          PY

@@ -20,7 +20,7 @@ export function ModeBanner({ mode = getApiMode() }: ModeBannerProps): React.Reac
       showIcon
       icon={<FlaskConical size={18} aria-hidden="true" />}
       message="当前为 Mock 模拟模式"
-      description="页面使用仓库 docs/contracts/mock 样例数据，并在浏览器内存中模拟操作；不是真实后端结果，也没有调用 DeepSeek。"
+      description="页面使用仓库 docs/contracts/mock 样例及前端的明确模拟场景，在浏览器中模拟业务交互；不是真实后端结果，也没有调用 DeepSeek。"
     />
   );
 }

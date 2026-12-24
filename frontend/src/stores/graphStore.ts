@@ -9,9 +9,8 @@ import type { GraphNodeType, GraphQuery, GraphResponse, RelationType } from '@/t
 import { FILTERABLE_RELATIONS } from '@/utils/graph';
 
 export interface GraphFilters {
-  /** 页面可选根类型；overview 属未来预留，不在本阶段根选择器中开放。 */
-  rootType: GraphNodeType;
-  rootId: string;
+  rootType: GraphNodeType | 'overview';
+  rootId: string | null;
   depth: number;
   minConfidence: number;
   relationTypes: RelationType[];
@@ -19,8 +18,8 @@ export interface GraphFilters {
 }
 
 const defaultFilters: GraphFilters = {
-  rootType: 'course',
-  rootId: '',
+  rootType: 'overview',
+  rootId: null,
   depth: 2,
   minConfidence: 0.4,
   relationTypes: [...FILTERABLE_RELATIONS],
@@ -70,7 +69,7 @@ export const useGraphStore = create<GraphState>()(
       fetchGraph: async (override) => {
         const filters = override ?? get().filters;
         const seq = ++graphSeq;
-        if (!filters.rootId) {
+        if (filters.rootType !== 'overview' && !filters.rootId) {
           set({ loading: false, error: null, data: null });
           return;
         }
@@ -83,7 +82,7 @@ export const useGraphStore = create<GraphState>()(
         try {
           const query: GraphQuery = {
             root_type: filters.rootType,
-            root_id: filters.rootId,
+            ...(filters.rootType === 'overview' ? {} : { root_id: filters.rootId }),
             depth: filters.depth,
             relation_types: filters.relationTypes.join(','),
             min_confidence: filters.minConfidence,

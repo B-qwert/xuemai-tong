@@ -996,6 +996,14 @@ def delete_document(
     task_service.cancel_active_tasks(
         session, user_id=user_id, version_ids=version_ids, reason="document_deleted"
     )
+    # Graph/occurrence rows are derived from eligible READY chunks. Remove them
+    # in the same transaction (best effort) so a deleted document does not stay
+    # visible in real graph/timeline views. No historical citation snapshot is
+    # touched. The savepoint keeps helper failures from aborting deletion.
+    session.flush()
+    from app.knowledge_graph.service import refresh_user_concepts_safely
+
+    refresh_user_concepts_safely(session, user_id=user_id)
 
     if hard:
         # 待提交后清理的物理文件（★ 只登记，不在事务内删除）
@@ -1062,14 +1070,45 @@ def delete_document(
                 document_id,
             )
         session.execute(
+            Citation.__table__.update()
+            .where(Citation.document_id == document.id)
+            .values(is_valid=0, document_id=None, version_id=None, chunk_id=None)
+        )
+        session.execute(
             DocumentVersion.__table__.delete().where(DocumentVersion.document_id == document.id)
         )
         session.execute(Document.__table__.delete().where(Document.id == document.id))
+        # SQLite is already the search gate. Physical vector cleanup is best-effort
+        # and also scheduled after commit so a failed deletion cannot erase an
+        # index that SQLite still considers valid.
+        for vid in version_ids:
+            _schedule_vector_cleanup(session, version_id=vid, user_id=user_id)
         logger.info("文档已硬删除（引用快照保留）document=%s", document_id)
         return
 
     session.flush()
+    for vid in version_ids:
+        _schedule_vector_cleanup(session, version_id=vid, user_id=user_id)
     logger.info("文档已软删除 document=%s", document_id)
+
+
+def _schedule_vector_cleanup(session: Session, *, version_id: str, user_id: str) -> None:
+    """Register after-commit best-effort removal; never block a data deletion."""
+    pending = session.info.setdefault("xuemai_pending_vector_cleanup", [])
+    if (version_id, user_id) not in pending:
+        pending.append((version_id, user_id))
+
+
+def flush_vector_cleanup(session: Session) -> None:
+    """Called after commit; if it fails, eligibility is still enforced by SQLite."""
+    from app.rag.indexing.service import delete_version_vectors
+
+    for version_id, user_id in session.info.pop("xuemai_pending_vector_cleanup", []):
+        delete_version_vectors(version_id=version_id, user_id=user_id)
+
+
+def _discard_vector_cleanup(session: Session) -> None:
+    session.info.pop("xuemai_pending_vector_cleanup", None)
 
 
 # ---------------------------------------------------------------------------

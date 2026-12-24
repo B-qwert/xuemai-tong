@@ -79,7 +79,7 @@ export function ChatInput({
         <span>
           {hint ??
             (streaming
-              ? '正在生成回答；点击“停止生成”仅中止本地接收。'
+              ? '正在接收回答分块；后端可能在回答确定后才分块发送，并非逐 Token 实时生成。点击“停止生成”仅中止本地接收。'
               : 'Enter 发送，Shift + Enter 换行')}
         </span>
       </div>

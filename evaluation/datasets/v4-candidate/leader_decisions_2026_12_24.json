@@ -1,0 +1,149 @@
+{
+  "schema_version": "stage07-leader-spotcheck-decisions-v1",
+  "candidate_version": "v4-candidate",
+  "decision_date": "2026-12-24",
+  "decision_source": "项目总协调对话中队长逐题真实判断（本轮任务输入）",
+  "decision_scope": "15题重点人工抽查：test 8 + tune 7；不是40题全量人工审核",
+  "original_counts": {
+    "agree_retain": 8,
+    "pending_revision": 7
+  },
+  "decisions": [
+    {
+      "query_id": "q005",
+      "split": "test",
+      "decision_code": "A",
+      "decision": "通过",
+      "disposition_bucket": "agree_retain",
+      "decision_text": "保留现有函数与栈的跨学期知识题、标准答案及必要证据；无补充意见。",
+      "implementation": "unchanged_retained"
+    },
+    {
+      "query_id": "q010",
+      "split": "test",
+      "decision_code": "A",
+      "decision": "通过，附评分细化",
+      "disposition_bucket": "agree_retain",
+      "decision_text": "保留现有题目及证据；评分必须要求解释 B+ 树有序叶节点链表与范围查询、排序之间的关系，而不是仅断言适合。",
+      "implementation": "expected_answer_points_and_grading_requirement_clarified"
+    },
+    {
+      "query_id": "q015",
+      "split": "test",
+      "decision_code": "B",
+      "decision": "待修订",
+      "disposition_bucket": "pending_revision",
+      "decision_text": "保留知识主题及答案；优先核验 D07 当前版本是否有等价必要证据，有则正式重绑；不足则仅本题显式历史范围。",
+      "implementation": "verified_current_v2_evidence_and_rebound"
+    },
+    {
+      "query_id": "q020",
+      "split": "test",
+      "decision_code": "B",
+      "decision": "待重新设计",
+      "disposition_bucket": "pending_revision",
+      "decision_text": "保留题号、test、multi_hop 和必须跨学期属性；降低与 q010 的知识点/答案重合；不同知识点与证据组合，真实原文，新题需再次确认。",
+      "implementation": "redesigned_draft_pending_leader_reconfirmation"
+    },
+    {
+      "query_id": "q025",
+      "split": "test",
+      "decision_code": "A",
+      "decision": "通过",
+      "disposition_bucket": "agree_retain",
+      "decision_text": "保留有序表二分查找复杂度题及现有证据；无补充意见。",
+      "implementation": "unchanged_retained"
+    },
+    {
+      "query_id": "q030",
+      "split": "test",
+      "decision_code": "B",
+      "decision": "待修订",
+      "disposition_bucket": "pending_revision",
+      "decision_text": "保留数据库三大范式题及答案；优先核验 D07 当前版本等价证据，有则重绑，无则显式历史范围；不得只凭此前摘要。",
+      "implementation": "verified_current_v2_evidence_and_rebound"
+    },
+    {
+      "query_id": "q035",
+      "split": "test",
+      "decision_code": "A",
+      "decision": "通过",
+      "disposition_bucket": "agree_retain",
+      "decision_text": "保留 no_answer，限定为当前资料是否详细说明 MVCC 快照读实现细节；允许引用术语说明不足；不将模型知识冒充资料；无答案题单独评价。",
+      "implementation": "retained_scope_confirmed"
+    },
+    {
+      "query_id": "q040",
+      "split": "test",
+      "decision_code": "A",
+      "decision": "通过，附评分及证据标注修订",
+      "disposition_bucket": "agree_retain",
+      "decision_text": "保留 ambiguous；允许主动澄清或按资料分算法回答；澄清不因缺引用判错；分类回答要证据；证据必要性按路径；重核快排证据等级；歧义能力单独统计。",
+      "implementation": "path_specific_scoring_and_qrel_metadata_updated"
+    },
+    {
+      "query_id": "q001",
+      "split": "tune",
+      "decision_code": "A",
+      "decision": "通过",
+      "disposition_bucket": "agree_retain",
+      "decision_text": "保留当前修订后的题目、答案及证据；必须覆盖冒泡平均复杂度及六种内部排序，不恢复无证据的“更高效”。",
+      "implementation": "unchanged_retained"
+    },
+    {
+      "query_id": "q003",
+      "split": "tune",
+      "decision_code": "B",
+      "decision": "待重新设计",
+      "disposition_bucket": "pending_revision",
+      "decision_text": "保留 tune 与 cross_semester；降低与测试集 q010/q020 知识点及答案重合；必须有真实跨学期必要证据；新题需再次确认。",
+      "implementation": "redesigned_draft_pending_leader_reconfirmation"
+    },
+    {
+      "query_id": "q007",
+      "split": "tune",
+      "decision_code": "B",
+      "decision": "待重新设计",
+      "disposition_bucket": "pending_revision",
+      "decision_text": "新题必须真的需要两个学期各自不可替代的答案要点；不得靠给原题增加 D02 引用制造必要性；保留 tune/cross_semester；需再次确认。",
+      "implementation": "redesigned_draft_pending_leader_reconfirmation"
+    },
+    {
+      "query_id": "q011",
+      "split": "tune",
+      "decision_code": "B",
+      "decision": "待重新设计",
+      "disposition_bucket": "pending_revision",
+      "decision_text": "知识关联必须真实，降低与 q025 重合；不得强建原文未支持的二分查找—数据库索引实现关系；保留 tune/cross_semester；需再次确认。",
+      "implementation": "redesigned_draft_pending_leader_reconfirmation"
+    },
+    {
+      "query_id": "q012",
+      "split": "tune",
+      "decision_code": "A",
+      "decision": "通过",
+      "disposition_bucket": "agree_retain",
+      "decision_text": "保留同学期 D01 PDF 与 D09 TXT 的冒泡排序对比和 multi_hop；必须两份证据，不能只看一份，且不统计为跨学期检索。",
+      "implementation": "retained_retention_requirements_recorded"
+    },
+    {
+      "query_id": "q013",
+      "split": "tune",
+      "decision_code": "A",
+      "decision": "同意修订方向，待落实",
+      "disposition_bucket": "pending_revision",
+      "decision_text": "按建议方向补充循环作用、数组存储、SQL 子句及循环/数组与查询执行联系；核验原原文/等价证据/必要性；实质偏离需再次确认。",
+      "implementation": "revised_from_approved_direction_pending_review"
+    },
+    {
+      "query_id": "q014",
+      "split": "tune",
+      "decision_code": "A",
+      "decision": "有条件通过",
+      "disposition_bucket": "agree_retain",
+      "decision_text": "确认 D06 v1→D07 v2 先后版本；保留版本对比、multi_hop 和仅 D06/D07 显式历史范围；阶段八补 Agent 历史能力，之前不得宣称公平 Agent 对照已执行。",
+      "implementation": "retained_with_stage8_condition_and_verified_scope_pending_runtime_ids"
+    }
+  ],
+  "not_human_verified_fields": "human_verified remain false; no reviewer signature/name/date invented; no human agreement/Kappa/pass-rate computed"
+}

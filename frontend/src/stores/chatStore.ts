@@ -24,13 +24,15 @@ import type {
   ChatMessage,
   CitationSummary,
   MessageStatus,
+  PlanItem,
   RetrievalInfo,
   SessionSummary,
   StreamErrorNotice,
   StreamStatus,
   TypedSseEvent,
 } from '@/types/chat';
-import { AGENT_INTENT_LABEL, DEGRADED_REASON_LABEL, TOOL_LABEL } from '@/utils/labels';
+import { deriveFinalMessageOutcome } from '@/utils/chatTrust';
+import { DEGRADED_REASON_LABEL, TOOL_LABEL } from '@/utils/labels';
 
 interface SendOptions {
   appendUser?: boolean;
@@ -109,12 +111,6 @@ function asApiError(error: unknown): ApiError {
   return toApiError(error) as ApiError;
 }
 
-function messageStatusFromDone(status: string): MessageStatus {
-  if (status === 'succeeded') return 'completed';
-  if (status === 'failed') return 'failed';
-  return 'degraded';
-}
-
 function runStatusFromMessage(status: MessageStatus): AgentRunStatus {
   if (status === 'completed') return 'succeeded';
   if (status === 'failed') return 'failed';
@@ -184,8 +180,18 @@ export const useChatStore = create<ChatState>((set, get) => ({
     try {
       const detail = await getSession(id, { signal: controller.signal, messageLimit: 200 });
       if (seq !== sessionLoadSeq) return;
-      set({ messages: detail.messages ?? [], messagesLoading: false, messagesError: null });
-      const lastAssistant = [...(detail.messages ?? [])]
+      const loadedMessages = detail.messages ?? [];
+      const lastUserForRetry = [...loadedMessages]
+        .reverse()
+        .find((message) => message.role === 'user');
+      set({
+        messages: loadedMessages,
+        messagesLoading: false,
+        messagesError: null,
+        lastQuestion: lastUserForRetry?.content ?? null,
+        lastFilters: null,
+      });
+      const lastAssistant = [...loadedMessages]
         .reverse()
         .find((m) => m.role === 'assistant' && m.agent_run_id);
       if (lastAssistant?.agent_run_id) {
@@ -203,8 +209,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   loadTrace: async (runId) => {
+    // 流式执行期间轨迹由当前 SSE 独占；历史入口被禁用，store 再兜底拒绝覆盖。
+    if (get().streaming) return;
     const seq = ++traceSeq;
-    set({ traceLoading: true, traceError: null });
+    set({ trace: null, traceLoading: true, traceError: null });
     try {
       const run = await getAgentRun(runId);
       if (seq !== traceSeq) return;
@@ -288,7 +296,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       if (seq !== streamSeq) return;
       const apiError = asApiError(error);
       if (apiError.code === 'ABORTED') {
-        set({ streaming: false, streamStatus: 'idle', stopped: true });
+        set({ streaming: false, streamStatus: 'canceled', stopped: true });
       } else {
         set({
           streaming: false,
@@ -384,18 +392,31 @@ export const useChatStore = create<ChatState>((set, get) => ({
         }
         case 'plan_ready': {
           const data = event.data;
+          const planSummary = data.plan
+            .map((item) => `${TOOL_LABEL[item.tool] ?? item.tool}（${item.args_summary}）`)
+            .join(' → ');
           upsertStep({
-            step_index: 0,
+            step_index: -1,
             step_type: 'node',
             node_name: 'plan',
             node_label: '制定检索计划',
             status: 'succeeded',
-            summary: `识别意图：${AGENT_INTENT_LABEL[data.intent] ?? data.intent}；计划调用 ${data.plan.length} 个工具`,
+            summary: `公开计划：${planSummary || '不调用工具'}；共 ${data.plan.length} 项`,
             input_json: null,
             output_summary: null,
             latency_ms: null,
           });
-          set((state) => (state.trace ? { trace: { ...state.trace, intent: data.intent } } : {}));
+          set((state) =>
+            state.trace
+              ? {
+                  trace: {
+                    ...state.trace,
+                    intent: data.intent,
+                    public_plan: data.plan.map((item: PlanItem) => ({ ...item })),
+                  },
+                }
+              : {},
+          );
           return;
         }
         case 'tool_start': {
@@ -480,23 +501,38 @@ export const useChatStore = create<ChatState>((set, get) => ({
           const data = event.data;
           const current = get();
           const assistant = current.messages.find((item) => item.id === assistantId);
-          const finalStatus = messageStatusFromDone(data.status);
           const trust = trustFieldsFromDone(data);
-          const citations = current.citations;
+          const rejected = trust.citation_status === 'invalid';
+          const finalContent = rejected ? '' : (assistant?.content ?? '');
+          const citations = rejected ? [] : current.citations;
+          const outcome = deriveFinalMessageOutcome({
+            status: data.status,
+            degraded: data.degraded || Boolean(data.degraded_reason),
+            content: finalContent,
+            trust,
+            streamError: current.streamError,
+          });
+          const finalStatus = outcome.status;
           const degradedReason =
             finalStatus === 'degraded'
               ? (data.degraded_reason && DEGRADED_REASON_LABEL[data.degraded_reason]) ||
                 data.degraded_reason ||
+                outcome.degradedReasonHint ||
                 current.streamError?.message ||
                 '后端返回安全降级结果，请结合提示核对引用与证据。'
               : null;
+          const nextStreamError =
+            outcome.notice ??
+            (finalStatus === 'failed' && !current.streamError
+              ? { code: 'CHAT_FAILED', message: '本次回答生成失败，请重试。', recoverable: true }
+              : current.streamError);
           set((state) => ({
             messages: state.messages.map((message) =>
               message.id === assistantId
                 ? {
                     ...message,
                     id: data.message_id,
-                    content: assistant?.content ?? message.content,
+                    content: finalContent,
                     status: finalStatus,
                     agent_run_id: data.run_id,
                     token_count: data.total_tokens,
@@ -517,10 +553,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                   : 'error',
             stopped: finalStatus === 'failed' ? false : state.stopped,
             degradedReason,
-            streamError:
-              finalStatus === 'failed' && !state.streamError
-                ? { code: 'CHAT_FAILED', message: '本次回答生成失败，请重试。', recoverable: true }
-                : state.streamError,
+            streamError: nextStreamError,
             trace: state.trace
               ? {
                   ...state.trace,
@@ -555,17 +588,31 @@ export const useChatStore = create<ChatState>((set, get) => ({
       if (seq !== streamSeq) return;
       const apiError = asApiError(error);
       const aborted = apiError.code === 'ABORTED' || get().stopped;
+      const previousError = get().streamError;
+      const notice: StreamErrorNotice | null = aborted
+        ? null
+        : previousError && apiError.code === 'SSE_PROTOCOL_ERROR'
+          ? {
+              code: apiError.code,
+              message: `${previousError.code}：${previousError.message}；${apiError.message}`,
+              recoverable: false,
+              error: apiError,
+            }
+          : { code: apiError.code, message: apiError.message, error: apiError };
       set((state) => ({
         messages: state.messages.map((message) =>
           message.id === assistantId && message.status === 'streaming'
-            ? { ...message, status: 'failed' }
+            ? {
+                ...message,
+                status: 'failed',
+                // 流未收到 done 时也要保留已到达的引用，供用户核对部分回答。
+                citations: state.citations.map((citation) => ({ ...citation })),
+              }
             : message,
         ),
-        streamStatus: aborted ? 'idle' : 'error',
+        streamStatus: aborted ? 'canceled' : 'error',
         stopped: aborted,
-        streamError: aborted
-          ? null
-          : { code: apiError.code, message: apiError.message, error: apiError },
+        streamError: notice,
         trace: state.trace
           ? {
               ...state.trace,
@@ -592,13 +639,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const assistantId = get().activeAssistantId;
     set((state) => ({
       streaming: false,
-      streamStatus: 'idle',
+      streamStatus: 'canceled',
       stopped: true,
       streamError: null,
       activeAssistantId: null,
       messages: state.messages.map((message) =>
         message.id === assistantId && message.status === 'streaming'
-          ? { ...message, status: 'failed' }
+          ? {
+              ...message,
+              status: 'failed',
+              citations: state.citations.map((citation) => ({ ...citation })),
+            }
           : message,
       ),
       trace: state.trace

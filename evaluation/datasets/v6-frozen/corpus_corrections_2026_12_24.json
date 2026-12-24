@@ -1,0 +1,20 @@
+{
+  "file_id": "D07",
+  "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+  "correction_type": "synthetic_material_professional_knowledge_correction",
+  "old_sha256": "3ba3709ff9c4b638ecc74d4f441de3ffb9e296edbd912fe2c812e137eeb630f7",
+  "new_sha256": "55cf941a406b4cbb7e7a1875fdd15ff1f024edb24db5810cb750f8e420d673fc",
+  "wrong_text": "巴斯范式 BCNF 进一步要求每个非平凡函数依赖的决定因素都是候选键。",
+  "correct_text": "范式化的目的是减少数据冗余、避免插入、更新和删除异常，但过度规范化会增加查询时的连接次数，因此数据库设计需要在冗余控制与查询效率之间权衡。巴斯范式 BCNF 进一步要求每个非平凡函数依赖的决定因素必须是该关系模式的超键（Superkey）。也就是说，对于关系模式中的每一个非平凡函数依赖 X→Y，X 都必须是该关系模式的超键；候选键是最小超键，但超键不一定是候选键。",
+  "correct_definition": "每个非平凡函数依赖的决定因素必须是该关系模式的超键（Superkey）；对于每一个非平凡函数依赖X→Y，X必须是超键；候选键是最小超键，但超键不一定是候选键。",
+  "synthetic_not_new_user_version": true,
+  "version_relation_unchanged": "D06(v1)->D07(v2), same synthetic Document; no new historical version",
+  "pre_correction_archive": "evaluation/reports/archive/pre-bcnf-correction-2026-12-24/",
+  "queries_with_evidence_text_synced": [
+    "q016",
+    "q029"
+  ],
+  "q016_answer_changed": false,
+  "q029_answer_changed": true,
+  "authorization": "最终三道新题人工决定q029选择B，授权纠正专业知识错误、不重新设计题干"
+}

@@ -1,0 +1,110 @@
+{
+  "dataset_qrel_count": 62,
+  "dataset_query_count": 40,
+  "dataset_version": "v1-draft",
+  "experiments": {
+    "exp1_vector_hybrid": {
+      "metrics": [
+        "Hit@K(doc)",
+        "Hit@K(chunk)",
+        "Recall@K(doc)",
+        "Recall@K(chunk)",
+        "MRR@K(doc)",
+        "MRR@K(chunk)",
+        "Precision@K(doc)",
+        "Precision@K(chunk)",
+        "nDCG@K(doc/chunk)",
+        "必要证据覆盖率",
+        "跨学期学期覆盖率",
+        "平均/P95 延迟",
+        "无效 ID/重复召回/空结果/失败数"
+      ],
+      "priority": "P0",
+      "status": "prepared_not_executed",
+      "systems": [
+        "vector",
+        "bm25",
+        "vector_bm25_rrf"
+      ],
+      "title": "向量检索与混合检索"
+    },
+    "exp2_rag_vs_agent_rag": {
+      "metrics": [
+        "人工答案要点覆盖率（covered/partial/missing/wrong）",
+        "引用合法率（仅结构/来源合法，不等同于事实正确率）",
+        "无答案题正确拒答率",
+        "跨学期必要学期覆盖率",
+        "工具调用次数",
+        "LLM 调用次数",
+        "平均/P95 延迟",
+        "Token 消耗与实际费用",
+        "未执行/失败/截断数"
+      ],
+      "priority": "P0",
+      "status": "prepared_not_executed",
+      "systems": [
+        "fixed_rag",
+        "agent_rag"
+      ],
+      "title": "普通 RAG 与 Agent RAG"
+    },
+    "exp3_retrieval_vs_cross_semester_trace": {
+      "metrics": [
+        "必要学期覆盖（全部/平均）",
+        "相关课程定位",
+        "真实证据找到",
+        "时间线排序正确",
+        "错误宣称前置关系（数量/比例）",
+        "答案要点覆盖",
+        "来源完整性"
+      ],
+      "priority": "P0",
+      "status": "prepared_not_executed",
+      "systems": [
+        "plain_retrieval",
+        "cross_semester_trace"
+      ],
+      "title": "普通检索与跨学期知识追溯"
+    },
+    "exp4_fixed_vs_parent_child_chunking": {
+      "metrics": [
+        "Hit/Recall/MRR/Precision/nDCG",
+        "必要证据覆盖率",
+        "上下文长度与 token 成本",
+        "延迟",
+        "跨学期学期覆盖率"
+      ],
+      "priority": "P1",
+      "status": "prepared_not_executed",
+      "systems": [
+        "fixed_chunk_baseline",
+        "parent_child_production"
+      ],
+      "title": "固定分块与父子分块"
+    }
+  },
+  "generated_from_dataset": "C:\\Users\\ASUS\\work\\work7\\xuemai-tong\\evaluation\\datasets\\v1",
+  "note": "三组P0与一组P1均只完成协议与工具准备；没有调用真实向量检索、真实LLM或付费API。",
+  "schema_version": "stage07-experiment-status-v1",
+  "type_split_counts": {
+    "ambiguous": {
+      "test": 1
+    },
+    "cross_semester": {
+      "test": 2,
+      "tune": 11
+    },
+    "multi_hop": {
+      "test": 2,
+      "tune": 5
+    },
+    "no_answer": {
+      "test": 1,
+      "tune": 5
+    },
+    "single_hop": {
+      "test": 2,
+      "tune": 11
+    }
+  }
+}

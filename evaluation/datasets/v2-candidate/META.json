@@ -1,0 +1,53 @@
+{
+  "ai_review_report": "stage-07-dataset-ai-review.md",
+  "changes_file": "candidate_changes.json",
+  "created": "2026-12-22",
+  "creator": "队员 B（AI助手生成候选；AI辅助全量审核，待队长确认）",
+  "cross_semester_ratio": 0.3,
+  "derived_from": "v1-candidate",
+  "generated_on": "2026-12-22",
+  "human_confirmation_report": "stage-07-dataset-review-confirmation.md",
+  "human_review_required": true,
+  "human_verified": false,
+  "no_answer_ratio": 0.15,
+  "note": "AI 辅助全量审核候选；未经真实人员（队长）确认前不得作为正式数据集、不得用于正式实验或对外报告正式指标。",
+  "notes": [
+    "审核方式为 ai_assisted；reviewer_type=ai；human_verified=false；未进行双人独立人工标注，不计算 Kappa。",
+    "全部 40 题和 71 条 qrel 已补齐 review_method、reviewer_type、human_verified、reviewed_on；qrel 增加 necessary/page/section/课程/学期/版本元数据。",
+    "q012 由 cross_semester 改为 multi_hop；测试集仍为 q005/q010/q015/q020/q025/q030/q035/q040，tune/test=32/8。",
+    "q014 的 D06/D07 版本关系、q020 的类别口径、q035 的无答案口径仍待队长明确决定。",
+    "q007 D02 p15 与 q015 D08 p7 仅标为非必要证据，题干和答案要点未改。",
+    "expected_evidence 为原文段落级（含完整 quote）；chunk_id 仍为 null、relevant_chunk_ids 仍为空数组。",
+    "D02/D03、D09/D10 为完全重复文件，未作为独立证据重复引用；D08 是similar_not_version，不并入 D06/D07 版本比较。",
+    "候选数据集必须等待队长确认后才能正式冻结；本文件不构成人工审核通过记录。"
+  ],
+  "qrel_count": 71,
+  "query_count": 40,
+  "review_method": "ai_assisted",
+  "review_summary": {
+    "exclude": 0,
+    "keep": 34,
+    "pending_decision_ids": [
+      "q014",
+      "q020",
+      "q035"
+    ],
+    "revise": 6
+  },
+  "reviewed_on": "2026-12-22",
+  "reviewer_type": "ai",
+  "sample_source": "sample-data/public（全部为合成资料）",
+  "split_counts": {
+    "test": 8,
+    "tune": 32
+  },
+  "status": "ai_reviewed_pending_human_confirmation",
+  "type_counts": {
+    "ambiguous": 1,
+    "cross_semester": 12,
+    "multi_hop": 8,
+    "no_answer": 6,
+    "single_hop": 13
+  },
+  "version": "v2-candidate"
+}

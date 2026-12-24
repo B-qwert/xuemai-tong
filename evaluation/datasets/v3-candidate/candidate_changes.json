@@ -1,0 +1,265 @@
+{
+  "schema_version": "stage07-leader-candidate-changes-v1",
+  "candidate_version": "v3-candidate",
+  "source_version": "v2-candidate",
+  "generated_on": "2026-12-23",
+  "review_method": "ai_assisted",
+  "reviewer_type": "ai",
+  "human_verified": false,
+  "leader_decision_authority": "项目总协调第三轮明确批准的七项数据决策；不代表逐题人工核验",
+  "changed_query_ids": [
+    "q005",
+    "q007",
+    "q010",
+    "q011",
+    "q012",
+    "q013",
+    "q014",
+    "q015",
+    "q020",
+    "q035",
+    "q040"
+  ],
+  "changes": [
+    {
+      "query_id": "q005",
+      "decision_date": "2026-12-23",
+      "leader_action": "modify_evidence_grade",
+      "summary": "D01 p11 直接支持新增的必要要点“函数封装/参数/返回”，grade 1→2。",
+      "before": {
+        "D01_p11_grade": [
+          1
+        ]
+      },
+      "after": {
+        "D01_p11_grade": 2,
+        "expected_answer_points": [
+          "函数把可复用逻辑封装，通过参数接收输入并返回结果",
+          "栈常用于函数调用管理",
+          "栈只在一端插入删除，遵循后进先出原则"
+        ]
+      },
+      "human_verified": false,
+      "kind": "leader_confirmed_technical_decision_not_human_question_review"
+    },
+    {
+      "query_id": "q007",
+      "decision_date": "2026-12-23",
+      "leader_action": "add_cross_semester_requirement_attribute",
+      "summary": "保留知识关联题与 type=cross_semester；required evidence 仅 D07 p17(2025-2026-1)，不作为必须跨学期检索样例。",
+      "before": {
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "requires_multi_semester_evidence": null
+      },
+      "after": {
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "requires_multi_semester_evidence": false,
+        "cross_semester_attribute": "knowledge_relation_only"
+      },
+      "human_verified": false,
+      "kind": "leader_confirmed_technical_decision_not_human_question_review"
+    },
+    {
+      "query_id": "q010",
+      "decision_date": "2026-12-23",
+      "leader_action": "revise_answer_requirements",
+      "summary": "原答案可仅凭 D02 p10 完成；题干与要点新增 D07 p13 的 B+ 树结构、范围查询/排序要求。",
+      "before": {
+        "query": "数据结构中二叉搜索树退化为链表后查找复杂度会怎样？数据库课程为何要引入平衡树与 B+ 树？",
+        "expected_answer_points": [
+          "退化时查找复杂度 O(n)",
+          "后续课程引入平衡树与 B+ 树以避免退化"
+        ],
+        "expected_concepts": [
+          "二叉搜索树",
+          "B+ 树",
+          "时间复杂度"
+        ]
+      },
+      "after": {
+        "query": "数据结构中二叉搜索树退化为链表后查找复杂度会怎样？数据库课程中的 B+ 树有哪些结构特征，为什么适合范围查询和排序？",
+        "expected_answer_points": [
+          "二叉搜索树退化为链表时，查找时间复杂度退化为 O(n)",
+          "B+ 树非叶子节点只存储键和指针，所有数据记录存储在叶子节点，叶子节点通过指针连接形成有序链表",
+          "B+ 树适合范围查询和排序"
+        ],
+        "expected_concepts": [
+          "二叉搜索树",
+          "B+ 树",
+          "时间复杂度",
+          "有序链表",
+          "范围查询"
+        ]
+      },
+      "human_verified": false,
+      "kind": "leader_confirmed_technical_decision_not_human_question_review"
+    },
+    {
+      "query_id": "q011",
+      "decision_date": "2026-12-23",
+      "leader_action": "correct_report_description_no_dataset_change",
+      "summary": "D07 p17 原文是课程关联/B+树工程关系；联合索引最左前缀与覆盖索引在 D07 p14。JSONL quote 原本正确，仅修正报告口径。",
+      "before": {
+        "wrong_report_description": "D07 p17 联合索引最左前缀、覆盖索引"
+      },
+      "after": {
+        "D07_p17": "程序设计基础中的循环与数组是理解数据库查询执行过程的基础；数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中。树形索引 B+ 树是对二叉树查找结构的一种工程化改进，这一点在数据结构课程的二叉搜索树章节中已有铺垫。"
+      },
+      "human_verified": false,
+      "kind": "leader_confirmed_technical_decision_not_human_question_review"
+    },
+    {
+      "query_id": "q012",
+      "decision_date": "2026-12-23",
+      "leader_action": "confirm_multi_hop",
+      "summary": "同学期（2024-2025-1）跨资料对比，type=multi_hop 确认；无跨学期要求。",
+      "before": {
+        "type": "cross_semester"
+      },
+      "after": {
+        "type": "multi_hop",
+        "semester": [
+          "2024-2025-1"
+        ],
+        "requires_multi_semester_evidence": false
+      },
+      "human_verified": false,
+      "kind": "leader_confirmed_technical_decision_not_human_question_review"
+    },
+    {
+      "query_id": "q013",
+      "decision_date": "2026-12-23",
+      "leader_action": "confirm_evidence_coverage",
+      "summary": "确认 qrels 直接覆盖循环(D01 p8)、数组(D01 p9)、SQL(D07 p4)、课程关联(D07 p17)，不增补。",
+      "before": {
+        "qrel_docs": [
+          "D01",
+          "D07"
+        ]
+      },
+      "after": {
+        "covered_evidence": [
+          "D01 p8: 循环/while/for",
+          "D01 p9: 数组",
+          "D07 p4: SQL 标准与 SELECT/FROM/WHERE/GROUP BY/ORDER BY",
+          "D07 p17: 程序设计基础/数据结构→数据库课程关联"
+        ]
+      },
+      "human_verified": false,
+      "kind": "leader_confirmed_technical_decision_not_human_question_review"
+    },
+    {
+      "query_id": "q014",
+      "decision_date": "2026-12-23",
+      "leader_action": "confirm_versions_and_explicit_history_scope",
+      "summary": "确认 D06(v1)→D07(v2) 为合成资料设计先后版本；q014 保留 tune，仅该题显式历史检索 D06+D07，默认 current-only 不外扩。",
+      "before": {
+        "version_relation": "version_candidate_pending_confirmation"
+      },
+      "after": {
+        "version_relation": "confirmed_successive_versions",
+        "requires_explicit_history": true,
+        "history_scope": {
+          "include_history": true,
+          "file_ids": [
+            "D06",
+            "D07"
+          ],
+          "note": "仅本历史版本对比题显式启用；运行时version_ids由真实v3映射给出。"
+        }
+      },
+      "human_verified": false,
+      "kind": "leader_confirmed_technical_decision_not_human_question_review"
+    },
+    {
+      "query_id": "q015",
+      "decision_date": "2026-12-23",
+      "leader_action": "confirm_nonnecessary_evidence",
+      "summary": "确认 D08 p7 necessary=false；D06 p10/p11 足够回答 ACID 与并发问题；D08 不是版本。",
+      "before": {
+        "D08_p7_necessary": false
+      },
+      "after": {
+        "D08_p7_necessary": false,
+        "type": "multi_hop"
+      },
+      "human_verified": false,
+      "kind": "leader_confirmed_technical_decision_not_human_question_review"
+    },
+    {
+      "query_id": "q020",
+      "decision_date": "2026-12-23",
+      "leader_action": "retain_multi_hop_add_cross_semester_attribute",
+      "summary": "主类别保持 multi_hop（test 不变）；必要证据跨 2024-2025-2 与 2025-2026-1，额外记录跨学期属性。",
+      "before": {
+        "type": "multi_hop"
+      },
+      "after": {
+        "type": "multi_hop",
+        "requires_multi_semester_evidence": true,
+        "necessary_evidence_semesters": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "cross_semester_attribute": "secondary_required_evidence"
+      },
+      "human_verified": false,
+      "kind": "leader_confirmed_technical_decision_not_human_question_review"
+    },
+    {
+      "query_id": "q035",
+      "decision_date": "2026-12-23",
+      "leader_action": "retain_no_answer_narrow_scope",
+      "summary": "保留 no_answer；问题限定当前资料是否说明 MVCC 快照读实现细节（版本链/可见性），不考模型自身知识。",
+      "before": {
+        "query": "数据库原理笔记中事务隔离级别「快照读」在 MVCC 下的具体实现细节是什么？"
+      },
+      "after": {
+        "query": "当前提供的数据库原理资料是否详细说明了多版本并发控制（MVCC）下“快照读”的实现细节（如版本链或可见性判断）？",
+        "expected_answer_points": [
+          "当前资料只提到多版本并发控制保证隔离性，未给出快照读、版本链或可见性判断的实现细节，应明确说明资料不足"
+        ]
+      },
+      "human_verified": false,
+      "kind": "leader_confirmed_technical_decision_not_human_question_review"
+    },
+    {
+      "query_id": "q040",
+      "decision_date": "2026-12-23",
+      "leader_action": "retain_ambiguous",
+      "summary": "保留 ambiguous；允许请求澄清或按排序算法分情况，不强制唯一答案。",
+      "before": {
+        "type": "ambiguous"
+      },
+      "after": {
+        "type": "ambiguous",
+        "allow_clarification_or_multi_case": true
+      },
+      "human_verified": false,
+      "kind": "leader_confirmed_technical_decision_not_human_question_review"
+    }
+  ],
+  "inherited_v2_changes": [
+    "q001/q003/q005/q011/q012/q013 AI-assisted revisions accepted as v3 baseline",
+    "q007 D02 p15 / q015 D08 p7 necessary=false"
+  ],
+  "leader_decisions": [
+    "six题修订方向批准；q005 D01 p11 grade 1→2（直接支持必要要点）",
+    "q007 D02 p15、q015 D08 p7 necessary=false 批准；q007 仅知识关联，不是必须跨学期检索",
+    "D06/D07 确认为合成资料设计先后版本；q014 仅该题显式历史检索",
+    "q020 主类别 multi_hop 保留，额外记录跨学期属性",
+    "q035 保留 no_answer，限定为当前资料是否提供 MVCC 快照读实现细节",
+    "q040 保留 ambiguous，不强制唯一答案",
+    "q010 补充需要数据库课程 B+ 树结构/范围查询的直接要点；q011 报告描述纠正，JSONL 原文为准"
+  ],
+  "still_pending": [
+    "真实人员重点抽查未完成；human_verified=false",
+    "正式冻结须真实人员抽查并由项目总协调确认；本轮仅生成 v3-candidate",
+    "正式40题对照实验未执行"
+  ],
+  "frozen": false
+}

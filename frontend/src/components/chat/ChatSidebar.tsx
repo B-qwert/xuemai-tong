@@ -238,7 +238,10 @@ export function ChatSidebar(): React.ReactElement {
 
       <div className={styles.sideFoot}>
         <ModeBadge mode={mode} compact />
-        <p>只显示公开工具轨迹，不保存对话到 localStorage。</p>
+        <p>
+          只显示公开工具轨迹；真实对话不写入浏览器存储。
+          {mode === 'mock' ? ' Mock 会话仅在当前标签页的 sessionStorage 中恢复。' : ''}
+        </p>
       </div>
 
       <Modal

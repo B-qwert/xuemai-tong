@@ -1,0 +1,430 @@
+{
+  "version": "v6-candidate",
+  "created": "2026-12-24",
+  "generated_on": "2026-12-24",
+  "derived_from": "v5-candidate",
+  "creator": "阶段七最终修正（AI依据队长最终人工决定及集中授权落实；human_verified=false）",
+  "status": "FINAL_CANDIDATE_READY_FOR_G1_FREEZE_AUTHORIZATION",
+  "frozen": false,
+  "review_method": "ai_assisted",
+  "reviewer_type": "ai",
+  "human_verified": false,
+  "human_review_required": true,
+  "query_count": 40,
+  "qrel_count": 68,
+  "split_counts": {
+    "tune": 32,
+    "test": 8
+  },
+  "type_counts": {
+    "ambiguous": 1,
+    "cross_semester": 12,
+    "multi_hop": 6,
+    "no_answer": 6,
+    "single_hop": 15
+  },
+  "leader_spotcheck_2026_12_24": {
+    "completed_on": "2026-12-24",
+    "query_ids": [
+      "q001",
+      "q003",
+      "q005",
+      "q007",
+      "q010",
+      "q011",
+      "q012",
+      "q013",
+      "q014",
+      "q015",
+      "q020",
+      "q025",
+      "q030",
+      "q035",
+      "q040"
+    ],
+    "total": 15,
+    "test": 8,
+    "tune": 7,
+    "original_agree_retain_count": 8,
+    "original_pending_revision_count": 7,
+    "agree_retain_ids": [
+      "q005",
+      "q010",
+      "q025",
+      "q035",
+      "q040",
+      "q001",
+      "q012",
+      "q014"
+    ],
+    "pending_revision_ids": [
+      "q015",
+      "q020",
+      "q030",
+      "q003",
+      "q007",
+      "q011",
+      "q013"
+    ],
+    "decision_file": "round1_decisions_2026_12_24.json",
+    "does_not_imply_full_40_human_review": true
+  },
+  "changed_query_ids": [
+    "q004",
+    "q008",
+    "q009",
+    "q014",
+    "q015",
+    "q016",
+    "q018",
+    "q019",
+    "q028",
+    "q029",
+    "q032",
+    "q033"
+  ],
+  "requires_multi_semester_evidence_query_ids": [
+    "q001",
+    "q002",
+    "q003",
+    "q004",
+    "q005",
+    "q006",
+    "q007",
+    "q008",
+    "q009",
+    "q010",
+    "q011",
+    "q013",
+    "q020"
+  ],
+  "requires_multi_semester_evidence_count": 13,
+  "primary_cross_semester_type_count": 12,
+  "primary_cross_semester_required_count": 12,
+  "cross_semester_required_count": 13,
+  "secondary_cross_semester_multi_hop_ids": [
+    "q020"
+  ],
+  "requires_explicit_history_query_ids": [
+    "q014",
+    "q028"
+  ],
+  "history_scope_status": "logical_file_ids_and_fresh_real_runtime_version_ids_recorded",
+  "requires_human_reconfirmation_query_ids": [],
+  "requires_human_reconfirmation_count": 0,
+  "changes_file": "candidate_changes.json",
+  "leader_decision_report": "human_decisions_final_2026_12_24.json",
+  "notes": [
+    "v6-candidate由v5派生；全部旧候选和历史报告保留。",
+    "q029按最终B完成BCNF超键纠错；q009 A、q032 A保持；q033按遗留1最小修订；q015/q018按遗留2/3保留multi_hop。",
+    "累计28次逐题人工判断、20道不同题；8/8测试、12/32调优；20题未逐题人工审核；六项集中+三项遗留授权不计覆盖。",
+    "frozen=false；正式冻结/Git授权需G1；未执行正式实验，无真实付费调用。",
+    "v6 history_scope真实version IDs待fresh v6 ingestion/attach，不复制v5。"
+  ],
+  "quality_audit": {
+    "date": "2026-12-24",
+    "mode": "AI-assisted structural, verbatim-evidence and overlap audit; not human verification; metrics are review prompts not leakage probabilities",
+    "dataset_validation_ok": true,
+    "validation_errors": [],
+    "validation_warnings": [],
+    "bad_quotes_or_metadata": 0,
+    "expected_vs_qrel_mismatch": [],
+    "structural_issues": [],
+    "qrel_count": 68,
+    "unordered_pairs_audited": 780,
+    "split_pair_counts": {
+      "tune/tune": 496,
+      "tune/test": 256,
+      "test/test": 28
+    },
+    "shared_evidence_paragraph_pairs": 52,
+    "shared_child_chunk_pairs": 102,
+    "shared_evidence_by_split_pair": {
+      "tune/tune": 35,
+      "tune/test": 16,
+      "test/test": 1
+    },
+    "shared_child_by_split_pair": {
+      "tune/tune": 57,
+      "tune/test": 42,
+      "test/test": 3
+    },
+    "signal_classes": {
+      "no_shared_expected_concept_or_evidence_signal": 670,
+      "shared_expected_concept_only_no_shared_evidence": 58,
+      "shared_evidence_and_expected_concept": 38,
+      "shared_evidence_only_no_expected_concept_overlap": 14
+    },
+    "test_test_shared_evidence_pairs": [
+      {
+        "a": "q020",
+        "b": "q040",
+        "shared_evidence_paragraphs": [
+          "D02p13"
+        ]
+      }
+    ],
+    "test_test_shared_child_pairs": [
+      {
+        "a": "q020",
+        "b": "q025",
+        "shared_child_chunk_count": 1,
+        "shared_evidence_paragraphs": []
+      },
+      {
+        "a": "q020",
+        "b": "q040",
+        "shared_child_chunk_count": 1,
+        "shared_evidence_paragraphs": [
+          "D02p13"
+        ]
+      },
+      {
+        "a": "q025",
+        "b": "q040",
+        "shared_child_chunk_count": 1,
+        "shared_evidence_paragraphs": []
+      }
+    ],
+    "report_file": "stage-07-integration-work/final-delivery/v6-quality-audit.json",
+    "all_pairs_file": "stage-07-integration-work/final-delivery/v6-all-pair-overlap-audit.json",
+    "q033_resolution": "authorized minimal revision applied: q033 now D04 p4; q019/q033 zero shared evidence paragraph/child; old strict-subset answer moved to new target; no q019 change",
+    "q015_q018_retention_limitation": "Final legacy decisions 2/3 retain both as multi_hop. Fresh v6 actual mapping: q015 D07 p10/p11 -> one child 00009 (p9-11); q018 D07 p14/p15 -> one child 00011 (p12-15); each child and parent already contain complete answer. Disclose as logical paragraph-level multi-evidence classification, not proof of complex chained reasoning or multi-child retrieval.",
+    "new_questions_final": "q009 final A accepted (unchanged); q029 final B corrected to superkey; q032 final A accepted (unchanged)",
+    "remaining_risks": [
+      "q004/q008 share 3 paragraph qrels but 2 distinct actual children (D01 one, D02 one); different answer targets retained.",
+      "q009/q002 share D02p3; q029/q016 share corrected D07p8; q029/q030 same coarse child no shared paragraph; accepted/traceable overlaps.",
+      "test/test actual shared child 3 pairs from coarse D02 child containing multiple paragraphs; only q020/q040 share chosen evidence paragraph; not answer leakage.",
+      "evaluator has no automatic stale-index detection; manual fingerprint/gate required before formal use.",
+      "Only AI audit plus real partial human decisions; human_verified false; 20 questions never individually reviewed."
+    ]
+  },
+  "decision_metadata_updated_query_ids": [
+    "q004",
+    "q008",
+    "q009",
+    "q014",
+    "q015",
+    "q016",
+    "q018",
+    "q019",
+    "q028",
+    "q029",
+    "q032",
+    "q033"
+  ],
+  "pending_final_human_confirmation_query_ids": [
+    "q009",
+    "q029",
+    "q032"
+  ],
+  "round2_human_decisions": {
+    "judgments": 10,
+    "agree_keep": 9,
+    "pending_redesign": 1,
+    "pending_redesign_query_ids": [
+      "q029"
+    ]
+  },
+  "central_decisions_count": 6,
+  "human_decision_coverage": {
+    "round1_judgments": 15,
+    "round2_judgments": 10,
+    "round3_final_new_question_judgments": 3,
+    "total_judgments": 28,
+    "round1_distinct_questions": 15,
+    "round2_distinct_questions": 10,
+    "round3_new_distinct_questions": 2,
+    "distinct_questions": 20,
+    "round1_round2_overlap": 7,
+    "round3_repeat_covered": [
+      "q029"
+    ],
+    "round3_newly_covered": [
+      "q009",
+      "q032"
+    ],
+    "covered_test_questions": 8,
+    "covered_test_ids": [
+      "q005",
+      "q010",
+      "q015",
+      "q020",
+      "q025",
+      "q030",
+      "q035",
+      "q040"
+    ],
+    "covered_tune_questions": 12,
+    "covered_tune_ids": [
+      "q001",
+      "q003",
+      "q007",
+      "q009",
+      "q011",
+      "q012",
+      "q013",
+      "q014",
+      "q016",
+      "q028",
+      "q029",
+      "q032"
+    ],
+    "unreviewed_questions": 20,
+    "unreviewed_ids": [
+      "q002",
+      "q004",
+      "q006",
+      "q008",
+      "q017",
+      "q018",
+      "q019",
+      "q021",
+      "q022",
+      "q023",
+      "q024",
+      "q026",
+      "q027",
+      "q031",
+      "q033",
+      "q034",
+      "q036",
+      "q037",
+      "q038",
+      "q039"
+    ],
+    "central_decisions_first_six": 6,
+    "final_legacy_decisions": 3,
+    "central_and_legacy_are_policy_authorizations_not_per_question_judgments": true,
+    "q033_minimal_revision_not_added_to_coverage": true,
+    "note": "28次逐题判断=第一轮15+第二轮10+最终新题3；涉及20道不同题。q029重复覆盖，q009/q032新增覆盖。六项集中决策和三项遗留授权不计入。human_verified仍false。"
+  },
+  "round2_decisions_file": "round2_decisions_2026_12_24.json",
+  "central_decisions_file": "central_decisions_2026_12_24.json",
+  "round1_decisions_file": "round1_decisions_2026_12_24.json",
+  "human_decisions_file": "human_decisions_final_v6_2026_12_24.json",
+  "freeze_authorization_required": "G1",
+  "test_query_ids": [
+    "q005",
+    "q010",
+    "q015",
+    "q020",
+    "q025",
+    "q030",
+    "q035",
+    "q040"
+  ],
+  "substantive_changed_query_ids": [
+    "q016",
+    "q029",
+    "q033"
+  ],
+  "round3_final_new_question_decisions": {
+    "judgments": 3,
+    "A": 2,
+    "B": 1,
+    "B_query_ids": [
+      "q029"
+    ],
+    "repeat_covered_query_ids": [
+      "q029"
+    ],
+    "new_distinct_query_ids": [
+      "q009",
+      "q032"
+    ],
+    "new_judged_total_after_round": 28,
+    "distinct_judged_after_round": 20
+  },
+  "round3_decisions_file": "round3_final_new_question_decisions_2026_12_24.json",
+  "final_legacy_decisions_file": "final_legacy_decisions_2026_12_24.json",
+  "corpus_correction_file": "corpus_corrections_2026_12_24.json",
+  "pre_correction_archive": "evaluation/reports/archive/pre-bcnf-correction-2026-12-24/",
+  "corpus_version_note": "D07 corrected synthetic material sha=55cf...; v1-v5 tied to pre-correction archive and not directly reproducible on corrected corpus.",
+  "qrel_historical_dependency": "v1-v5 retain old quotes/hashes; v6 uses corrected corpus + new runtime only.",
+  "history_scope_runtime": {
+    "index_build_id": "stage07-delivery-6cb4287151de",
+    "runtime_map": "final-delivery/runtime-mapping/stage07-v6-runtime-chunk-map.json",
+    "mapping_dataset_version": "v6-candidate",
+    "q014_version_ids": [
+      "93552cd1-e7de-4506-ac58-973d7aff1b5b",
+      "6a30d751-9ce8-440b-b318-053e35ad6990"
+    ],
+    "q028_version_ids": [
+      "93552cd1-e7de-4506-ac58-973d7aff1b5b"
+    ],
+    "note": "version IDs come from the fresh real v6 runtime ingestion; no v4/v5 IDs reused and no fake/placeholder IDs"
+  },
+  "corpus_fingerprint": {
+    "schema_version": "stage07-final-corpus-fingerprint-v1",
+    "combined_sha256": "f8750363dab249256184ef722a327241f83de6a44c2e8bdb1b46bb7167aa6ae8",
+    "file_count": 10,
+    "unique_sha_count": 8,
+    "d07_file_sha256": "55cf941a406b4cbb7e7a1875fdd15ff1f024edb24db5810cb750f8e420d673fc",
+    "parser_inventory_sha256": "34a4686a7c43bcea9b16c1aa22c7a772c64dbcb4ccce913d3c614dd0a7508001",
+    "docs_manifest_sha256": "3135ea151dca554f8e3bb52ea95531a953d8dfda144aad04afa68bb9ecb42a00",
+    "files": [
+      {
+        "file_id": "D01",
+        "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+        "file_sha256": "fc8b6c026757525ee4813652b07b20166b59cc97596ebdf40eb353562f58e6b0",
+        "duplicate_of": null
+      },
+      {
+        "file_id": "D02",
+        "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+        "file_sha256": "220d01483df6d367c334d04956d35c520d209cdabb253c3950534c954d293740",
+        "duplicate_of": null
+      },
+      {
+        "file_id": "D03",
+        "file_name": "2024-2025-2_数据结构_课件_02.pdf",
+        "file_sha256": "220d01483df6d367c334d04956d35c520d209cdabb253c3950534c954d293740",
+        "duplicate_of": "D02"
+      },
+      {
+        "file_id": "D04",
+        "file_name": "2024-2025-2_数据结构_实验指导_01.docx",
+        "file_sha256": "8641f30472dc96b2bdd1640a88f71ac596377ede50dab8309e7af6fcd01e0ace",
+        "duplicate_of": null
+      },
+      {
+        "file_id": "D05",
+        "file_name": "2025-2026-1_数据库原理_作业说明_01.docx",
+        "file_sha256": "598b3610a2cf09cb515d44a7c3ea1bd131180a35c8565a4ef7e9499e46d26ff0",
+        "duplicate_of": null
+      },
+      {
+        "file_id": "D06",
+        "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+        "file_sha256": "d8da5e40ce9d8df16139e7c53db5929c217987b9a577dcf4eea31f9e6235d4d6",
+        "duplicate_of": null
+      },
+      {
+        "file_id": "D07",
+        "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+        "file_sha256": "55cf941a406b4cbb7e7a1875fdd15ff1f024edb24db5810cb750f8e420d673fc",
+        "duplicate_of": null
+      },
+      {
+        "file_id": "D08",
+        "file_name": "2025-2026-1_数据库原理_易混概念辨析_01.md",
+        "file_sha256": "8be595329e0644d38d3a5a8dcd849e9d93c62481fdc313625a477585e4667157",
+        "duplicate_of": null
+      },
+      {
+        "file_id": "D09",
+        "file_name": "2024-2025-1_程序设计基础_笔记_01.txt",
+        "file_sha256": "06121c594f5b4d3a808c198202ba4a3cc539f3d32ba49717786c79dc6ccb3ed8",
+        "duplicate_of": null
+      },
+      {
+        "file_id": "D10",
+        "file_name": "2024-2025-1_程序设计基础_笔记_02.txt",
+        "file_sha256": "06121c594f5b4d3a808c198202ba4a3cc539f3d32ba49717786c79dc6ccb3ed8",
+        "duplicate_of": "D09"
+      }
+    ],
+    "external_evidence": "stage-07-integration-work/final-delivery/evidence/final-corpus-fingerprint-v6.json"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "schema_version": "stage07-final-central-decisions-v1",
+  "decision_date": "2026-12-24",
+  "source": "项目总协调对话中队长六项集中人工决策（本轮任务输入）",
+  "all_six_approved": true,
+  "count": 6,
+  "distinction": "These are policy/authorization decisions, not six additional individual question human verifications.",
+  "decisions": [
+    {
+      "id": 1,
+      "title": "授权重新设计q032",
+      "authorized": true,
+      "query_ids": [
+        "q032"
+      ],
+      "result": "redesigned new single_hop question pending final human confirmation"
+    },
+    {
+      "id": 2,
+      "title": "q009条件式修订",
+      "authorized": true,
+      "query_ids": [
+        "q009"
+      ],
+      "result": "verified split=tune and substantive answer/evidence overlap with q010 -> conditional redesign triggered; previous audit 'both test' corrected; new question pending final confirmation"
+    },
+    {
+      "id": 3,
+      "title": "q019条件式分类调整",
+      "authorized": true,
+      "query_ids": [
+        "q019"
+      ],
+      "result": "verified one independent D04 p7 paragraph/one child chunk supports complete answer -> multi_hop changed to single_hop"
+    },
+    {
+      "id": 4,
+      "title": "q015暂保留multi_hop",
+      "authorized": true,
+      "query_ids": [
+        "q015"
+      ],
+      "result": "retained test multi_hop; runtime audit records single-child coverage classification limitation; no type change"
+    },
+    {
+      "id": 5,
+      "title": "q004/q008原则上保留",
+      "authorized": true,
+      "query_ids": [
+        "q004",
+        "q008"
+      ],
+      "result": "shared 3 evidence paragraphs but different definition/target (concept/application vs magnitude values) -> retained; no rewrite"
+    },
+    {
+      "id": 6,
+      "title": "q019/q033原则上保留",
+      "authorized": true,
+      "query_ids": [
+        "q019",
+        "q033"
+      ],
+      "result": "q019 classification applied; answer/evaluation overlap analysis and minimal revision suggestion recorded; q033 not rewritten pending further authorization"
+    }
+  ]
+}

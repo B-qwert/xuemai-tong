@@ -70,10 +70,8 @@ describe('智能问答工作台', () => {
     await user.click(citationButton as HTMLElement);
     expect(await screen.findByText('引用来源', {}, { timeout: 5000 })).toBeInTheDocument();
     const drawer = await screen.findByRole('dialog');
-    expect(
-      await within(drawer).findByText('语义事实核验：未核验（后端未提供 semantic_support 字段）'),
-    ).toBeInTheDocument();
-    expect(within(drawer).getByText('第 18 页')).toBeInTheDocument();
+    expect(await within(drawer).findByText('语义支持：语义未核验')).toBeInTheDocument();
+    expect(within(drawer).getByText('PDF 第 18 页')).toBeInTheDocument();
     expect(within(drawer).getByText(/Mock 模式：文件预览接口未连接/)).toBeInTheDocument();
     expect(
       within(drawer).getByRole('button', { name: /打开 PDF.js 演示样张（非引用原文）/ }),
@@ -122,10 +120,10 @@ describe('智能问答工作台', () => {
     expect(
       (await screen.findAllByText('引用已失效', {}, { timeout: 5000 })).length,
     ).toBeGreaterThan(0);
-    expect(screen.getByText(/原资料可能已删除或引用不再有效/)).toBeInTheDocument();
+    expect(screen.getByText(/原资料可能已删除、替换，或来源块不再可用/)).toBeInTheDocument();
     expect(screen.getByText(/时间片轮转调度中/)).toBeInTheDocument();
     expect(
-      screen.getByText(/引用 ID 合法、具有引用记录，不等于答案内容已被原文语义验证/),
+      screen.getByText(/引用合法、来源文件可访问，不等于原文在语义上支持答案结论/),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /打开 PDF\.js 演示样张/ })).not.toBeInTheDocument();
     expect(screen.getAllByText(/引用已失效/).length).toBeGreaterThan(0);

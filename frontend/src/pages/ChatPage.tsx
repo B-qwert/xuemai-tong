@@ -25,7 +25,9 @@ import { ChatLayout } from '@/layouts/ChatLayout';
 import { useAppStore } from '@/stores/appStore';
 import { useChatStore } from '@/stores/chatStore';
 import type { ChatFilters, CitationSummary } from '@/types/chat';
-import type { Course, Semester } from '@/types/library';
+import type { Course, DocType, Semester } from '@/types/library';
+import { streamErrorTitle } from '@/utils/chatTrust';
+import { DOC_TYPE_LABEL } from '@/utils/labels';
 
 import styles from './ChatPage.module.css';
 
@@ -71,6 +73,7 @@ export function ChatPage(): React.ReactElement {
   const [scopeCourses, setScopeCourses] = useState<Course[]>([]);
   const [scopeSemesterId, setScopeSemesterId] = useState<string | null>(null);
   const [scopeCourseId, setScopeCourseId] = useState<string | null>(null);
+  const [scopeDocTypes, setScopeDocTypes] = useState<DocType[]>([]);
   const [scopeLoading, setScopeLoading] = useState(true);
   const [scopeError, setScopeError] = useState<ApiError | null>(null);
   const [scopeReloadKey, setScopeReloadKey] = useState(0);
@@ -99,6 +102,7 @@ export function ChatPage(): React.ReactElement {
     if (!useChatStore.getState().streaming) {
       setScopeSemesterId(null);
       setScopeCourseId(null);
+      setScopeDocTypes([]);
     }
     setSelectedCitation(null);
     setTraceOpenSignal(0);
@@ -143,12 +147,13 @@ export function ChatPage(): React.ReactElement {
   );
 
   const filters = useMemo<ChatFilters | undefined>(() => {
-    if (!scopeSemesterId && !scopeCourseId) return undefined;
+    if (!scopeSemesterId && !scopeCourseId && scopeDocTypes.length === 0) return undefined;
     const next: ChatFilters = {};
     if (scopeSemesterId) next.semester_ids = [scopeSemesterId];
     if (scopeCourseId) next.course_ids = [scopeCourseId];
+    if (scopeDocTypes.length > 0) next.doc_types = scopeDocTypes;
     return next;
-  }, [scopeSemesterId, scopeCourseId]);
+  }, [scopeSemesterId, scopeCourseId, scopeDocTypes]);
 
   const handleSend = (question: string): void => {
     if (streaming) return;
@@ -243,7 +248,8 @@ export function ChatPage(): React.ReactElement {
               <div>
                 <strong>Mock 模式为固定剧本回放</strong>
                 <p>
-                  回答来自仓库样例事件序列，不随输入实时检索或生成；可用上面的示例问题体验消息、引用和轨迹交互。
+                  回答来自共享只读样例或前端 Mock 适配器的附加模拟场景，不随输入实时检索或生成；
+                  可用上面的示例问题，或输入“请演示无充分资料”“请演示历史引用失效”体验不同状态。
                   所有内容均标记为模拟数据，不代表真实问答效果。
                 </p>
               </div>
@@ -267,10 +273,14 @@ export function ChatPage(): React.ReactElement {
           activeAssistantId={activeAssistantId}
           liveCitations={citations}
           onCitationClick={setSelectedCitation}
-          onShowTrace={(runId) => {
-            void loadTrace(runId);
-            setTraceOpenSignal((value) => value + 1);
-          }}
+          onShowTrace={
+            streaming
+              ? undefined
+              : (runId) => {
+                  void loadTrace(runId);
+                  setTraceOpenSignal((value) => value + 1);
+                }
+          }
           onRetry={() => void retryLast()}
           retryDisabled={streaming}
           retryLabel={stopped ? '重新生成' : '重试'}
@@ -338,6 +348,21 @@ export function ChatPage(): React.ReactElement {
                     : course.name,
                 }))}
               />
+              <Select<DocType[]>
+                mode="multiple"
+                allowClear
+                maxTagCount="responsive"
+                className={styles.scopeSelectTypes}
+                aria-label="检索资料类型范围"
+                placeholder="全部资料类型"
+                optionFilterProp="label"
+                value={scopeDocTypes}
+                onChange={(values) => setScopeDocTypes(values)}
+                options={(Object.keys(DOC_TYPE_LABEL) as DocType[]).map((type) => ({
+                  value: type,
+                  label: DOC_TYPE_LABEL[type],
+                }))}
+              />
               <span className={styles.scopeHint}>
                 {filters
                   ? '后续提问只检索所选范围；范围随请求发送给后端。'
@@ -393,15 +418,13 @@ export function ChatPage(): React.ReactElement {
                   type={streamError.recoverable ? 'warning' : 'error'}
                   showIcon
                   message={
-                    streaming
-                      ? '生成遇到问题，仍在等待后续事件'
-                      : streamError.code === 'SSE_PROTOCOL_ERROR'
-                        ? '流式响应异常结束'
-                        : streamError.recoverable
-                          ? '回答未完全生成'
-                          : '回答生成失败'
+                    streaming ? '生成遇到问题，仍在等待后续事件' : streamErrorTitle(streamError)
                   }
-                  description={`${streamError.code} · ${streamError.message}`}
+                  description={`${streamError.code}${streamError.error?.status ? `（HTTP ${streamError.error.status}）` : ''} · ${streamError.message}${
+                    streamErrorTitle(streamError) === '后端 AI 接口尚未接入'
+                      ? '。真实模式只请求真实后端，不会自动回退到 Mock 或模拟答案。'
+                      : ''
+                  }`}
                   action={
                     !streaming ? (
                       <Button

@@ -10,9 +10,23 @@ export const SCREENSHOT_DIR =
   process.env.XUEMAI_SCREENSHOT_DIR ??
   path.resolve(e2eDir, '..', '..', '..', 'stage-06-screenshots');
 
+/** 阶段七只把经过挑选的代表性 Mock 验收截图保存到独立目录，不复用阶段六目录。 */
+export const STAGE07_SCREENSHOT_DIR =
+  process.env.XUEMAI_AI_SCREENSHOT_DIR ??
+  path.resolve(e2eDir, '..', '..', '..', 'stage-07-frontend-screenshots');
+
 export async function saveScreenshot(page: Page, name: string, fullPage = false): Promise<void> {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, `${name}.png`), fullPage });
+}
+
+export async function saveStage07Screenshot(
+  page: Page,
+  name: string,
+  fullPage = false,
+): Promise<void> {
+  fs.mkdirSync(STAGE07_SCREENSHOT_DIR, { recursive: true });
+  await page.screenshot({ path: path.join(STAGE07_SCREENSHOT_DIR, `${name}.png`), fullPage });
 }
 
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
