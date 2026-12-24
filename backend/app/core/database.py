@@ -274,6 +274,14 @@ def _run_after_commit_cleanup(session: Session) -> None:
         run_pending_cleanup(session)
     except Exception:  # pragma: no cover - 防御性兜底
         get_logger(__name__).exception("提交后清理执行失败（不影响业务）")
+    # Vector cleanup is best-effort after the SQLite commit. Eligibility never
+    # relies on this succeeding (SQLite is checked on every retrieval).
+    from app.services.document_service import flush_vector_cleanup
+
+    try:
+        flush_vector_cleanup(session)
+    except Exception:  # pragma: no cover
+        get_logger(__name__).exception("提交后向量清理执行失败（不影响业务）")
 
     # 2. 唤醒任务执行器（任务仍是 queued 时也能被轮询捡起，通知失败不影响正确性）
     from app.services.task_worker import notify_worker
@@ -289,9 +297,12 @@ def _discard_after_commit_cleanup(session: Session) -> None:
     import contextlib
 
     from app.services.deferred_cleanup import discard_pending
+    from app.services.document_service import _discard_vector_cleanup
 
     with contextlib.suppress(Exception):
         discard_pending(session)
+    with contextlib.suppress(Exception):
+        _discard_vector_cleanup(session)
 
 
 def get_db() -> Iterator[Session]:

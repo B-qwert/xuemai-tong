@@ -1,0 +1,48 @@
+{
+  "schema_version": "stage07-final-round3-new-question-decisions-v1",
+  "decision_date": "2026-12-24",
+  "source": "项目总协调对话中队长三道新题最终人工决定（本轮任务输入）",
+  "counts": {
+    "judgments": 3,
+    "A": 2,
+    "B": 1,
+    "B_query_ids": [
+      "q029"
+    ],
+    "repeat_covered_query_ids": [
+      "q029"
+    ],
+    "new_distinct_query_ids": [
+      "q009",
+      "q032"
+    ],
+    "new_judged_total_after_round": 28,
+    "distinct_judged_after_round": 20
+  },
+  "decisions": [
+    {
+      "query_id": "q009",
+      "decision_code": "A",
+      "decision": "同意v5新题、标准答案、D01 p4与D02 p3必要证据、tune/cross_semester/required cross-semester；接受与q002合理共享资料但不同目标；不再修改。",
+      "effect": "accepted_without_content_change",
+      "round": 3,
+      "decision_date": "2026-12-24"
+    },
+    {
+      "query_id": "q029",
+      "decision_code": "B",
+      "decision": "授权纠正D07合成资料与q029标准答案的BCNF错误：每个非平凡函数依赖的决定因素必须是该关系模式的超键（Superkey）；保持题干、tune、single_hop、D07当前必要证据、不需历史/跨学期；不得重新设计。",
+      "effect": "accepted_with_authorized_answer_and_corpus_correction",
+      "round": 3,
+      "decision_date": "2026-12-24"
+    },
+    {
+      "query_id": "q032",
+      "decision_code": "A",
+      "decision": "同意v5新题、三维标准答案、D08 p3 grade2 necessary、tune/single_hop、不需历史/跨学期；不再修改。",
+      "effect": "accepted_without_content_change",
+      "round": 3,
+      "decision_date": "2026-12-24"
+    }
+  ]
+}

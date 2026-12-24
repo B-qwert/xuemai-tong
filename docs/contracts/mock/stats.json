@@ -1,5 +1,5 @@
 {
-  "_comment": "Mock 数据：统计概览。虚构数值，仅用于前端开发占位。",
+  "_comment": "Mock 虚构数，仅 UI 占位：vector/searchable 为示例当前用户统计，实际以 API 为准；recorded LLM 非真实付费，actual_paid_calls 明确不可用。",
   "semesters": 6,
   "courses": 42,
   "documents": 187,
@@ -11,10 +11,17 @@
   "messages": 412,
   "storage": {
     "documents_bytes": 1843200000,
-    "vector_count": 28451
+    "vector_count": 18967,
+    "vector_records": 18967,
+    "vector_count_status": "available",
+    "searchable_chunk_count": 18967
   },
   "today": {
     "llm_calls": 47,
-    "total_tokens": 128400
+    "recorded_llm_calls": 47,
+    "total_tokens": 128400,
+    "actual_paid_calls": null,
+    "actual_paid_calls_status": "unavailable",
+    "actual_paid_calls_reason": "示例：尚无按用户隔离的真实付费调用审计账本；AgentRun 包含离线/失败记录。"
   }
 }

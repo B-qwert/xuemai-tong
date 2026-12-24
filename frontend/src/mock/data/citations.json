@@ -4,7 +4,7 @@
     "id": "cit_01HQ0000000000000000001",
     "message_id": "msg_01HQ0000000000000000002",
     "citation_index": 1,
-    "chunk_id": "a1b2c3d4_00018_child",
+    "chunk_id": "ver_01HQ0000000000000000010_00018_child",
     "document": {
       "id": "doc_01HQ0000000000000000010",
       "title": "最优化方法讲义",
@@ -26,13 +26,15 @@
     "page_no": 18,
     "section_path": "第2章 无约束优化 > 2.4 梯度下降法",
     "quote": "梯度下降法是最基础的一阶迭代优化方法，其更新规则为 θ := θ - α∇J(θ)，其中 α 为学习率。",
-    "char_offset_start": 1280,
-    "char_offset_end": 1312,
+    "char_offset_start": 0,
+    "char_offset_end": 52,
     "is_valid": true,
     "file_available": true,
     "file_url": "/api/v1/documents/doc_01HQ0000000000000000010/versions/ver_01HQ0000000000000000010/file",
     "created_at": "2026-12-19T05:22:07Z",
-    "relevance": "high"
+    "relevance": "high",
+    "document_title": "最优化方法讲义",
+    "semantic_support": "not_checked"
   },
   "invalid_variant": {
     "_comment": "文档已删除后的引用：is_valid=false，仍保留快照信息",
@@ -61,13 +63,15 @@
     "page_no": 22,
     "section_path": "实验三 进程调度",
     "quote": "（原文快照）时间片轮转调度中，时间片大小的选择会影响上下文切换开销与响应时间。",
-    "char_offset_start": null,
-    "char_offset_end": null,
+    "char_offset_start": 0,
+    "char_offset_end": 39,
     "is_valid": false,
     "file_available": false,
     "file_url": null,
     "created_at": "2026-12-18T09:35:00Z",
-    "relevance": "medium"
+    "relevance": "medium",
+    "document_title": "操作系统实验指导",
+    "semantic_support": "not_checked"
   },
   "document_citations": {
     "items": [

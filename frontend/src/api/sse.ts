@@ -1,6 +1,6 @@
 /**
  * 可复用的 Fetch + ReadableStream SSE 客户端。
- * 仅接收单行 JSON 的 data 负载（与后端 text/event-stream 契约一致）。
+ * 仅负责按 SSE 规范分帧（支持多行 data）；聊天事件 JSON 校验见 api/chat.ts。
  */
 
 import type { ApiError } from '@/types/api';
@@ -31,44 +31,91 @@ export function sseProtocolError(message: string): ApiError {
  */
 export function createSseParser(onEvent: (message: SseMessage) => void): SseParser {
   let buffer = '';
+  let eventName = 'message';
+  let messageId: string | undefined;
+  const dataLines: string[] = [];
 
-  function processBlock(block: string): void {
-    let eventName = 'message';
-    let id: string | undefined;
-    const dataLines: string[] = [];
-    const lines = block.split(/\r\n|\r|\n/);
-    for (const line of lines) {
-      if (!line || line.startsWith(':')) continue;
-      const colon = line.indexOf(':');
-      const field = colon === -1 ? line : line.slice(0, colon);
-      let value = colon === -1 ? '' : line.slice(colon + 1);
-      if (value.startsWith(' ')) value = value.slice(1);
-      if (field === 'event') eventName = value || 'message';
-      else if (field === 'data') dataLines.push(value);
-      else if (field === 'id' && !value.includes('\0')) id = value;
+  function resetEvent(): void {
+    eventName = 'message';
+    messageId = undefined;
+    dataLines.length = 0;
+  }
+
+  function dispatch(): void {
+    if (dataLines.length > 0) {
+      const message: SseMessage = { event: eventName || 'message', data: dataLines.join('\n') };
+      if (messageId !== undefined) message.id = messageId;
+      resetEvent();
+      onEvent(message);
+      return;
     }
-    if (dataLines.length === 0) return;
-    const message: SseMessage = { event: eventName, data: dataLines.join('\n') };
-    if (id !== undefined) message.id = id;
-    onEvent(message);
+    resetEvent();
+  }
+
+  function processLine(line: string): void {
+    // 空行是事件边界；注释与心跳不产生业务事件。
+    if (line === '') {
+      dispatch();
+      return;
+    }
+    if (line.startsWith(':')) return;
+    const colon = line.indexOf(':');
+    const field = colon === -1 ? line : line.slice(0, colon);
+    let value = colon === -1 ? '' : line.slice(colon + 1);
+    if (value.startsWith(' ')) value = value.slice(1);
+    if (field === 'event') eventName = value || 'message';
+    else if (field === 'data') dataLines.push(value);
+    else if (field === 'id' && !value.includes('\0')) messageId = value;
+  }
+
+  /**
+   * 逐行消费 buffer。只在已看到完整换行符后处理行；末尾单独的 CR 留到下一个
+   * 网络块，避免把分片的 CRLF 误认为两个行结束符。finish() 时才丢弃未完成的
+   * 尾部，并按历史兼容行为把已收集的 data 作为最后一个事件交付。
+   */
+  function drain(final: boolean): void {
+    let cursor = 0;
+    while (cursor < buffer.length) {
+      const tail = buffer.slice(cursor);
+      const cr = tail.indexOf('\r');
+      const lf = tail.indexOf('\n');
+      if (cr < 0 && lf < 0) break;
+
+      let end: number;
+      let separatorLength: number;
+      if (cr >= 0 && (lf < 0 || cr < lf)) {
+        // 块末单独的 CR 可能只是 CRLF 的前一半；非 finish 时等待下一块。
+        if (cr === tail.length - 1 && !final) break;
+        end = cr;
+        separatorLength = tail[cr + 1] === '\n' ? 2 : 1;
+      } else {
+        end = lf;
+        separatorLength = 1;
+      }
+
+      const line = tail.slice(0, end);
+      cursor += end + separatorLength;
+      processLine(line);
+    }
+    buffer = buffer.slice(cursor);
+    if (final) {
+      if (buffer.length > 0) {
+        processLine(buffer);
+        buffer = '';
+      }
+      // 服务端遗漏末尾空行时仍兼容交付已完整的 data，但不替代业务 done 校验。
+      dispatch();
+    }
   }
 
   return {
     push(chunk: string): void {
+      if (!chunk) return;
       buffer += chunk;
-      // SSE 空行分派事件；兼容服务端使用 CRLF 或 LF。
-      let match = /\r\n\r\n|\n\n|\r\r/.exec(buffer);
-      while (match) {
-        const index = match.index;
-        const block = buffer.slice(0, index);
-        buffer = buffer.slice(index + match[0].length);
-        processBlock(block);
-        match = /\r\n\r\n|\n\n|\r\r/.exec(buffer);
-      }
+      drain(false);
     },
     finish(): void {
-      if (buffer.length > 0) processBlock(buffer);
-      buffer = '';
+      drain(true);
     },
   };
 }

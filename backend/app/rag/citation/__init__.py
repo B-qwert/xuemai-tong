@@ -1,1 +1,1 @@
-"""citation 包。"""
+"""Backend-owned citation snapshots and source location helpers."""

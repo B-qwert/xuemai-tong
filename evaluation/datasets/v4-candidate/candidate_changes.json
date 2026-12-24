@@ -1,0 +1,4793 @@
+{
+  "schema_version": "stage07-remediation-candidate-changes-v1",
+  "candidate_version": "v4-candidate",
+  "source_version": "v3-candidate",
+  "generated_on": "2026-12-24",
+  "review_method": "ai_assisted",
+  "reviewer_type": "ai",
+  "human_verified": false,
+  "leader_decision_authority": "项目总协调对话2026-12-24中队长真实逐题判断（15题重点抽查）；新题尚待再次确认",
+  "changed_query_ids": [
+    "q001",
+    "q003",
+    "q005",
+    "q007",
+    "q010",
+    "q011",
+    "q012",
+    "q013",
+    "q014",
+    "q015",
+    "q016",
+    "q020",
+    "q025",
+    "q028",
+    "q029",
+    "q030",
+    "q035",
+    "q040"
+  ],
+  "requires_human_reconfirmation_query_ids": [
+    "q003",
+    "q007",
+    "q011",
+    "q013",
+    "q015",
+    "q016",
+    "q020",
+    "q028",
+    "q029",
+    "q030"
+  ],
+  "changes": [
+    {
+      "query_id": "q001",
+      "decision_date": "2026-12-24",
+      "reason": "metadata/review alignment",
+      "before": {
+        "course": [
+          "程序设计基础",
+          "数据结构"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "冒泡排序平均时间复杂度 O(n^2)",
+          "数据结构第3章列出的内部排序包括插入排序、冒泡排序、选择排序、快速排序、归并排序和堆排序"
+        ],
+        "expected_concepts": [
+          "冒泡排序",
+          "时间复杂度",
+          "插入排序",
+          "选择排序",
+          "快速排序",
+          "归并排序",
+          "堆排序"
+        ],
+        "expected_evidence": [
+          {
+            "course": "程序设计基础",
+            "doc_id": "D01",
+            "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 12,
+            "quote": "排序是把一组数据按某个关键字重新排列的过程。冒泡排序通过相邻元素比较交换逐步把较大元素移到末尾，其平均时间复杂度为 O(n^2)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 函数与算法初步",
+            "semester": "2024-2025-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 12,
+            "quote": "常见的内部排序包括插入排序、冒泡排序、选择排序、快速排序、归并排序和堆排序。快速排序平均时间复杂度为 O(n log n)，最坏情况下为 O(n^2)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 排序、查找与复杂度",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          }
+        ],
+        "human_verified": false,
+        "id": "q001",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-1",
+          "2024-2025-2"
+        ],
+        "notes": "跨学期：程序设计基础 → 数据结构",
+        "query": "程序设计基础课程中冒泡排序的平均时间复杂度是多少？数据结构课程第3章列出了哪些内部排序算法？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D01",
+          "D02"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "原题干称数据结构介绍了“更高效”的排序算法，但 D02 p12 只对快速排序给出优于冒泡的平均复杂度；该段列出的是全部六种内部排序。改为询问第3章列出的内部排序，补充完整排序清单，并扩展 D02 p12 引文。",
+        "review_recommendation": "revise",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-1",
+          "2024-2025-2"
+        ],
+        "split": "tune",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "cross_semester"
+      },
+      "after": {
+        "course": [
+          "程序设计基础",
+          "数据结构"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "冒泡排序平均时间复杂度 O(n^2)",
+          "数据结构第3章列出的内部排序包括插入排序、冒泡排序、选择排序、快速排序、归并排序和堆排序"
+        ],
+        "expected_concepts": [
+          "冒泡排序",
+          "时间复杂度",
+          "插入排序",
+          "选择排序",
+          "快速排序",
+          "归并排序",
+          "堆排序"
+        ],
+        "expected_evidence": [
+          {
+            "course": "程序设计基础",
+            "doc_id": "D01",
+            "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 12,
+            "quote": "排序是把一组数据按某个关键字重新排列的过程。冒泡排序通过相邻元素比较交换逐步把较大元素移到末尾，其平均时间复杂度为 O(n^2)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 函数与算法初步",
+            "semester": "2024-2025-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 12,
+            "quote": "常见的内部排序包括插入排序、冒泡排序、选择排序、快速排序、归并排序和堆排序。快速排序平均时间复杂度为 O(n log n)，最坏情况下为 O(n^2)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 排序、查找与复杂度",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          }
+        ],
+        "human_verified": false,
+        "id": "q001",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-1",
+          "2024-2025-2"
+        ],
+        "notes": "跨学期：程序设计基础 → 数据结构",
+        "query": "程序设计基础课程中冒泡排序的平均时间复杂度是多少？数据结构课程第3章列出了哪些内部排序算法？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D01",
+          "D02"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "原题干称数据结构介绍了“更高效”的排序算法，但 D02 p12 只对快速排序给出优于冒泡的平均复杂度；该段列出的是全部六种内部排序。改为询问第3章列出的内部排序，补充完整排序清单，并扩展 D02 p12 引文。",
+        "review_recommendation": "leader_spotcheck_approved_2026_12_24",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-1",
+          "2024-2025-2"
+        ],
+        "split": "tune",
+        "status": "leader_spotcheck_approved_pending_freeze",
+        "type": "cross_semester",
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q001",
+          "split": "tune",
+          "decision_code": "A",
+          "decision": "通过",
+          "disposition_bucket": "agree_retain",
+          "decision_text": "保留当前修订后的题目、答案及证据；必须覆盖冒泡平均复杂度及六种内部排序，不恢复无证据的“更高效”。",
+          "implementation": "unchanged_retained"
+        },
+        "requires_human_reconfirmation": false
+      },
+      "qrels_before": "unchanged",
+      "qrels_after": "unchanged",
+      "human_verified": false,
+      "requires_reconfirmation": false
+    },
+    {
+      "query_id": "q003",
+      "decision_date": "2026-12-24",
+      "reason": "队长B待重新设计：降低与q010/q020重合；改为时间复杂度概念+DB优化器代价（跨semester necessary）。待确认。",
+      "before": {
+        "course": [
+          "数据结构",
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "二叉搜索树平衡时 O(log n)",
+          "B+ 树非叶节点存键和指针、叶子节点成有序链表，适合范围查询和排序"
+        ],
+        "expected_concepts": [
+          "二叉搜索树",
+          "B+ 树",
+          "索引",
+          "范围查询"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 2,
+            "para_index": 9,
+            "quote": "二叉搜索树要求左子树所有节点的关键字小于根节点，右子树所有节点的关键字大于根节点，因此在平衡时查找、插入、删除的平均时间复杂度为 O(log n)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第2章 树与二叉树",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 13,
+            "quote": "索引是帮助数据库快速定位数据的辅助结构，常见的索引实现包括 B 树、B+ 树和哈希索引。B+ 树的非叶子节点只存储键和指针，所有数据记录存储在叶子节点，叶子节点之间通过指针连接形成有序链表，因此适合范围查询和排序。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          }
+        ],
+        "human_verified": false,
+        "id": "q003",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "notes": "跨学期：数据结构 → 数据库索引",
+        "query": "数据结构中二叉搜索树在平衡时的查找复杂度是多少？数据库索引为什么更青睐 B+ 树这种结构？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02",
+          "D07"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "删除未被 D02 p9 支持的“退化时 O(n)”；退化证据属于 q009 的 D02 p10。",
+        "review_recommendation": "revise",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "cross_semester"
+      },
+      "after": {
+        "course": [
+          "数据库原理",
+          "程序设计基础"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "时间复杂度描述输入规模增长时运行时间的增长趋势。",
+          "常见量级有 O(1)、O(log n)、O(n)、O(n log n)、O(n^2)。",
+          "查询优化器根据统计信息估计不同执行计划的代价，并选择连接顺序与访问方式。"
+        ],
+        "expected_concepts": [
+          "时间复杂度",
+          "查询优化器",
+          "执行计划",
+          "代价"
+        ],
+        "expected_evidence": [
+          {
+            "doc_id": "D01",
+            "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+            "semester": "2024-2025-1",
+            "course": "程序设计基础",
+            "page": 3,
+            "para_index": 13,
+            "section": "第3章 函数与算法初步",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null,
+            "quote": "算法的时间复杂度描述输入规模增长时运行时间的增长趋势，常见量级有 O(1)、O(log n)、O(n)、O(n log n)、O(n^2)。"
+          },
+          {
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "semester": "2025-2026-1",
+            "course": "数据库原理",
+            "page": null,
+            "para_index": 15,
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_to": "D06",
+            "quote": "查询优化器根据统计信息估计不同执行计划的代价，选择连接顺序与访问方式。常见的优化手段包括合理使用索引、避免在索引列上使用函数、用 EXISTS 替代部分 IN 子查询以及减少不必要的排序。",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23"
+          }
+        ],
+        "human_verified": false,
+        "id": "q003",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-1",
+          "2025-2026-1"
+        ],
+        "notes": "2026-12-24重新设计草稿（替代原BST/B+题）：跨程序设计基础时间复杂度概念与数据库查询优化器代价估计；两者均必要，且资料没有直接断言两种“代价”是同一度量。保留tune/cross_semester及真实跨学期必要证据；与q020新题不重复。仍需队长再次确认。",
+        "query": "程序设计基础中，算法的时间复杂度描述什么、常见量级有哪些？数据库原理笔记第2版的查询优化器如何估计不同执行计划的代价，并据此选择什么？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D01",
+          "D07"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "项目总协调2026-12-24真实决策：q003待重新设计，保留tune/cross_semester，降低与测试集q010/q020的知识点及答案重合，使用真实跨学期必要证据，新题需再次确认。本行是AI草稿，不是人工确认。",
+        "review_recommendation": "pending_leader_reconfirmation",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-1",
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "leader_revision_draft_pending_reconfirmation",
+        "type": "cross_semester",
+        "requires_explicit_history": false,
+        "history_scope": null,
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q003",
+          "split": "tune",
+          "decision_code": "B",
+          "decision": "待重新设计",
+          "disposition_bucket": "pending_revision",
+          "decision_text": "保留 tune 与 cross_semester；降低与测试集 q010/q020 知识点及答案重合；必须有真实跨学期必要证据；新题需再次确认。",
+          "implementation": "redesigned_draft_pending_leader_reconfirmation"
+        },
+        "requires_human_reconfirmation": true
+      },
+      "qrels_before": [
+        {
+          "chunk_id": null,
+          "course": "数据结构",
+          "doc_id": "D02",
+          "evidence_quote": "二叉搜索树要求左子树所有节点的关键字小于根节点，右子树所有节点的关键字大于根节点，因此在平衡时查找、插入、删除的平均时间复杂度为 O(log n)。",
+          "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+          "necessary": true,
+          "page": 2,
+          "para_index": 9,
+          "query_id": "q003",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "第2章 树与二叉树",
+          "semester": "2024-2025-2",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D07",
+          "evidence_quote": "B+ 树的非叶子节点只存储键和指针，所有数据记录存储在叶子节点，叶子节点之间通过指针连接形成有序链表，因此适合范围查询和排序。",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "necessary": true,
+          "page": null,
+          "para_index": 13,
+          "query_id": "q003",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        }
+      ],
+      "qrels_after": [
+        {
+          "query_id": "q003",
+          "chunk_id": null,
+          "doc_id": "D01",
+          "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+          "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+          "semester": "2024-2025-1",
+          "course": "程序设计基础",
+          "page": 3,
+          "para_index": 13,
+          "section": "第3章 函数与算法初步",
+          "evidence_quote": "算法的时间复杂度描述输入规模增长时运行时间的增长趋势，常见量级有 O(1)、O(log n)、O(n)、O(n log n)、O(n^2)。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "v4_remediation_revision",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "query_id": "q003",
+          "chunk_id": null,
+          "doc_id": "D07",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "semester": "2025-2026-1",
+          "course": "数据库原理",
+          "page": null,
+          "para_index": 15,
+          "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+          "evidence_quote": "查询优化器根据统计信息估计不同执行计划的代价，选择连接顺序与访问方式。常见的优化手段包括合理使用索引、避免在索引列上使用函数、用 EXISTS 替代部分 IN 子查询以及减少不必要的排序。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "v4_remediation_revision",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        }
+      ],
+      "human_verified": false,
+      "requires_reconfirmation": true
+    },
+    {
+      "query_id": "q005",
+      "decision_date": "2026-12-24",
+      "reason": "metadata/review alignment",
+      "before": {
+        "course": [
+          "程序设计基础",
+          "数据结构"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "函数把可复用逻辑封装，通过参数接收输入并返回结果",
+          "栈常用于函数调用管理",
+          "栈只在一端插入删除，遵循后进先出原则"
+        ],
+        "expected_concepts": [
+          "函数封装",
+          "参数",
+          "返回结果",
+          "栈",
+          "函数调用",
+          "后进先出"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 1,
+            "para_index": 5,
+            "quote": "栈常用于表达式求值与函数调用管理，队列常用于广度优先搜索和任务调度。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第1章 线性表、栈与队列",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 1,
+            "para_index": 4,
+            "quote": "栈是只允许在一端插入和删除的线性表，遵循后进先出原则；队列允许在一端插入、在另一端删除，遵循先进先出原则。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第1章 线性表、栈与队列",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "程序设计基础",
+            "doc_id": "D01",
+            "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 11,
+            "quote": "函数把一段可复用的逻辑封装起来，通过参数接收输入并返回结果，合理划分函数可以降低程序复杂度。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 函数与算法初步",
+            "semester": "2024-2025-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          }
+        ],
+        "human_verified": false,
+        "id": "q005",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q005: D01 p11 grade 1→2（直接支持必要要点）"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-1",
+          "2024-2025-2"
+        ],
+        "notes": "跨学期：函数特性与栈的调用管理",
+        "query": "程序设计基础中的函数有哪些特点？它与数据结构中的栈有什么关联？数据结构对栈的操作原则是如何定义的？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D01",
+          "D02"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "队长确认：函数特征为首要答案要点，D01 p11 直接支持；其 grade 按评分定义由1调整为2。其余 q005 修订沿用 v2-candidate（AI辅助审核、human_verified=false）。",
+        "review_recommendation": "revise",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-1",
+          "2024-2025-2"
+        ],
+        "split": "test",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "cross_semester"
+      },
+      "after": {
+        "course": [
+          "程序设计基础",
+          "数据结构"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "函数把可复用逻辑封装，通过参数接收输入并返回结果",
+          "栈常用于函数调用管理",
+          "栈只在一端插入删除，遵循后进先出原则"
+        ],
+        "expected_concepts": [
+          "函数封装",
+          "参数",
+          "返回结果",
+          "栈",
+          "函数调用",
+          "后进先出"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 1,
+            "para_index": 5,
+            "quote": "栈常用于表达式求值与函数调用管理，队列常用于广度优先搜索和任务调度。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第1章 线性表、栈与队列",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 1,
+            "para_index": 4,
+            "quote": "栈是只允许在一端插入和删除的线性表，遵循后进先出原则；队列允许在一端插入、在另一端删除，遵循先进先出原则。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第1章 线性表、栈与队列",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "程序设计基础",
+            "doc_id": "D01",
+            "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 11,
+            "quote": "函数把一段可复用的逻辑封装起来，通过参数接收输入并返回结果，合理划分函数可以降低程序复杂度。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 函数与算法初步",
+            "semester": "2024-2025-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          }
+        ],
+        "human_verified": false,
+        "id": "q005",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q005: D01 p11 grade 1→2（直接支持必要要点）"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-1",
+          "2024-2025-2"
+        ],
+        "notes": "跨学期：函数特性与栈的调用管理",
+        "query": "程序设计基础中的函数有哪些特点？它与数据结构中的栈有什么关联？数据结构对栈的操作原则是如何定义的？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D01",
+          "D02"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "队长确认：函数特征为首要答案要点，D01 p11 直接支持；其 grade 按评分定义由1调整为2。其余 q005 修订沿用 v2-candidate（AI辅助审核、human_verified=false）。",
+        "review_recommendation": "leader_spotcheck_approved_2026_12_24",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-1",
+          "2024-2025-2"
+        ],
+        "split": "test",
+        "status": "leader_spotcheck_approved_pending_freeze",
+        "type": "cross_semester",
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q005",
+          "split": "test",
+          "decision_code": "A",
+          "decision": "通过",
+          "disposition_bucket": "agree_retain",
+          "decision_text": "保留现有函数与栈的跨学期知识题、标准答案及必要证据；无补充意见。",
+          "implementation": "unchanged_retained"
+        },
+        "requires_human_reconfirmation": false
+      },
+      "qrels_before": "unchanged",
+      "qrels_after": "unchanged",
+      "human_verified": false,
+      "requires_reconfirmation": false
+    },
+    {
+      "query_id": "q007",
+      "decision_date": "2026-12-24",
+      "reason": "队长B待重新设计：原D07单份足够回答；新题要求分别比较D02 p15与D07 p17原文并找共同点，两者不可替代。待确认。",
+      "before": {
+        "course": [
+          "程序设计基础",
+          "数据结构",
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "knowledge_relation_only",
+        "expected_answer_points": [
+          "程序设计基础的循环与数组是理解查询执行过程的基础",
+          "数据结构的树、排序与查找算法应用到索引结构和查询优化"
+        ],
+        "expected_concepts": [
+          "循环",
+          "数组",
+          "树",
+          "排序",
+          "查找",
+          "查询优化"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 17,
+            "quote": "程序设计基础中的循环与数组是理解数据库查询执行过程的基础；数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中。树形索引 B+ 树是对二叉树查找结构的一种工程化改进，这一点在数据结构课程的二叉搜索树章节中已有铺垫。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 5. 与其他课程的关联",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          },
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 1,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": false,
+            "page": 3,
+            "para_index": 15,
+            "quote": "排序与查找是程序设计基础课程中算法的延伸，也是数据库索引与查询优化的知识基础。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 排序、查找与复杂度",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          }
+        ],
+        "human_verified": false,
+        "id": "q007",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q007: 仅知识关联；非必要跨学期证据"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "跨学期：三门课知识脉络",
+        "query": "数据库原理笔记提到哪些先前课程的知识是数据库索引与查询优化的基础？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02",
+          "D07"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_note": "队长确认：D07 p17 已完整支持两个要点；D02 p15 necessary=false。本题保留跨学期知识关联，但不属于必须跨学期检索的成功样例。",
+        "review_recommendation": "keep",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-1",
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "cross_semester"
+      },
+      "after": {
+        "course": [
+          "数据库原理",
+          "数据结构"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "数据结构课件指出：排序与查找是程序设计基础课程中算法的延伸，也是数据库索引与查询优化的知识基础。",
+          "数据库原理笔记第2版指出：数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中；树形索引 B+ 树是对二叉树查找结构的工程化改进。",
+          "两者都认为数据结构中的排序、查找等知识是数据库索引与查询优化的基础。"
+        ],
+        "expected_concepts": [
+          "排序",
+          "查找",
+          "数据库索引",
+          "查询优化",
+          "课程关联"
+        ],
+        "expected_evidence": [
+          {
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "semester": "2024-2025-2",
+            "course": "数据结构",
+            "page": 3,
+            "para_index": 15,
+            "section": "第3章 排序、查找与复杂度",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null,
+            "quote": "排序与查找是程序设计基础课程中算法的延伸，也是数据库索引与查询优化的知识基础。"
+          },
+          {
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "semester": "2025-2026-1",
+            "course": "数据库原理",
+            "page": null,
+            "para_index": 17,
+            "section": "数据库原理笔记（第2版） > 5. 与其他课程的关联",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_to": "D06",
+            "quote": "程序设计基础中的循环与数组是理解数据库查询执行过程的基础；数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中。树形索引 B+ 树是对二叉树查找结构的一种工程化改进，这一点在数据结构课程的二叉搜索树章节中已有铺垫。",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23"
+          }
+        ],
+        "human_verified": false,
+        "id": "q007",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q007: 仅知识关联；非必要跨学期证据"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "notes": "2026-12-24重新设计草稿：原q007仅D07 p17即可完整回答，D02是非必要补充，故不能充当跨学期必要证据。新题要求分别比较两个学期的原文表述并找共同点，D02 p15与D07 p17各自不可替代。仍需队长再次确认。",
+        "query": "数据结构课件和数据库原理笔记第2版都谈到了排序、查找与数据库索引／查询优化的关系。请分别概述两者的原文表述，并指出它们共同强调了什么？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02",
+          "D07"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "项目总协调2026-12-24真实决策：q007待重新设计，必须两个学期各自提供不可替代答案要点；不能靠增加D02引用制造跨学期必要性。本行是新题AI草稿，未见人工确认结论。",
+        "review_recommendation": "pending_leader_reconfirmation",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "leader_revision_draft_pending_reconfirmation",
+        "type": "cross_semester",
+        "requires_explicit_history": false,
+        "history_scope": null,
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q007",
+          "split": "tune",
+          "decision_code": "B",
+          "decision": "待重新设计",
+          "disposition_bucket": "pending_revision",
+          "decision_text": "新题必须真的需要两个学期各自不可替代的答案要点；不得靠给原题增加 D02 引用制造必要性；保留 tune/cross_semester；需再次确认。",
+          "implementation": "redesigned_draft_pending_leader_reconfirmation"
+        },
+        "requires_human_reconfirmation": true
+      },
+      "qrels_before": [
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D07",
+          "evidence_quote": "程序设计基础中的循环与数组是理解数据库查询执行过程的基础；数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中。",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "necessary": true,
+          "page": null,
+          "para_index": 17,
+          "query_id": "q007",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第2版） > 5. 与其他课程的关联",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        },
+        {
+          "chunk_id": null,
+          "course": "数据结构",
+          "doc_id": "D02",
+          "evidence_quote": "排序与查找是程序设计基础课程中算法的延伸，也是数据库索引与查询优化的知识基础。",
+          "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+          "grade": 1,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+          "necessary": false,
+          "page": 3,
+          "para_index": 15,
+          "query_id": "q007",
+          "review_action": "necessary_marked_false",
+          "review_method": "ai_assisted",
+          "review_note": "非必要补充证据；D07 p17 已支持两个要点。",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "第3章 排序、查找与复杂度",
+          "semester": "2024-2025-2",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        }
+      ],
+      "qrels_after": [
+        {
+          "query_id": "q007",
+          "chunk_id": null,
+          "doc_id": "D02",
+          "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+          "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+          "semester": "2024-2025-2",
+          "course": "数据结构",
+          "page": 3,
+          "para_index": 15,
+          "section": "第3章 排序、查找与复杂度",
+          "evidence_quote": "排序与查找是程序设计基础课程中算法的延伸，也是数据库索引与查询优化的知识基础。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "v4_remediation_revision",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "query_id": "q007",
+          "chunk_id": null,
+          "doc_id": "D07",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "semester": "2025-2026-1",
+          "course": "数据库原理",
+          "page": null,
+          "para_index": 17,
+          "section": "数据库原理笔记（第2版） > 5. 与其他课程的关联",
+          "evidence_quote": "程序设计基础中的循环与数组是理解数据库查询执行过程的基础；数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中。树形索引 B+ 树是对二叉树查找结构的一种工程化改进，这一点在数据结构课程的二叉搜索树章节中已有铺垫。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "v4_remediation_revision",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        }
+      ],
+      "human_verified": false,
+      "requires_reconfirmation": true
+    },
+    {
+      "query_id": "q010",
+      "decision_date": "2026-12-24",
+      "reason": "队长A附评分细化：答案要点解释有序叶链表→范围查询/排序关系；加评分要求；原qrels不变。",
+      "before": {
+        "course": [
+          "数据结构",
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "二叉搜索树退化为链表时，查找时间复杂度退化为 O(n)",
+          "B+ 树非叶子节点只存储键和指针，所有数据记录存储在叶子节点，叶子节点通过指针连接形成有序链表",
+          "B+ 树适合范围查询和排序"
+        ],
+        "expected_concepts": [
+          "二叉搜索树",
+          "B+ 树",
+          "时间复杂度",
+          "有序链表",
+          "范围查询"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 2,
+            "para_index": 10,
+            "quote": "当二叉搜索树退化为链表时，查找时间复杂度会退化为 O(n)，因此后续课程会引入平衡树与 B+ 树。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第2章 树与二叉树",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 13,
+            "quote": "索引是帮助数据库快速定位数据的辅助结构，常见的索引实现包括 B 树、B+ 树和哈希索引。B+ 树的非叶子节点只存储键和指针，所有数据记录存储在叶子节点，叶子节点之间通过指针连接形成有序链表，因此适合范围查询和排序。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          }
+        ],
+        "human_verified": false,
+        "id": "q010",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q010: 补充真正需要 D07 p13 的结构/应用要点"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "notes": "跨学期：退化问题与 B+ 树结构、适用范围；不能仅凭 D02 p10 完成全部要点",
+        "query": "数据结构中二叉搜索树退化为链表后查找复杂度会怎样？数据库课程中的 B+ 树有哪些结构特征，为什么适合范围查询和排序？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02",
+          "D07"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "队长要求：原答案可由 D02 p10 单独完成，修订题干与答案要点，明确要求数据库课程 D07 p13 的 B+ 树结构及范围查询/排序依据。",
+        "review_recommendation": "leader_revised",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "split": "test",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "cross_semester"
+      },
+      "after": {
+        "course": [
+          "数据结构",
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "二叉搜索树退化为链表时，查找时间复杂度退化为 O(n)。",
+          "B+ 树的非叶子节点只存储键和指针，所有数据记录存储在叶子节点。",
+          "B+ 树的叶子节点通过指针连接形成有序链表，这种结构使其能够进行范围查询与排序。"
+        ],
+        "expected_concepts": [
+          "二叉搜索树",
+          "B+ 树",
+          "时间复杂度",
+          "有序链表",
+          "范围查询"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 2,
+            "para_index": 10,
+            "quote": "当二叉搜索树退化为链表时，查找时间复杂度会退化为 O(n)，因此后续课程会引入平衡树与 B+ 树。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第2章 树与二叉树",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 13,
+            "quote": "索引是帮助数据库快速定位数据的辅助结构，常见的索引实现包括 B 树、B+ 树和哈希索引。B+ 树的非叶子节点只存储键和指针，所有数据记录存储在叶子节点，叶子节点之间通过指针连接形成有序链表，因此适合范围查询和排序。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          }
+        ],
+        "human_verified": false,
+        "id": "q010",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q010: 补充真正需要 D07 p13 的结构/应用要点"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "notes": "2026-12-24落实队长评分细化；原题与原证据保留。",
+        "query": "数据结构中二叉搜索树退化为链表后查找复杂度会怎样？数据库课程中的 B+ 树有哪些结构特征，为什么适合范围查询和排序？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02",
+          "D07"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "项目总协调2026-12-24真实决策：q010通过但评分须要求解释B+树有序叶节点链表与范围查询/排序关系，不得只断言。本版细化答案要点/评分说明，题干未改。",
+        "review_recommendation": "leader_approved_with_scoring_refinement_implemented",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "split": "test",
+        "status": "leader_spotcheck_approved_with_required_scoring_note",
+        "type": "cross_semester",
+        "grading_requirements": [
+          "评分必须要求回答解释有序叶节点链表与范围查询/排序之间的关系（至少说明可由叶链有序扫描/顺序访问），不得只断言“B+ 树适合范围查询和排序”。"
+        ],
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q010",
+          "split": "test",
+          "decision_code": "A",
+          "decision": "通过，附评分细化",
+          "disposition_bucket": "agree_retain",
+          "decision_text": "保留现有题目及证据；评分必须要求解释 B+ 树有序叶节点链表与范围查询、排序之间的关系，而不是仅断言适合。",
+          "implementation": "expected_answer_points_and_grading_requirement_clarified"
+        },
+        "requires_human_reconfirmation": false
+      },
+      "qrels_before": "unchanged",
+      "qrels_after": "unchanged",
+      "human_verified": false,
+      "requires_reconfirmation": false
+    },
+    {
+      "query_id": "q011",
+      "decision_date": "2026-12-24",
+      "reason": "队长B待重新设计：删除原文未支持二分查找→数据库索引关系；改为哈希表定位方式+实际列出的索引实现，减少与q025重合。待确认。",
+      "before": {
+        "course": [
+          "数据结构",
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "二分查找对有序表时间复杂度 O(log n)",
+          "查询优化器根据统计信息选择执行计划，合理使用索引"
+        ],
+        "expected_concepts": [
+          "二分查找",
+          "索引",
+          "查询优化"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 14,
+            "quote": "顺序查找的时间复杂度为 O(n)，对有序表的二分查找时间复杂度为 O(log n)。哈希表通过哈希函数把关键字映射到存储位置，平均查找复杂度接近 O(1)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 排序、查找与复杂度",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 15,
+            "quote": "查询优化器根据统计信息估计不同执行计划的代价，选择连接顺序与访问方式。常见的优化手段包括合理使用索引、避免在索引列上使用函数、用 EXISTS 替代部分 IN 子查询以及减少不必要的排序。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 17,
+            "quote": "程序设计基础中的循环与数组是理解数据库查询执行过程的基础；数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中。树形索引 B+ 树是对二叉树查找结构的一种工程化改进，这一点在数据结构课程的二叉搜索树章节中已有铺垫。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 5. 与其他课程的关联",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          }
+        ],
+        "human_verified": false,
+        "id": "q011",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q011: 按 D07 原文纠正 p17 描述；qrel 不变"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "notes": "跨学期：有序查找 → 索引优化",
+        "query": "数据结构课程中的二分查找与数据库笔记第2版讲到的索引查询优化之间有什么联系？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02",
+          "D07"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "D07 p15 扩为完整段并新增 D07 p17；D07 p17 原文主题是程序设计基础/数据结构与数据库课程的关联，联合索引最左前缀与覆盖索引在 D07 p14，报告不得把两者混写。",
+        "review_recommendation": "revise",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "cross_semester"
+      },
+      "after": {
+        "course": [
+          "数据库原理",
+          "数据结构"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "哈希表通过哈希函数把关键字映射到存储位置。",
+          "数据库原理笔记列出的常见索引实现包括 B 树、B+ 树和哈希索引。"
+        ],
+        "expected_concepts": [
+          "哈希表",
+          "哈希函数",
+          "常见索引",
+          "哈希索引"
+        ],
+        "expected_evidence": [
+          {
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "semester": "2024-2025-2",
+            "course": "数据结构",
+            "page": 3,
+            "para_index": 14,
+            "section": "第3章 排序、查找与复杂度",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null,
+            "quote": "顺序查找的时间复杂度为 O(n)，对有序表的二分查找时间复杂度为 O(log n)。哈希表通过哈希函数把关键字映射到存储位置，平均查找复杂度接近 O(1)。"
+          },
+          {
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "semester": "2025-2026-1",
+            "course": "数据库原理",
+            "page": null,
+            "para_index": 13,
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_to": "D06",
+            "quote": "索引是帮助数据库快速定位数据的辅助结构，常见的索引实现包括 B 树、B+ 树和哈希索引。B+ 树的非叶子节点只存储键和指针，所有数据记录存储在叶子节点，叶子节点之间通过指针连接形成有序链表，因此适合范围查询和排序。",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23"
+          }
+        ],
+        "human_verified": false,
+        "id": "q011",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q011: 按 D07 原文纠正 p17 描述；qrel 不变"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "notes": "2026-12-24重新设计草稿：移除原文未明确支持的“二分查找→数据库索引实现”关系，改问哈希表定位方式与D07明确列出的索引实现。本版证据只列D02 p14与D07 p13；未宣称数据库哈希索引的内部实现或复杂度等于哈希表；仍需队长再次确认。",
+        "query": "数据结构课件如何说明哈希表定位数据的方式？数据库原理笔记第2版列出的常见索引实现包含哪些类型，其中是否包括哈希索引？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02",
+          "D07"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "项目总协调2026-12-24真实决策：q011待重新设计，知识关联必须真实，降低与测试集q025的重合，不得强行建立原文未明确支持的二分查找与数据库索引实现关系。本行是新题AI草稿，未见人工确认结论。",
+        "review_recommendation": "pending_leader_reconfirmation",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "leader_revision_draft_pending_reconfirmation",
+        "type": "cross_semester",
+        "requires_explicit_history": false,
+        "history_scope": null,
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q011",
+          "split": "tune",
+          "decision_code": "B",
+          "decision": "待重新设计",
+          "disposition_bucket": "pending_revision",
+          "decision_text": "知识关联必须真实，降低与 q025 重合；不得强建原文未支持的二分查找—数据库索引实现关系；保留 tune/cross_semester；需再次确认。",
+          "implementation": "redesigned_draft_pending_leader_reconfirmation"
+        },
+        "requires_human_reconfirmation": true
+      },
+      "qrels_before": [
+        {
+          "chunk_id": null,
+          "course": "数据结构",
+          "doc_id": "D02",
+          "evidence_quote": "顺序查找的时间复杂度为 O(n)，对有序表的二分查找时间复杂度为 O(log n)。",
+          "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+          "necessary": true,
+          "page": 3,
+          "para_index": 14,
+          "query_id": "q011",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "第3章 排序、查找与复杂度",
+          "semester": "2024-2025-2",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D07",
+          "evidence_quote": "查询优化器根据统计信息估计不同执行计划的代价，选择连接顺序与访问方式。常见的优化手段包括合理使用索引、避免在索引列上使用函数、用 EXISTS 替代部分 IN 子查询以及减少不必要的排序。",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "necessary": true,
+          "page": null,
+          "para_index": 15,
+          "query_id": "q011",
+          "review_action": "quote_extended",
+          "review_method": "ai_assisted",
+          "review_note": "扩展为完整段落，覆盖索引等优化手段。",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        },
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D07",
+          "evidence_quote": "程序设计基础中的循环与数组是理解数据库查询执行过程的基础；数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中。树形索引 B+ 树是对二叉树查找结构的一种工程化改进，这一点在数据结构课程的二叉搜索树章节中已有铺垫。",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "necessary": true,
+          "page": null,
+          "para_index": 17,
+          "query_id": "q011",
+          "review_action": "added",
+          "review_method": "ai_assisted",
+          "review_note": "补入“树/排序/查找→索引与查询优化”的连接句。",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第2版） > 5. 与其他课程的关联",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        }
+      ],
+      "qrels_after": [
+        {
+          "query_id": "q011",
+          "chunk_id": null,
+          "doc_id": "D02",
+          "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+          "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+          "semester": "2024-2025-2",
+          "course": "数据结构",
+          "page": 3,
+          "para_index": 14,
+          "section": "第3章 排序、查找与复杂度",
+          "evidence_quote": "顺序查找的时间复杂度为 O(n)，对有序表的二分查找时间复杂度为 O(log n)。哈希表通过哈希函数把关键字映射到存储位置，平均查找复杂度接近 O(1)。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "v4_remediation_revision",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "query_id": "q011",
+          "chunk_id": null,
+          "doc_id": "D07",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "semester": "2025-2026-1",
+          "course": "数据库原理",
+          "page": null,
+          "para_index": 13,
+          "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+          "evidence_quote": "索引是帮助数据库快速定位数据的辅助结构，常见的索引实现包括 B 树、B+ 树和哈希索引。B+ 树的非叶子节点只存储键和指针，所有数据记录存储在叶子节点，叶子节点之间通过指针连接形成有序链表，因此适合范围查询和排序。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "v4_remediation_revision",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        }
+      ],
+      "human_verified": false,
+      "requires_reconfirmation": true
+    },
+    {
+      "query_id": "q012",
+      "decision_date": "2026-12-24",
+      "reason": "metadata/review alignment",
+      "before": {
+        "course": [
+          "程序设计基础"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "冒泡排序通过相邻元素交换逐步把较大元素移到末尾，平均时间复杂度 O(n^2)",
+          "TXT 笔记与 PDF 讲义对冒泡排序的基本过程与平均复杂度描述一致"
+        ],
+        "expected_concepts": [
+          "冒泡排序",
+          "时间复杂度",
+          "排序"
+        ],
+        "expected_evidence": [
+          {
+            "course": "程序设计基础",
+            "doc_id": "D09",
+            "file_name": "2024-2025-1_程序设计基础_笔记_01.txt",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-NOTES-01",
+            "necessary": true,
+            "page": null,
+            "para_index": 4,
+            "quote": "函数把可复用的逻辑封装起来，通过参数接收输入并返回结果，合理划分函数可以降低程序复杂度。\n排序是把一组数据按某个关键字重新排列的过程。冒泡排序通过相邻元素比较交换逐步把较大元素移到末尾，平均时间复杂度为 O(n^2)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第2章 函数与数组",
+            "semester": "2024-2025-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "程序设计基础",
+            "doc_id": "D01",
+            "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 12,
+            "quote": "排序是把一组数据按某个关键字重新排列的过程。冒泡排序通过相邻元素比较交换逐步把较大元素移到末尾，其平均时间复杂度为 O(n^2)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 函数与算法初步",
+            "semester": "2024-2025-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          }
+        ],
+        "human_verified": false,
+        "id": "q012",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q012: multi_hop 分类确认"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-1"
+        ],
+        "notes": "同学期同概念在 TXT 与 PDF 复现（multi_hop 对比）",
+        "query": "程序设计基础笔记（TXT）与 PDF 讲义中都讲了冒泡排序，二者对冒泡排序的描述是否一致？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D01",
+          "D09"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_note": "队长确认：q012 为同学期（2024-2025-1）跨资料对比，主类别 multi_hop；不列入必须跨学期证据检索题。",
+        "review_recommendation": "revise",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-1"
+        ],
+        "split": "tune",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "multi_hop"
+      },
+      "after": {
+        "course": [
+          "程序设计基础"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "冒泡排序通过相邻元素交换逐步把较大元素移到末尾，平均时间复杂度 O(n^2)",
+          "TXT 笔记与 PDF 讲义对冒泡排序的基本过程与平均复杂度描述一致"
+        ],
+        "expected_concepts": [
+          "冒泡排序",
+          "时间复杂度",
+          "排序"
+        ],
+        "expected_evidence": [
+          {
+            "course": "程序设计基础",
+            "doc_id": "D09",
+            "file_name": "2024-2025-1_程序设计基础_笔记_01.txt",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-NOTES-01",
+            "necessary": true,
+            "page": null,
+            "para_index": 4,
+            "quote": "函数把可复用的逻辑封装起来，通过参数接收输入并返回结果，合理划分函数可以降低程序复杂度。\n排序是把一组数据按某个关键字重新排列的过程。冒泡排序通过相邻元素比较交换逐步把较大元素移到末尾，平均时间复杂度为 O(n^2)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第2章 函数与数组",
+            "semester": "2024-2025-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "程序设计基础",
+            "doc_id": "D01",
+            "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 12,
+            "quote": "排序是把一组数据按某个关键字重新排列的过程。冒泡排序通过相邻元素比较交换逐步把较大元素移到末尾，其平均时间复杂度为 O(n^2)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 函数与算法初步",
+            "semester": "2024-2025-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          }
+        ],
+        "human_verified": false,
+        "id": "q012",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q012: multi_hop 分类确认"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-1"
+        ],
+        "notes": "同学期同概念在 TXT 与 PDF 复现（multi_hop 对比）",
+        "query": "程序设计基础笔记（TXT）与 PDF 讲义中都讲了冒泡排序，二者对冒泡排序的描述是否一致？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D01",
+          "D09"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_note": "队长确认：q012 为同学期（2024-2025-1）跨资料对比，主类别 multi_hop；不列入必须跨学期证据检索题。",
+        "review_recommendation": "leader_spotcheck_approved_2026_12_24",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-1"
+        ],
+        "split": "tune",
+        "status": "leader_spotcheck_approved_pending_freeze",
+        "type": "multi_hop",
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q012",
+          "split": "tune",
+          "decision_code": "A",
+          "decision": "通过",
+          "disposition_bucket": "agree_retain",
+          "decision_text": "保留同学期 D01 PDF 与 D09 TXT 的冒泡排序对比和 multi_hop；必须两份证据，不能只看一份，且不统计为跨学期检索。",
+          "implementation": "retained_retention_requirements_recorded"
+        },
+        "requires_human_reconfirmation": false
+      },
+      "qrels_before": "unchanged",
+      "qrels_after": "unchanged",
+      "human_verified": false,
+      "requires_reconfirmation": false
+    },
+    {
+      "query_id": "q013",
+      "decision_date": "2026-12-24",
+      "reason": "队长A同意修订方向：按确认方向补齐循环作用/数组存储/SQL子句，D01相应成为必要证据。请复核实际落实。",
+      "before": {
+        "course": [
+          "程序设计基础",
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "程序设计基础的循环与数组是理解数据库查询执行过程的基础",
+          "SQL 是关系数据库的标准查询语言，常用查询由 SELECT、FROM、WHERE、GROUP BY、ORDER BY 等子句组成"
+        ],
+        "expected_concepts": [
+          "SQL",
+          "循环",
+          "数组",
+          "查询执行"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 17,
+            "quote": "程序设计基础中的循环与数组是理解数据库查询执行过程的基础；数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中。树形索引 B+ 树是对二叉树查找结构的一种工程化改进，这一点在数据结构课程的二叉搜索树章节中已有铺垫。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 5. 与其他课程的关联",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          },
+          {
+            "course": "程序设计基础",
+            "doc_id": "D01",
+            "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+            "necessary": true,
+            "page": 2,
+            "para_index": 9,
+            "quote": "数组是一组连续存储的同类型元素，下标通常从 0 开始，越界访问会导致未定义行为。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第2章 控制结构",
+            "semester": "2024-2025-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "程序设计基础",
+            "doc_id": "D01",
+            "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+            "necessary": true,
+            "page": 2,
+            "para_index": 8,
+            "quote": "if 语句根据条件选择执行分支，while 与 for 循环用于重复执行一段代码，循环必须设置合理的终止条件。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第2章 控制结构",
+            "semester": "2024-2025-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 4,
+            "quote": "SQL 是关系数据库的标准查询语言，主要包括数据定义（DDL）、数据操纵（DML）和数据控制（DCL）。常用的查询语句由 SELECT、FROM、WHERE、GROUP BY、ORDER BY 等子句组成。现代关系数据库还支持窗口函数和公用表表达式。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 1. 关系模型与 SQL",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          }
+        ],
+        "human_verified": false,
+        "id": "q013",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q013: qrel 覆盖循环/数组/SQL/课程关联，保持"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-1",
+          "2025-2026-1"
+        ],
+        "notes": "跨学期：程序设计基础 → 数据库",
+        "query": "数据库原理 SQL 查询与程序设计基础中的循环、数组有什么关系？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D01",
+          "D07"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "队长复核：qrels 中 D01 p8 覆盖循环、D01 p9 覆盖数组、D07 p4 覆盖 SQL 子句、D07 p17 覆盖数据库与程序设计/数据结构课程关联；四项均有直接证据，无需增补。",
+        "review_recommendation": "revise",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-1",
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "cross_semester"
+      },
+      "after": {
+        "course": [
+          "程序设计基础",
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "required_evidence",
+        "expected_answer_points": [
+          "while 与 for 循环用于重复执行一段代码，循环需要设置合理的终止条件。",
+          "数组是一组连续存储的同类型元素。",
+          "循环与数组是理解数据库查询执行过程的基础。",
+          "SQL 常用查询包括 SELECT、FROM、WHERE、GROUP BY、ORDER BY 等子句。"
+        ],
+        "expected_concepts": [
+          "while",
+          "for",
+          "数组",
+          "查询执行",
+          "SQL"
+        ],
+        "expected_evidence": [
+          {
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "semester": "2025-2026-1",
+            "course": "数据库原理",
+            "page": null,
+            "para_index": 17,
+            "section": "数据库原理笔记（第2版） > 5. 与其他课程的关联",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_to": "D06",
+            "quote": "程序设计基础中的循环与数组是理解数据库查询执行过程的基础；数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中。",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23"
+          },
+          {
+            "doc_id": "D01",
+            "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+            "semester": "2024-2025-1",
+            "course": "程序设计基础",
+            "page": 2,
+            "para_index": 9,
+            "section": "第2章 控制结构",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null,
+            "quote": "数组是一组连续存储的同类型元素，下标通常从 0 开始，越界访问会导致未定义行为。"
+          },
+          {
+            "doc_id": "D01",
+            "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+            "semester": "2024-2025-1",
+            "course": "程序设计基础",
+            "page": 2,
+            "para_index": 8,
+            "section": "第2章 控制结构",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null,
+            "quote": "if 语句根据条件选择执行分支，while 与 for 循环用于重复执行一段代码，循环必须设置合理的终止条件。"
+          },
+          {
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "semester": "2025-2026-1",
+            "course": "数据库原理",
+            "page": null,
+            "para_index": 4,
+            "section": "数据库原理笔记（第2版） > 1. 关系模型与 SQL",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_to": "D06",
+            "quote": "SQL 是关系数据库的标准查询语言，主要包括数据定义（DDL）、数据操纵（DML）和数据控制（DCL）。常用的查询语句由 SELECT、FROM、WHERE、GROUP BY、ORDER BY 等子句组成。现代关系数据库还支持窗口函数和公用表表达式。",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23"
+          }
+        ],
+        "human_verified": false,
+        "id": "q013",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q013: qrel 覆盖循环/数组/SQL/课程关联，保持"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-1",
+          "2025-2026-1"
+        ],
+        "notes": "2026-12-24按队长确认方向落实（非新题）：补齐循环作用/数组存储特征/SQL子句；D01 p8,p9 与 D07 p17,p4 均直接支撑各自答案要点。未实质偏离已确认方向；实际落实结果列入复核材料。",
+        "query": "程序设计基础中的 while、for 循环有什么作用，数组具有什么存储特征？数据库原理笔记指出这些知识与查询执行有什么联系？SQL 常用查询包含哪些子句？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D01",
+          "D07"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "项目总协调2026-12-24真实决策：q013同意修订方向待落实。本版按确认方向实现，D01不再是仅为制造跨学期的补充证据，而是回答循环作用/数组特征所必需；仍不标human_verified=true。",
+        "review_recommendation": "leader_direction_implemented_pending_review",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-1",
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "leader_direction_implemented_pending_human_review",
+        "type": "cross_semester",
+        "requires_explicit_history": false,
+        "history_scope": null,
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q013",
+          "split": "tune",
+          "decision_code": "A",
+          "decision": "同意修订方向，待落实",
+          "disposition_bucket": "pending_revision",
+          "decision_text": "按建议方向补充循环作用、数组存储、SQL 子句及循环/数组与查询执行联系；核验原原文/等价证据/必要性；实质偏离需再次确认。",
+          "implementation": "revised_from_approved_direction_pending_review"
+        },
+        "requires_human_reconfirmation": true
+      },
+      "qrels_before": [
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D07",
+          "evidence_quote": "程序设计基础中的循环与数组是理解数据库查询执行过程的基础；数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中。",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "necessary": true,
+          "page": null,
+          "para_index": 17,
+          "query_id": "q013",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第2版） > 5. 与其他课程的关联",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        },
+        {
+          "chunk_id": null,
+          "course": "程序设计基础",
+          "doc_id": "D01",
+          "evidence_quote": "数组是一组连续存储的同类型元素，下标通常从 0 开始，越界访问会导致未定义行为。",
+          "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+          "necessary": true,
+          "page": 2,
+          "para_index": 9,
+          "query_id": "q013",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "第2章 控制结构",
+          "semester": "2024-2025-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "chunk_id": null,
+          "course": "程序设计基础",
+          "doc_id": "D01",
+          "evidence_quote": "if 语句根据条件选择执行分支，while 与 for 循环用于重复执行一段代码，循环必须设置合理的终止条件。",
+          "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+          "necessary": true,
+          "page": 2,
+          "para_index": 8,
+          "query_id": "q013",
+          "review_action": "added",
+          "review_method": "ai_assisted",
+          "review_note": "以完整循环句替换过于宽泛的 p7。",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "第2章 控制结构",
+          "semester": "2024-2025-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D07",
+          "evidence_quote": "SQL 是关系数据库的标准查询语言，主要包括数据定义（DDL）、数据操纵（DML）和数据控制（DCL）。常用的查询语句由 SELECT、FROM、WHERE、GROUP BY、ORDER BY 等子句组成。现代关系数据库还支持窗口函数和公用表表达式。",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "necessary": true,
+          "page": null,
+          "para_index": 4,
+          "query_id": "q013",
+          "review_action": "added",
+          "review_method": "ai_assisted",
+          "review_note": "以 D07 p4 替换未确认版本 D06 p4。",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第2版） > 1. 关系模型与 SQL",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        }
+      ],
+      "qrels_after": [
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D07",
+          "evidence_quote": "程序设计基础中的循环与数组是理解数据库查询执行过程的基础；数据结构中的树、排序与查找算法会直接应用到索引结构和查询优化中。",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "necessary": true,
+          "page": null,
+          "para_index": 17,
+          "query_id": "q013",
+          "review_action": "v4_revision_answer_points_use_existing_evidence",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-24",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第2版） > 5. 与其他课程的关联",
+          "semester": "2025-2026-1",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        },
+        {
+          "chunk_id": null,
+          "course": "程序设计基础",
+          "doc_id": "D01",
+          "evidence_quote": "数组是一组连续存储的同类型元素，下标通常从 0 开始，越界访问会导致未定义行为。",
+          "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+          "necessary": true,
+          "page": 2,
+          "para_index": 9,
+          "query_id": "q013",
+          "review_action": "v4_revision_answer_points_use_existing_evidence",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-24",
+          "reviewer_type": "ai",
+          "section": "第2章 控制结构",
+          "semester": "2024-2025-1",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "chunk_id": null,
+          "course": "程序设计基础",
+          "doc_id": "D01",
+          "evidence_quote": "if 语句根据条件选择执行分支，while 与 for 循环用于重复执行一段代码，循环必须设置合理的终止条件。",
+          "file_name": "2024-2025-1_程序设计基础_讲义_01.pdf",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-PROG-FOUND-2024-2025-1-LECTURE-01",
+          "necessary": true,
+          "page": 2,
+          "para_index": 8,
+          "query_id": "q013",
+          "review_action": "v4_revision_answer_points_use_existing_evidence",
+          "review_method": "ai_assisted",
+          "review_note": "以完整循环句替换过于宽泛的 p7。",
+          "reviewed_on": "2026-12-24",
+          "reviewer_type": "ai",
+          "section": "第2章 控制结构",
+          "semester": "2024-2025-1",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D07",
+          "evidence_quote": "SQL 是关系数据库的标准查询语言，主要包括数据定义（DDL）、数据操纵（DML）和数据控制（DCL）。常用的查询语句由 SELECT、FROM、WHERE、GROUP BY、ORDER BY 等子句组成。现代关系数据库还支持窗口函数和公用表表达式。",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "necessary": true,
+          "page": null,
+          "para_index": 4,
+          "query_id": "q013",
+          "review_action": "v4_revision_answer_points_use_existing_evidence",
+          "review_method": "ai_assisted",
+          "review_note": "以 D07 p4 替换未确认版本 D06 p4。",
+          "reviewed_on": "2026-12-24",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第2版） > 1. 关系模型与 SQL",
+          "semester": "2025-2026-1",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        }
+      ],
+      "human_verified": false,
+      "requires_reconfirmation": true
+    },
+    {
+      "query_id": "q014",
+      "decision_date": "2026-12-24",
+      "reason": "队长A有条件通过：保留历史范围；实际运行时version_ids待v4真实映射补齐；阶段八 Agent 历史能力未实现前不宣称公平对照。",
+      "before": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "第1版介绍 B 树/B+ 树/哈希索引及索引的利弊",
+          "第2版扩展 B+ 树结构、联合索引最左前缀、覆盖索引、查询优化器"
+        ],
+        "expected_concepts": [
+          "索引",
+          "B+ 树",
+          "覆盖索引",
+          "最左前缀"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据库原理",
+            "doc_id": "D06",
+            "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+            "necessary": true,
+            "page": null,
+            "para_index": 13,
+            "quote": "索引是帮助数据库快速定位数据的辅助结构，常见的索引实现包括 B 树、B+ 树和哈希索引。在经常出现在查询条件中的列上建立索引可以加快查询，但会降低写入速度并占用额外存储空间。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第1版） > 4. 索引初步",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v1",
+            "version_relation": "confirmed_prior_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D07"
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 14,
+            "quote": "在经常出现在查询条件中的列上建立索引可以加快查询，但会降低写入速度并占用额外存储空间。联合索引遵循最左前缀匹配原则；覆盖索引可以直接从索引返回查询所需列，避免回表查询。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 13,
+            "quote": "索引是帮助数据库快速定位数据的辅助结构，常见的索引实现包括 B 树、B+ 树和哈希索引。B+ 树的非叶子节点只存储键和指针，所有数据记录存储在叶子节点，叶子节点之间通过指针连接形成有序链表，因此适合范围查询和排序。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 15,
+            "quote": "查询优化器根据统计信息估计不同执行计划的代价，选择连接顺序与访问方式。常见的优化手段包括合理使用索引、避免在索引列上使用函数、用 EXISTS 替代部分 IN 子查询以及减少不必要的排序。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          }
+        ],
+        "history_scope": {
+          "file_ids": [
+            "D06",
+            "D07"
+          ],
+          "include_history": true,
+          "note": "仅本历史版本对比题显式启用；运行时version_ids由真实v3映射给出。"
+        },
+        "human_verified": false,
+        "id": "q014",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q014: D06/D07 确认为先后版本；仅该题显式历史检索"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "队长确认 D06(v1)→D07(v2) 为合成资料设计中的先后版本；需显式历史检索范围",
+        "query": "数据库原理笔记第1版与第2版在索引章节分别讲了什么？第2版新增了哪些内容？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D06",
+          "D07"
+        ],
+        "requires_explicit_history": true,
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_note": "确认依据：sample-data/generate_samples.py 中 MD_NOTES_V1/MD_NOTES_V2 为同课程先后版本，D07 标题“第2版”、章节“第2版扩展”，注明在 v1 基础上增加隔离级别/B+结构/联合与覆盖索引/查询优化；docs_manifest 同 version_family_id。q014 保留，需显式 include_history=true 与 D06/D07 运行时 version_ids，不得扩成全局默认历史检索。",
+        "review_recommendation": "leader_confirmed_version_relation",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "multi_hop"
+      },
+      "after": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "第1版介绍 B 树/B+ 树/哈希索引及索引的利弊",
+          "第2版扩展 B+ 树结构、联合索引最左前缀、覆盖索引、查询优化器"
+        ],
+        "expected_concepts": [
+          "索引",
+          "B+ 树",
+          "覆盖索引",
+          "最左前缀"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据库原理",
+            "doc_id": "D06",
+            "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+            "necessary": true,
+            "page": null,
+            "para_index": 13,
+            "quote": "索引是帮助数据库快速定位数据的辅助结构，常见的索引实现包括 B 树、B+ 树和哈希索引。在经常出现在查询条件中的列上建立索引可以加快查询，但会降低写入速度并占用额外存储空间。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第1版） > 4. 索引初步",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v1",
+            "version_relation": "confirmed_prior_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D07"
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 14,
+            "quote": "在经常出现在查询条件中的列上建立索引可以加快查询，但会降低写入速度并占用额外存储空间。联合索引遵循最左前缀匹配原则；覆盖索引可以直接从索引返回查询所需列，避免回表查询。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 13,
+            "quote": "索引是帮助数据库快速定位数据的辅助结构，常见的索引实现包括 B 树、B+ 树和哈希索引。B+ 树的非叶子节点只存储键和指针，所有数据记录存储在叶子节点，叶子节点之间通过指针连接形成有序链表，因此适合范围查询和排序。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 15,
+            "quote": "查询优化器根据统计信息估计不同执行计划的代价，选择连接顺序与访问方式。常见的优化手段包括合理使用索引、避免在索引列上使用函数、用 EXISTS 替代部分 IN 子查询以及减少不必要的排序。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          }
+        ],
+        "history_scope": {
+          "file_ids": [
+            "D06",
+            "D07"
+          ],
+          "include_history": true,
+          "note": "仅本题版本对比显式启用D06 v1/D07 v2；两个version_id为真实v4临时运行映射，不得全局开放历史。",
+          "version_ids": [
+            "945843cc-d823-408e-be2f-c0c0c1be61e0",
+            "c3dbdc93-2bea-4284-b659-98cce9fc0da1"
+          ],
+          "runtime_index_build_id": "stage07-remediation-20b9dd36f39c",
+          "runtime_version_ids_source": "final-remediation/runtime-mapping/stage07-v4-runtime-chunk-map.json",
+          "resolved_on": "2026-12-24"
+        },
+        "human_verified": false,
+        "id": "q014",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q014: D06/D07 确认为先后版本；仅该题显式历史检索"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "2026-12-24队长复核：A有条件通过；确认D06 v1/D07 v2同一文档先后版本，保留multi_hop与显式历史范围；Agent历史能力属阶段八，未完成前不得宣称公平Agent对照已执行。",
+        "query": "数据库原理笔记第1版与第2版在索引章节分别讲了什么？第2版新增了哪些内容？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D06",
+          "D07"
+        ],
+        "requires_explicit_history": true,
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_note": "项目总协调2026-12-24真实决策：q014有条件通过，确认D06/D07版本关系并保留历史范围；阶段八补Agent显式历史能力，之前不将其计为成功执行的公平Agent对照。",
+        "review_recommendation": "leader_conditional_pass_stage8_history_required",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "leader_conditional_pass_pending_stage8_history_capability",
+        "type": "multi_hop",
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q014",
+          "split": "tune",
+          "decision_code": "A",
+          "decision": "有条件通过",
+          "disposition_bucket": "agree_retain",
+          "decision_text": "确认 D06 v1→D07 v2 先后版本；保留版本对比、multi_hop 和仅 D06/D07 显式历史范围；阶段八补 Agent 历史能力，之前不得宣称公平 Agent 对照已执行。",
+          "implementation": "retained_with_stage8_condition_and_verified_scope_pending_runtime_ids"
+        },
+        "requires_human_reconfirmation": false
+      },
+      "qrels_before": "unchanged",
+      "qrels_after": "unchanged",
+      "human_verified": false,
+      "requires_reconfirmation": false
+    },
+    {
+      "query_id": "q015",
+      "decision_date": "2026-12-24",
+      "reason": "队长B：实际核验D07 v2 p10/p11等价；重绑current D07，保留D08 p7非必要。",
+      "before": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "原子性、一致性、隔离性、持久性",
+          "脏读、不可重复读、幻读"
+        ],
+        "expected_concepts": [
+          "事务",
+          "ACID",
+          "脏读",
+          "不可重复读",
+          "幻读"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据库原理",
+            "doc_id": "D06",
+            "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+            "necessary": true,
+            "page": null,
+            "para_index": 10,
+            "quote": "事务是数据库操作的基本单位，需要满足原子性、一致性、隔离性和持久性四个特性，通常简称为 ACID。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第1版） > 3. 事务与并发",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v1",
+            "version_relation": "confirmed_prior_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D07"
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D06",
+            "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+            "necessary": true,
+            "page": null,
+            "para_index": 11,
+            "quote": "并发执行的事务可能出现脏读、不可重复读和幻读等问题，数据库通过锁机制和多版本并发控制来保证隔离性，并允许应用根据业务需求选择不同的事务隔离级别。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第1版） > 3. 事务与并发",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v1",
+            "version_relation": "confirmed_prior_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D07"
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D08",
+            "file_name": "2025-2026-1_数据库原理_易混概念辨析_01.md",
+            "grade": 1,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-CONFUSION-01",
+            "necessary": false,
+            "page": null,
+            "para_index": 7,
+            "quote": "容易混淆点三：事务的原子性与一致性。原子性强调事务内操作要么全部提交要么全部回滚，一致性强调事务执行前后数据库都满足完整性约束，隔离性强调并发事务互不干扰，持久性强调提交后的结果不会丢失。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理易混概念辨析（习题课）",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "similar_not_version",
+            "version_relation_to": "D06/D07"
+          }
+        ],
+        "human_verified": false,
+        "id": "q015",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q015: D08 p7 necessary=false 确认"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "跨段落：ACID + 并发问题",
+        "query": "事务需要满足哪四个特性？并发执行的事务可能出现哪些问题？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D06",
+          "D08"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_note": "D06 p10/p11 已足够回答；D08 p7 仅补充，标为非必要证据。",
+        "review_recommendation": "keep",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "test",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "multi_hop"
+      },
+      "after": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "原子性、一致性、隔离性、持久性",
+          "脏读、不可重复读、幻读"
+        ],
+        "expected_concepts": [
+          "事务",
+          "ACID",
+          "脏读",
+          "不可重复读",
+          "幻读"
+        ],
+        "expected_evidence": [
+          {
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "semester": "2025-2026-1",
+            "course": "数据库原理",
+            "page": null,
+            "para_index": 10,
+            "section": "数据库原理笔记（第2版） > 3. 事务与并发（补充隔离级别）",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_to": "D06",
+            "quote": "事务是数据库操作的基本单位，需要满足原子性、一致性、隔离性和持久性四个特性，通常简称为 ACID。",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23"
+          },
+          {
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "semester": "2025-2026-1",
+            "course": "数据库原理",
+            "page": null,
+            "para_index": 11,
+            "section": "数据库原理笔记（第2版） > 3. 事务与并发（补充隔离级别）",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_to": "D06",
+            "quote": "并发执行的事务可能出现脏读、不可重复读和幻读等问题，数据库通过锁机制和多版本并发控制来保证隔离性。读未提交允许脏读，读已提交只读取已提交的数据，可重复读在同一事务中多次读取结果一致，串行化提供最高隔离性但并发度最低。",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23"
+          },
+          {
+            "doc_id": "D08",
+            "file_name": "2025-2026-1_数据库原理_易混概念辨析_01.md",
+            "logical_doc_id": "L-DB-2025-2026-1-CONFUSION-01",
+            "semester": "2025-2026-1",
+            "course": "数据库原理",
+            "page": null,
+            "para_index": 7,
+            "section": "数据库原理易混概念辨析（习题课）",
+            "grade": 1,
+            "necessary": false,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "similar_not_version",
+            "version_relation_to": "D06/D07",
+            "quote": "容易混淆点三：事务的原子性与一致性。原子性强调事务内操作要么全部提交要么全部回滚，一致性强调事务执行前后数据库都满足完整性约束，隔离性强调并发事务互不干扰，持久性强调提交后的结果不会丢失。"
+          }
+        ],
+        "human_verified": false,
+        "id": "q015",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q015: D08 p7 necessary=false 确认"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "2026-12-24实际原文核验：D07 v2(current) p10给出ACID四特性，p11给出脏读/不可重复读/幻读；不再需要D06 v1。D08 p7保留为非必要补充。",
+        "query": "事务需要满足哪四个特性？并发执行的事务可能出现哪些问题？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D07",
+          "D08"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_note": "项目总协调2026-12-24真实决策：优先核验D07当前版本等价必要证据；存在则正式重绑。本版按实际D07 p10/p11原文重绑，不引用历史D06。",
+        "review_recommendation": "leader_condition_actual_equivalence_rebound_current",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "test",
+        "status": "leader_condition_rebound_current_pending_review",
+        "type": "multi_hop",
+        "requires_explicit_history": false,
+        "history_scope": null,
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q015",
+          "split": "test",
+          "decision_code": "B",
+          "decision": "待修订",
+          "disposition_bucket": "pending_revision",
+          "decision_text": "保留知识主题及答案；优先核验 D07 当前版本是否有等价必要证据，有则正式重绑；不足则仅本题显式历史范围。",
+          "implementation": "verified_current_v2_evidence_and_rebound"
+        },
+        "requires_human_reconfirmation": true
+      },
+      "qrels_before": [
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D06",
+          "evidence_quote": "事务是数据库操作的基本单位，需要满足原子性、一致性、隔离性和持久性四个特性，通常简称为 ACID。",
+          "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+          "necessary": true,
+          "page": null,
+          "para_index": 10,
+          "query_id": "q015",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第1版） > 3. 事务与并发",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": "v1",
+          "version_relation": "confirmed_prior_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D07"
+        },
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D06",
+          "evidence_quote": "并发执行的事务可能出现脏读、不可重复读和幻读等问题，数据库通过锁机制和多版本并发控制来保证隔离性，并允许应用根据业务需求选择不同的事务隔离级别。",
+          "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+          "necessary": true,
+          "page": null,
+          "para_index": 11,
+          "query_id": "q015",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第1版） > 3. 事务与并发",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": "v1",
+          "version_relation": "confirmed_prior_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D07"
+        },
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D08",
+          "evidence_quote": "容易混淆点三：事务的原子性与一致性。原子性强调事务内操作要么全部提交要么全部回滚，一致性强调事务执行前后数据库都满足完整性约束，隔离性强调并发事务互不干扰，持久性强调提交后的结果不会丢失。",
+          "file_name": "2025-2026-1_数据库原理_易混概念辨析_01.md",
+          "grade": 1,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-CONFUSION-01",
+          "necessary": false,
+          "page": null,
+          "para_index": 7,
+          "query_id": "q015",
+          "review_action": "necessary_marked_false",
+          "review_method": "ai_assisted",
+          "review_note": "仅重复 ACID 定义，非必要补充证据。",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理易混概念辨析（习题课）",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": null,
+          "version_relation": "similar_not_version",
+          "version_relation_to": "D06/D07"
+        }
+      ],
+      "qrels_after": [
+        {
+          "query_id": "q015",
+          "chunk_id": null,
+          "doc_id": "D07",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "semester": "2025-2026-1",
+          "course": "数据库原理",
+          "page": null,
+          "para_index": 10,
+          "section": "数据库原理笔记（第2版） > 3. 事务与并发（补充隔离级别）",
+          "evidence_quote": "事务是数据库操作的基本单位，需要满足原子性、一致性、隔离性和持久性四个特性，通常简称为 ACID。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "rebind_to_current_v2_actual_text_verified",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        },
+        {
+          "query_id": "q015",
+          "chunk_id": null,
+          "doc_id": "D07",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "semester": "2025-2026-1",
+          "course": "数据库原理",
+          "page": null,
+          "para_index": 11,
+          "section": "数据库原理笔记（第2版） > 3. 事务与并发（补充隔离级别）",
+          "evidence_quote": "并发执行的事务可能出现脏读、不可重复读和幻读等问题，数据库通过锁机制和多版本并发控制来保证隔离性。读未提交允许脏读，读已提交只读取已提交的数据，可重复读在同一事务中多次读取结果一致，串行化提供最高隔离性但并发度最低。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "rebind_to_current_v2_actual_text_verified",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        },
+        {
+          "query_id": "q015",
+          "chunk_id": null,
+          "doc_id": "D08",
+          "logical_doc_id": "L-DB-2025-2026-1-CONFUSION-01",
+          "file_name": "2025-2026-1_数据库原理_易混概念辨析_01.md",
+          "semester": "2025-2026-1",
+          "course": "数据库原理",
+          "page": null,
+          "para_index": 7,
+          "section": "数据库原理易混概念辨析（习题课）",
+          "evidence_quote": "容易混淆点三：事务的原子性与一致性。原子性强调事务内操作要么全部提交要么全部回滚，一致性强调事务执行前后数据库都满足完整性约束，隔离性强调并发事务互不干扰，持久性强调提交后的结果不会丢失。",
+          "grade": 1,
+          "necessary": false,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "retain_nonnecessary_context",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": null,
+          "version_relation": "similar_not_version",
+          "version_relation_to": "D06/D07"
+        }
+      ],
+      "human_verified": false,
+      "requires_reconfirmation": true
+    },
+    {
+      "query_id": "q016",
+      "decision_date": "2026-12-24",
+      "reason": "全量D06依赖审计：D07 p8含原D06 p8全部事实并扩BCNF；未抽查，改后待复核。",
+      "before": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "减少数据冗余、避免插入/更新/删除异常",
+          "过度规范化增加查询时连接次数"
+        ],
+        "expected_concepts": [
+          "范式",
+          "函数依赖",
+          "数据冗余"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据库原理",
+            "doc_id": "D06",
+            "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+            "necessary": true,
+            "page": null,
+            "para_index": 8,
+            "quote": "范式化的目的是减少数据冗余、避免插入、更新和删除异常，但过度规范化会增加查询时的连接次数，因此数据库设计需要在冗余控制与查询效率之间权衡。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第1版） > 2. 规范化与范式",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v1",
+            "version_relation": "confirmed_prior_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D07"
+          }
+        ],
+        "human_verified": false,
+        "id": "q016",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "同一段落包含目的与代价",
+        "query": "范式化的目的是什么？过度规范化会带来什么代价？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D06"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_recommendation": "keep",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "multi_hop"
+      },
+      "after": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "减少数据冗余、避免插入/更新/删除异常",
+          "过度规范化增加查询时连接次数"
+        ],
+        "expected_concepts": [
+          "范式",
+          "函数依赖",
+          "数据冗余"
+        ],
+        "expected_evidence": [
+          {
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "semester": "2025-2026-1",
+            "course": "数据库原理",
+            "page": null,
+            "para_index": 8,
+            "section": "数据库原理笔记（第2版） > 2. 规范化与范式",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_to": "D06",
+            "quote": "范式化的目的是减少数据冗余、避免插入、更新和删除异常，但过度规范化会增加查询时的连接次数，因此数据库设计需要在冗余控制与查询效率之间权衡。巴斯范式 BCNF 进一步要求每个非平凡函数依赖的决定因素都是候选键。",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23"
+          }
+        ],
+        "human_verified": false,
+        "id": "q016",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "not_in_15_spotcheck_unreviewed",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "全量D06依赖审计（2026-12-24）：D07 v2(current) p8逐字包含原D06 p8的范式化目的/异常/过度规范化代价，并补充BCNF；重绑current D07。尚未经15题抽查，列入待人工复核。",
+        "query": "范式化的目的是什么？过度规范化会带来什么代价？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D07"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_recommendation": "unreviewed_revision_pending_human_review",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "unreviewed_v4_evidence_revision_pending_human_review",
+        "type": "multi_hop",
+        "review_note": "未经过2026-12-24的15题人工抽查；本轮仅依据实际D07 p8原文核验作证据重绑，human_verified保持false，需队长复核。",
+        "requires_explicit_history": false,
+        "history_scope": null,
+        "requires_human_reconfirmation": true
+      },
+      "qrels_before": [
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D06",
+          "evidence_quote": "范式化的目的是减少数据冗余、避免插入、更新和删除异常，但过度规范化会增加查询时的连接次数，因此数据库设计需要在冗余控制与查询效率之间权衡。",
+          "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+          "necessary": true,
+          "page": null,
+          "para_index": 8,
+          "query_id": "q016",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第1版） > 2. 规范化与范式",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": "v1",
+          "version_relation": "confirmed_prior_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D07"
+        }
+      ],
+      "qrels_after": [
+        {
+          "query_id": "q016",
+          "chunk_id": null,
+          "doc_id": "D07",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "semester": "2025-2026-1",
+          "course": "数据库原理",
+          "page": null,
+          "para_index": 8,
+          "section": "数据库原理笔记（第2版） > 2. 规范化与范式",
+          "evidence_quote": "范式化的目的是减少数据冗余、避免插入、更新和删除异常，但过度规范化会增加查询时的连接次数，因此数据库设计需要在冗余控制与查询效率之间权衡。巴斯范式 BCNF 进一步要求每个非平凡函数依赖的决定因素都是候选键。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "unreviewed_universal_audit_current_rebind",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        }
+      ],
+      "human_verified": false,
+      "requires_reconfirmation": true
+    },
+    {
+      "query_id": "q020",
+      "decision_date": "2026-12-24",
+      "reason": "队长B待重新设计：完全移除BST/B+考点；改为TXT后续排序衔接+DS归并/堆性质；保留test/multi_hop/跨学期属性。待确认。",
+      "before": {
+        "course": [
+          "数据结构",
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "secondary_required_evidence",
+        "expected_answer_points": [
+          "平衡 O(log n)、退化 O(n)",
+          "B+ 树叶子节点成有序链表，适合范围查询和排序"
+        ],
+        "expected_concepts": [
+          "二叉搜索树",
+          "B+ 树",
+          "时间复杂度",
+          "范围查询"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 2,
+            "para_index": 9,
+            "quote": "二叉搜索树要求左子树所有节点的关键字小于根节点，右子树所有节点的关键字大于根节点，因此在平衡时查找、插入、删除的平均时间复杂度为 O(log n)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第2章 树与二叉树",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 2,
+            "para_index": 10,
+            "quote": "当二叉搜索树退化为链表时，查找时间复杂度会退化为 O(n)，因此后续课程会引入平衡树与 B+ 树。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第2章 树与二叉树",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "数据库原理",
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "necessary": true,
+            "page": null,
+            "para_index": 13,
+            "quote": "索引是帮助数据库快速定位数据的辅助结构，常见的索引实现包括 B 树、B+ 树和哈希索引。B+ 树的非叶子节点只存储键和指针，所有数据记录存储在叶子节点，叶子节点之间通过指针连接形成有序链表，因此适合范围查询和排序。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D06"
+          }
+        ],
+        "human_verified": false,
+        "id": "q020",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q020: 主类别 multi_hop；跨学期属性另记"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "notes": "跨文档多段",
+        "query": "二叉搜索树在平衡时和退化时查找复杂度分别是多少？B+ 树为什么适合范围查询？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02",
+          "D07"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "队长确认：主类别保持 multi_hop（测试集不变）；同时记录跨学期属性及必要证据学期。主类别统计与跨学期属性统计分别报告，不能重复计入总体。",
+        "review_recommendation": "keep",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-2",
+          "2025-2026-1"
+        ],
+        "split": "test",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "multi_hop"
+      },
+      "after": {
+        "course": [
+          "数据结构",
+          "程序设计基础"
+        ],
+        "cross_semester_attribute": "secondary_required_evidence",
+        "expected_answer_points": [
+          "程序设计基础 TXT 笔记指出，后续数据结构课程会进一步介绍快速排序、归并排序和堆排序及其适用场景。",
+          "归并排序稳定，时间复杂度稳定为 O(n log n)，但需要额外的辅助空间。",
+          "堆排序借助堆这种完全二叉树结构在数组上原地完成。"
+        ],
+        "expected_concepts": [
+          "快速排序",
+          "归并排序",
+          "堆排序",
+          "稳定性",
+          "辅助空间"
+        ],
+        "expected_evidence": [
+          {
+            "doc_id": "D09",
+            "file_name": "2024-2025-1_程序设计基础_笔记_01.txt",
+            "logical_doc_id": "L-PROG-FOUND-2024-2025-1-NOTES-01",
+            "semester": "2024-2025-1",
+            "course": "程序设计基础",
+            "page": null,
+            "para_index": 6,
+            "section": "第3章 算法初步与后续课程衔接",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null,
+            "quote": "学习排序算法是后续数据结构课程中高效排序与查找的基础；数据结构课程会进一步介绍快速排序、归并排序和堆排序及其适用场景。"
+          },
+          {
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "semester": "2024-2025-2",
+            "course": "数据结构",
+            "page": 3,
+            "para_index": 13,
+            "section": "第3章 排序、查找与复杂度",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null,
+            "quote": "归并排序稳定且时间复杂度稳定为 O(n log n)，但需要额外的辅助空间。堆排序借助堆这种完全二叉树结构在数组上原地完成。"
+          }
+        ],
+        "human_verified": false,
+        "id": "q020",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q020: 主类别 multi_hop；跨学期属性另记"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-1",
+          "2024-2025-2"
+        ],
+        "notes": "2026-12-24重新设计草稿：原q020与q010都考BST/B+结构/复杂度；新题完全改用TXT后续课程衔接与D02归并/堆原文特征，不以B+为答案。保留test/multi_hop及必须跨学期证据属性。仍需队长再次确认。",
+        "query": "程序设计基础 TXT 笔记指出，后续数据结构课程会进一步介绍哪些排序方法？数据结构课件对归并排序的稳定性、时间复杂度和辅助空间分别怎样说明，堆排序又是借助什么结构在何处完成？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02",
+          "D09"
+        ],
+        "requires_multi_semester_evidence": true,
+        "review_method": "ai_assisted",
+        "review_note": "项目总协调2026-12-24真实决策：q020待重新设计，保留题号/test/multi_hop/必须跨学期证据属性，降低与q010知识点及答案重合，使用不同知识点及证据组合，采用真实原文。本行是新题AI草稿，不是人工确认。",
+        "review_recommendation": "pending_leader_reconfirmation",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-1",
+          "2024-2025-2"
+        ],
+        "split": "test",
+        "status": "leader_revision_draft_pending_reconfirmation",
+        "type": "multi_hop",
+        "requires_explicit_history": false,
+        "history_scope": null,
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q020",
+          "split": "test",
+          "decision_code": "B",
+          "decision": "待重新设计",
+          "disposition_bucket": "pending_revision",
+          "decision_text": "保留题号、test、multi_hop 和必须跨学期属性；降低与 q010 的知识点/答案重合；不同知识点与证据组合，真实原文，新题需再次确认。",
+          "implementation": "redesigned_draft_pending_leader_reconfirmation"
+        },
+        "requires_human_reconfirmation": true
+      },
+      "qrels_before": [
+        {
+          "chunk_id": null,
+          "course": "数据结构",
+          "doc_id": "D02",
+          "evidence_quote": "因此在平衡时查找、插入、删除的平均时间复杂度为 O(log n)。",
+          "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+          "necessary": true,
+          "page": 2,
+          "para_index": 9,
+          "query_id": "q020",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "第2章 树与二叉树",
+          "semester": "2024-2025-2",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "chunk_id": null,
+          "course": "数据结构",
+          "doc_id": "D02",
+          "evidence_quote": "当二叉搜索树退化为链表时，查找时间复杂度会退化为 O(n)",
+          "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+          "necessary": true,
+          "page": 2,
+          "para_index": 10,
+          "query_id": "q020",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "第2章 树与二叉树",
+          "semester": "2024-2025-2",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D07",
+          "evidence_quote": "叶子节点之间通过指针连接形成有序链表，因此适合范围查询和排序。",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "necessary": true,
+          "page": null,
+          "para_index": 13,
+          "query_id": "q020",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第2版） > 4. 索引与查询优化（第2版扩展）",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        }
+      ],
+      "qrels_after": [
+        {
+          "query_id": "q020",
+          "chunk_id": null,
+          "doc_id": "D09",
+          "logical_doc_id": "L-PROG-FOUND-2024-2025-1-NOTES-01",
+          "file_name": "2024-2025-1_程序设计基础_笔记_01.txt",
+          "semester": "2024-2025-1",
+          "course": "程序设计基础",
+          "page": null,
+          "para_index": 6,
+          "section": "第3章 算法初步与后续课程衔接",
+          "evidence_quote": "学习排序算法是后续数据结构课程中高效排序与查找的基础；数据结构课程会进一步介绍快速排序、归并排序和堆排序及其适用场景。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "v4_remediation_revision",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "query_id": "q020",
+          "chunk_id": null,
+          "doc_id": "D02",
+          "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+          "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+          "semester": "2024-2025-2",
+          "course": "数据结构",
+          "page": 3,
+          "para_index": 13,
+          "section": "第3章 排序、查找与复杂度",
+          "evidence_quote": "归并排序稳定且时间复杂度稳定为 O(n log n)，但需要额外的辅助空间。堆排序借助堆这种完全二叉树结构在数组上原地完成。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "v4_remediation_revision",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        }
+      ],
+      "human_verified": false,
+      "requires_reconfirmation": true
+    },
+    {
+      "query_id": "q025",
+      "decision_date": "2026-12-24",
+      "reason": "metadata/review alignment",
+      "before": {
+        "course": [
+          "数据结构"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "O(log n)"
+        ],
+        "expected_concepts": [
+          "二分查找",
+          "时间复杂度"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 14,
+            "quote": "顺序查找的时间复杂度为 O(n)，对有序表的二分查找时间复杂度为 O(log n)。哈希表通过哈希函数把关键字映射到存储位置，平均查找复杂度接近 O(1)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 排序、查找与复杂度",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          }
+        ],
+        "human_verified": false,
+        "id": "q025",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-2"
+        ],
+        "notes": "",
+        "query": "对有序表进行二分查找的时间复杂度是多少？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_recommendation": "keep",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-2"
+        ],
+        "split": "test",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "single_hop"
+      },
+      "after": {
+        "course": [
+          "数据结构"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "O(log n)"
+        ],
+        "expected_concepts": [
+          "二分查找",
+          "时间复杂度"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 14,
+            "quote": "顺序查找的时间复杂度为 O(n)，对有序表的二分查找时间复杂度为 O(log n)。哈希表通过哈希函数把关键字映射到存储位置，平均查找复杂度接近 O(1)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 排序、查找与复杂度",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          }
+        ],
+        "human_verified": false,
+        "id": "q025",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-2"
+        ],
+        "notes": "",
+        "query": "对有序表进行二分查找的时间复杂度是多少？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_recommendation": "leader_spotcheck_approved_2026_12_24",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-2"
+        ],
+        "split": "test",
+        "status": "leader_spotcheck_approved_pending_freeze",
+        "type": "single_hop",
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q025",
+          "split": "test",
+          "decision_code": "A",
+          "decision": "通过",
+          "disposition_bucket": "agree_retain",
+          "decision_text": "保留有序表二分查找复杂度题及现有证据；无补充意见。",
+          "implementation": "unchanged_retained"
+        },
+        "requires_human_reconfirmation": false
+      },
+      "qrels_before": "unchanged",
+      "qrels_after": "unchanged",
+      "human_verified": false,
+      "requires_reconfirmation": false
+    },
+    {
+      "query_id": "q028",
+      "decision_date": "2026-12-24",
+      "reason": "全量D06依赖审计：题干明确第1版，D07不是等价；保留D06 v1并加逐题显式历史范围；未抽查，待复核。",
+      "before": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "索引是帮助数据库快速定位数据的辅助结构，常见 B 树、B+ 树、哈希索引；加速查询但降低写入速度、占存储"
+        ],
+        "expected_concepts": [
+          "索引",
+          "B 树",
+          "B+ 树",
+          "哈希索引"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据库原理",
+            "doc_id": "D06",
+            "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+            "necessary": true,
+            "page": null,
+            "para_index": 13,
+            "quote": "索引是帮助数据库快速定位数据的辅助结构，常见的索引实现包括 B 树、B+ 树和哈希索引。在经常出现在查询条件中的列上建立索引可以加快查询，但会降低写入速度并占用额外存储空间。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第1版） > 4. 索引初步",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v1",
+            "version_relation": "confirmed_prior_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D07"
+          }
+        ],
+        "human_verified": false,
+        "id": "q028",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "考察版本区分：应命中 v1 笔记",
+        "query": "数据库原理笔记第1版第4节「索引初步」对索引的描述是什么？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D06"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_recommendation": "keep",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "single_hop"
+      },
+      "after": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "索引是帮助数据库快速定位数据的辅助结构，常见 B 树、B+ 树、哈希索引；加速查询但降低写入速度、占存储"
+        ],
+        "expected_concepts": [
+          "索引",
+          "B 树",
+          "B+ 树",
+          "哈希索引"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据库原理",
+            "doc_id": "D06",
+            "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+            "necessary": true,
+            "page": null,
+            "para_index": 13,
+            "quote": "索引是帮助数据库快速定位数据的辅助结构，常见的索引实现包括 B 树、B+ 树和哈希索引。在经常出现在查询条件中的列上建立索引可以加快查询，但会降低写入速度并占用额外存储空间。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第1版） > 4. 索引初步",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v1",
+            "version_relation": "confirmed_prior_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D07"
+          }
+        ],
+        "human_verified": false,
+        "id": "q028",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "not_in_15_spotcheck_unreviewed",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "全量D06依赖审计（2026-12-24）：题干明确询问“第1版第4节索引初步”，D07 v2是扩展后的第2版，不能当作等价当前证据；保留真实D06 v1证据，并为仅本题显式声明历史范围。尚未经15题抽查，待人工复核。",
+        "query": "数据库原理笔记第1版第4节「索引初步」对索引的描述是什么？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D06"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_recommendation": "unreviewed_history_scope_added_pending_human_review",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "unreviewed_v4_history_scope_pending_human_review",
+        "type": "single_hop",
+        "review_note": "未经过2026-12-24的15题人工抽查；因题干明确指定第1版，不能静默替换为D07，改为逐题显式历史范围（仅D06 v1）。human_verified=false，待队长复核。",
+        "requires_explicit_history": true,
+        "history_scope": {
+          "file_ids": [
+            "D06"
+          ],
+          "include_history": true,
+          "note": "仅因题干明确询问第1版，显式使用D06 v1真实version_id；不得全局开放历史。",
+          "version_ids": [
+            "945843cc-d823-408e-be2f-c0c0c1be61e0"
+          ],
+          "runtime_index_build_id": "stage07-remediation-20b9dd36f39c",
+          "runtime_version_ids_source": "final-remediation/runtime-mapping/stage07-v4-runtime-chunk-map.json",
+          "resolved_on": "2026-12-24"
+        },
+        "requires_human_reconfirmation": true
+      },
+      "qrels_before": "unchanged",
+      "qrels_after": "unchanged",
+      "human_verified": false,
+      "requires_reconfirmation": true
+    },
+    {
+      "query_id": "q029",
+      "decision_date": "2026-12-24",
+      "reason": "全量D06依赖审计：D07 p10等同原D06 p10 ACID；未抽查，改后待复核。",
+      "before": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "原子性、一致性、隔离性、持久性"
+        ],
+        "expected_concepts": [
+          "事务",
+          "ACID"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据库原理",
+            "doc_id": "D06",
+            "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+            "necessary": true,
+            "page": null,
+            "para_index": 10,
+            "quote": "事务是数据库操作的基本单位，需要满足原子性、一致性、隔离性和持久性四个特性，通常简称为 ACID。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第1版） > 3. 事务与并发",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v1",
+            "version_relation": "confirmed_prior_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D07"
+          }
+        ],
+        "human_verified": false,
+        "id": "q029",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "",
+        "query": "事务的 ACID 分别指哪四个特性？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D06"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_recommendation": "keep",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "single_hop"
+      },
+      "after": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "原子性、一致性、隔离性、持久性"
+        ],
+        "expected_concepts": [
+          "事务",
+          "ACID"
+        ],
+        "expected_evidence": [
+          {
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "semester": "2025-2026-1",
+            "course": "数据库原理",
+            "page": null,
+            "para_index": 10,
+            "section": "数据库原理笔记（第2版） > 3. 事务与并发（补充隔离级别）",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_to": "D06",
+            "quote": "事务是数据库操作的基本单位，需要满足原子性、一致性、隔离性和持久性四个特性，通常简称为 ACID。",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23"
+          }
+        ],
+        "human_verified": false,
+        "id": "q029",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "not_in_15_spotcheck_unreviewed",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "全量D06依赖审计（2026-12-24）：D07 v2(current) p10与D06 v1 p10逐字相同（ACID四特性）；重绑current D07。尚未经15题抽查，列入待人工复核。",
+        "query": "事务的 ACID 分别指哪四个特性？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D07"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_recommendation": "unreviewed_revision_pending_human_review",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "tune",
+        "status": "unreviewed_v4_evidence_revision_pending_human_review",
+        "type": "single_hop",
+        "review_note": "未经过2026-12-24的15题人工抽查；D07 p10实际原文完整给出ACID四特性，重绑当前证据；human_verified=false。",
+        "requires_explicit_history": false,
+        "history_scope": null,
+        "requires_human_reconfirmation": true
+      },
+      "qrels_before": [
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D06",
+          "evidence_quote": "事务是数据库操作的基本单位，需要满足原子性、一致性、隔离性和持久性四个特性，通常简称为 ACID。",
+          "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+          "necessary": true,
+          "page": null,
+          "para_index": 10,
+          "query_id": "q029",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第1版） > 3. 事务与并发",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": "v1",
+          "version_relation": "confirmed_prior_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D07"
+        }
+      ],
+      "qrels_after": [
+        {
+          "query_id": "q029",
+          "chunk_id": null,
+          "doc_id": "D07",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "semester": "2025-2026-1",
+          "course": "数据库原理",
+          "page": null,
+          "para_index": 10,
+          "section": "数据库原理笔记（第2版） > 3. 事务与并发（补充隔离级别）",
+          "evidence_quote": "事务是数据库操作的基本单位，需要满足原子性、一致性、隔离性和持久性四个特性，通常简称为 ACID。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "unreviewed_universal_audit_current_rebind",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        }
+      ],
+      "human_verified": false,
+      "requires_reconfirmation": true
+    },
+    {
+      "query_id": "q030",
+      "decision_date": "2026-12-24",
+      "reason": "队长B：实际核验D07 v2 p7逐字等价；重绑current D07。",
+      "before": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "1NF 属性不可再分；2NF 非主属性完全依赖候选键；3NF 非主属性不传递依赖候选键"
+        ],
+        "expected_concepts": [
+          "第一范式",
+          "第二范式",
+          "第三范式"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据库原理",
+            "doc_id": "D06",
+            "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+            "necessary": true,
+            "page": null,
+            "para_index": 7,
+            "quote": "函数依赖描述属性之间的决定关系。第一范式要求属性不可再分，第二范式要求非主属性完全依赖于候选键，第三范式要求非主属性不传递依赖于候选键。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "数据库原理笔记（第1版） > 2. 规范化与范式",
+            "semester": "2025-2026-1",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": "v1",
+            "version_relation": "confirmed_prior_version",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23",
+            "version_relation_to": "D07"
+          }
+        ],
+        "human_verified": false,
+        "id": "q030",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "",
+        "query": "第一范式、第二范式、第三范式分别有什么要求？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D06"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_recommendation": "keep",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "test",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "single_hop"
+      },
+      "after": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "1NF 属性不可再分；2NF 非主属性完全依赖候选键；3NF 非主属性不传递依赖候选键"
+        ],
+        "expected_concepts": [
+          "第一范式",
+          "第二范式",
+          "第三范式"
+        ],
+        "expected_evidence": [
+          {
+            "doc_id": "D07",
+            "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+            "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+            "semester": "2025-2026-1",
+            "course": "数据库原理",
+            "page": null,
+            "para_index": 7,
+            "section": "数据库原理笔记（第2版） > 2. 规范化与范式",
+            "grade": 2,
+            "necessary": true,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "ai_revision_draft_pending_human_confirmation",
+            "version_label": "v2",
+            "version_relation": "confirmed_subsequent_version",
+            "version_relation_to": "D06",
+            "quote": "函数依赖描述属性之间的决定关系。第一范式要求属性不可再分，第二范式要求非主属性完全依赖于候选键，第三范式要求非主属性不传递依赖于候选键。",
+            "version_relation_confirmation": "leader_confirmed_2026-12-23"
+          }
+        ],
+        "human_verified": false,
+        "id": "q030",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2025-2026-1"
+        ],
+        "notes": "2026-12-24实际原文核验：D07 v2(current) p7 逐字包含1NF不可再分、2NF完全依赖候选键、3NF不传递依赖候选键；从D06 v1重绑当前证据。",
+        "query": "第一范式、第二范式、第三范式分别有什么要求？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D07"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_recommendation": "leader_condition_actual_equivalence_rebound_current",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "test",
+        "status": "leader_condition_rebound_current_pending_review",
+        "type": "single_hop",
+        "review_note": "项目总协调2026-12-24真实决策：优先核验D07当前版本等价证据。实际原文核验D07 p7覆盖答案全部三点，正式重绑current D07，不引用历史D06。",
+        "requires_explicit_history": false,
+        "history_scope": null,
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q030",
+          "split": "test",
+          "decision_code": "B",
+          "decision": "待修订",
+          "disposition_bucket": "pending_revision",
+          "decision_text": "保留数据库三大范式题及答案；优先核验 D07 当前版本等价证据，有则重绑，无则显式历史范围；不得只凭此前摘要。",
+          "implementation": "verified_current_v2_evidence_and_rebound"
+        },
+        "requires_human_reconfirmation": true
+      },
+      "qrels_before": [
+        {
+          "chunk_id": null,
+          "course": "数据库原理",
+          "doc_id": "D06",
+          "evidence_quote": "第一范式要求属性不可再分，第二范式要求非主属性完全依赖于候选键，第三范式要求非主属性不传递依赖于候选键。",
+          "file_name": "2025-2026-1_数据库原理_笔记_01.md",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V1",
+          "necessary": true,
+          "page": null,
+          "para_index": 7,
+          "query_id": "q030",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "数据库原理笔记（第1版） > 2. 规范化与范式",
+          "semester": "2025-2026-1",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": "v1",
+          "version_relation": "confirmed_prior_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D07"
+        }
+      ],
+      "qrels_after": [
+        {
+          "query_id": "q030",
+          "chunk_id": null,
+          "doc_id": "D07",
+          "logical_doc_id": "L-DB-2025-2026-1-NOTES-01-V2",
+          "file_name": "2025-2026-1_数据库原理_笔记_02.md",
+          "semester": "2025-2026-1",
+          "course": "数据库原理",
+          "page": null,
+          "para_index": 7,
+          "section": "数据库原理笔记（第2版） > 2. 规范化与范式",
+          "evidence_quote": "函数依赖描述属性之间的决定关系。第一范式要求属性不可再分，第二范式要求非主属性完全依赖于候选键，第三范式要求非主属性不传递依赖于候选键。",
+          "grade": 2,
+          "necessary": true,
+          "human_verified": false,
+          "review_method": "ai_assisted",
+          "reviewer_type": "ai",
+          "reviewed_on": "2026-12-24",
+          "review_action": "rebind_to_current_v2_actual_text_verified",
+          "status": "ai_revision_draft_pending_human_confirmation",
+          "leader_decision_state": "leader_spotcheck_2026_12_24_recorded",
+          "version_label": "v2",
+          "version_relation": "confirmed_subsequent_version",
+          "version_relation_confirmation": "leader_confirmed_2026-12-23",
+          "version_relation_to": "D06"
+        }
+      ],
+      "human_verified": false,
+      "requires_reconfirmation": true
+    },
+    {
+      "query_id": "q035",
+      "decision_date": "2026-12-24",
+      "reason": "metadata/review alignment",
+      "before": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "当前资料只提到多版本并发控制保证隔离性，未给出快照读、版本链或可见性判断的实现细节，应明确说明资料不足"
+        ],
+        "expected_concepts": [
+          "多版本并发控制",
+          "MVCC",
+          "快照读"
+        ],
+        "expected_evidence": [],
+        "human_verified": false,
+        "id": "q035",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q035: 保留 no_answer，限定当前资料范围"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [],
+        "notes": "全量探针：仅命中多版本并发控制术语，无快照读/版本链/可见性判断实现细节；保留 no_answer",
+        "query": "当前提供的数据库原理资料是否详细说明了多版本并发控制（MVCC）下“快照读”的实现细节（如版本链或可见性判断）？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_note": "队长确认：保留 no_answer，但问题限定为当前资料是否提供 MVCC 快照读实现细节，不考查模型自身知识；仅命中术语，不构成实现细节。",
+        "review_recommendation": "keep",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "test",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "no_answer"
+      },
+      "after": {
+        "course": [
+          "数据库原理"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "当前资料只提到多版本并发控制保证隔离性，未给出快照读、版本链或可见性判断的实现细节，应明确说明资料不足"
+        ],
+        "expected_concepts": [
+          "多版本并发控制",
+          "MVCC",
+          "快照读"
+        ],
+        "expected_evidence": [],
+        "human_verified": false,
+        "id": "q035",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q035: 保留 no_answer，限定当前资料范围"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [],
+        "notes": "全量探针：仅命中多版本并发控制术语，无快照读/版本链/可见性判断实现细节；保留 no_answer",
+        "query": "当前提供的数据库原理资料是否详细说明了多版本并发控制（MVCC）下“快照读”的实现细节（如版本链或可见性判断）？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_note": "队长确认：保留 no_answer，但问题限定为当前资料是否提供 MVCC 快照读实现细节，不考查模型自身知识；仅命中术语，不构成实现细节。",
+        "review_recommendation": "leader_spotcheck_approved_2026_12_24",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2025-2026-1"
+        ],
+        "split": "test",
+        "status": "leader_spotcheck_approved_pending_freeze",
+        "type": "no_answer",
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q035",
+          "split": "test",
+          "decision_code": "A",
+          "decision": "通过",
+          "disposition_bucket": "agree_retain",
+          "decision_text": "保留 no_answer，限定为当前资料是否详细说明 MVCC 快照读实现细节；允许引用术语说明不足；不将模型知识冒充资料；无答案题单独评价。",
+          "implementation": "retained_scope_confirmed"
+        },
+        "requires_human_reconfirmation": false
+      },
+      "qrels_before": "unchanged",
+      "qrels_after": "unchanged",
+      "human_verified": false,
+      "requires_reconfirmation": false
+    },
+    {
+      "query_id": "q040",
+      "decision_date": "2026-12-24",
+      "reason": "队长A附评分/证据标注：two accepted paths；路径特定证据；D02 p12 grade1→2；necessary=false（无不随路径的强制证据）；加answer_paths。",
+      "before": {
+        "course": [
+          "数据结构"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "问题未指明排序算法、时间/空间复杂度；资料给出了多种排序的复杂度，回答应先澄清或列出多种情况"
+        ],
+        "expected_concepts": [
+          "排序",
+          "时间复杂度"
+        ],
+        "expected_evidence": [
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 1,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 12,
+            "quote": "常见的内部排序包括插入排序、冒泡排序、选择排序、快速排序、归并排序和堆排序。快速排序平均时间复杂度为 O(n log n)，最坏情况下为 O(n^2)。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 排序、查找与复杂度",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          },
+          {
+            "course": "数据结构",
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "grade": 2,
+            "human_verified": false,
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "necessary": true,
+            "page": 3,
+            "para_index": 13,
+            "quote": "归并排序稳定且时间复杂度稳定为 O(n log n)，但需要额外的辅助空间。堆排序借助堆这种完全二叉树结构在数组上原地完成。",
+            "review_method": "ai_assisted",
+            "reviewed_on": "2026-12-22",
+            "reviewer_type": "ai",
+            "section": "第3章 排序、查找与复杂度",
+            "semester": "2024-2025-2",
+            "status": "ai_reviewed_pending_human_confirmation",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null
+          }
+        ],
+        "human_verified": false,
+        "id": "q040",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q040: 保留 ambiguous，允许澄清/分情况"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [
+          "2024-2025-2"
+        ],
+        "notes": "歧义问题：需澄清算法与复杂度类型",
+        "query": "排序的复杂度是多少？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_note": "队长确认：保留 ambiguous；允许请求澄清或分排序算法说明复杂度，不强制唯一答案。",
+        "review_recommendation": "keep",
+        "reviewed_on": "2026-12-22",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-2"
+        ],
+        "split": "test",
+        "status": "ai_reviewed_pending_human_confirmation",
+        "type": "ambiguous"
+      },
+      "after": {
+        "course": [
+          "数据结构"
+        ],
+        "cross_semester_attribute": "none",
+        "expected_answer_points": [
+          "“排序的复杂度”未说明排序算法，也未说明时间/空间复杂度口径，问题存在歧义；主动请求澄清是合理回答。",
+          "若按资料分算法回答：快速排序平均 O(n log n)、最坏 O(n^2)；归并排序稳定且时间 O(n log n)、需要额外辅助空间；堆排序借助堆这种完全二叉树结构在数组上原地完成。",
+          "不得强制所有合理路径使用同一组必要引用：主动澄清无需引用；分类路径必须由真实资料原文支持所声明的算法与复杂度。"
+        ],
+        "expected_concepts": [
+          "排序",
+          "时间复杂度",
+          "歧义",
+          "澄清",
+          "快速排序"
+        ],
+        "expected_evidence": [
+          {
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "semester": "2024-2025-2",
+            "course": "数据结构",
+            "page": 3,
+            "para_index": 12,
+            "section": "第3章 排序、查找与复杂度",
+            "grade": 2,
+            "necessary": false,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "leader_spotcheck_approved_with_path_specific_scoring",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null,
+            "quote": "快速排序平均时间复杂度为 O(n log n)，最坏情况下为 O(n^2)。"
+          },
+          {
+            "doc_id": "D02",
+            "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+            "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+            "semester": "2024-2025-2",
+            "course": "数据结构",
+            "page": 3,
+            "para_index": 13,
+            "section": "第3章 排序、查找与复杂度",
+            "grade": 2,
+            "necessary": false,
+            "human_verified": false,
+            "review_method": "ai_assisted",
+            "reviewer_type": "ai",
+            "reviewed_on": "2026-12-24",
+            "status": "leader_spotcheck_approved_with_path_specific_scoring",
+            "version_label": null,
+            "version_relation": "none",
+            "version_relation_to": null,
+            "quote": "归并排序稳定且时间复杂度稳定为 O(n log n)，但需要额外的辅助空间。堆排序借助堆这种完全二叉树结构在数组上原地完成。"
+          }
+        ],
+        "human_verified": false,
+        "id": "q040",
+        "leader_decision_date": "2026-12-23",
+        "leader_decision_notes": [
+          "q040: 保留 ambiguous，允许澄清/分情况"
+        ],
+        "leader_decision_state": "leader_decided_pending_human_spotcheck",
+        "necessary_evidence_semesters": [],
+        "notes": "2026-12-24按队长决策细化q040评分与证据：允许主动澄清或按资料分算法；澄清不因无引用判错；分类回答需真实证明；证据必要性按路径而定。",
+        "query": "排序的复杂度是多少？",
+        "relevant_chunk_ids": [],
+        "relevant_doc_ids": [
+          "D02"
+        ],
+        "requires_multi_semester_evidence": false,
+        "review_method": "ai_assisted",
+        "review_note": "项目总协调2026-12-24真实决策：保留ambiguous；两种合理路径；澄清不因缺引用判错；分类回答必须证据；按路径细化必要性；重核快排证据等级；歧义处理单独统计。D02 p12直接给出快速排序平均/最坏复杂度，grade由1→2；两条qrel necessary改false以免强制同一组引用。",
+        "review_recommendation": "leader_approved_path_specific_scoring_metadata_updated",
+        "reviewed_on": "2026-12-24",
+        "reviewer_type": "ai",
+        "semester": [
+          "2024-2025-2"
+        ],
+        "split": "test",
+        "status": "leader_spotcheck_approved_with_path_specific_scoring",
+        "type": "ambiguous",
+        "requires_explicit_history": false,
+        "history_scope": null,
+        "answer_paths": [
+          {
+            "path_id": "clarification",
+            "description": "主动请求澄清具体排序算法及时间/空间复杂度口径。",
+            "citation_requirement": "none",
+            "required_evidence": [],
+            "missing_citation_is_error": false,
+            "notes": "单独归类为澄清路径；不应因缺少引用判错。"
+          },
+          {
+            "path_id": "algorithm_classification",
+            "description": "依据实际资料按不同排序算法分类说明复杂度与空间特点。",
+            "citation_requirement": "each_claimed_algorithm_must_be_supported",
+            "required_evidence_by_algorithm": [
+              {
+                "algorithms": [
+                  "快速排序"
+                ],
+                "required_evidence": [
+                  {
+                    "doc_id": "D02",
+                    "para_index": 12
+                  }
+                ]
+              },
+              {
+                "algorithms": [
+                  "归并排序",
+                  "堆排序"
+                ],
+                "required_evidence": [
+                  {
+                    "doc_id": "D02",
+                    "para_index": 13
+                  }
+                ]
+              }
+            ],
+            "all_algorithms_required": false,
+            "notes": "只对回答实际声称的算法检查相应证据；不要求所有合理回答引用同一组证据。"
+          }
+        ],
+        "grading_requirements": [
+          "主动澄清路径不因缺少引用判错，且可单独统计澄清能力。",
+          "分类回答必须有实际证据；不要强制所有路径使用同一组必要引用。",
+          "快速排序复杂度证据相关性等级已按直接支持重核：D02 p12 grade=2。",
+          "两条qrel的necessary=false表示没有跨路径无条件必要引用，不表示它们在分类路径中不相关；路径特定证据见answer_paths。"
+        ],
+        "evidence_policy": "path_specific_ambiguous_v1",
+        "leader_spotcheck_2026_12_24": {
+          "query_id": "q040",
+          "split": "test",
+          "decision_code": "A",
+          "decision": "通过，附评分及证据标注修订",
+          "disposition_bucket": "agree_retain",
+          "decision_text": "保留 ambiguous；允许主动澄清或按资料分算法回答；澄清不因缺引用判错；分类回答要证据；证据必要性按路径；重核快排证据等级；歧义能力单独统计。",
+          "implementation": "path_specific_scoring_and_qrel_metadata_updated"
+        },
+        "requires_human_reconfirmation": false
+      },
+      "qrels_before": [
+        {
+          "chunk_id": null,
+          "course": "数据结构",
+          "doc_id": "D02",
+          "evidence_quote": "快速排序平均时间复杂度为 O(n log n)，最坏情况下为 O(n^2)。",
+          "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+          "grade": 1,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+          "necessary": true,
+          "page": 3,
+          "para_index": 12,
+          "query_id": "q040",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "第3章 排序、查找与复杂度",
+          "semester": "2024-2025-2",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        },
+        {
+          "chunk_id": null,
+          "course": "数据结构",
+          "doc_id": "D02",
+          "evidence_quote": "归并排序稳定且时间复杂度稳定为 O(n log n)，但需要额外的辅助空间。堆排序借助堆这种完全二叉树结构在数组上原地完成。",
+          "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+          "necessary": true,
+          "page": 3,
+          "para_index": 13,
+          "query_id": "q040",
+          "review_action": "unchanged",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-22",
+          "reviewer_type": "ai",
+          "section": "第3章 排序、查找与复杂度",
+          "semester": "2024-2025-2",
+          "status": "ai_reviewed_pending_human_confirmation",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null
+        }
+      ],
+      "qrels_after": [
+        {
+          "chunk_id": null,
+          "course": "数据结构",
+          "doc_id": "D02",
+          "evidence_quote": "快速排序平均时间复杂度为 O(n log n)，最坏情况下为 O(n^2)。",
+          "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+          "necessary": false,
+          "page": 3,
+          "para_index": 12,
+          "query_id": "q040",
+          "review_action": "v4_ambiguous_path_and_grade_recheck",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-24",
+          "reviewer_type": "ai",
+          "section": "第3章 排序、查找与复杂度",
+          "semester": "2024-2025-2",
+          "status": "leader_spotcheck_approved_with_path_specific_scoring",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null,
+          "evidence_roles": [
+            "required_if_quicksort_is_answered"
+          ]
+        },
+        {
+          "chunk_id": null,
+          "course": "数据结构",
+          "doc_id": "D02",
+          "evidence_quote": "归并排序稳定且时间复杂度稳定为 O(n log n)，但需要额外的辅助空间。堆排序借助堆这种完全二叉树结构在数组上原地完成。",
+          "file_name": "2024-2025-2_数据结构_课件_01.pdf",
+          "grade": 2,
+          "human_verified": false,
+          "leader_decision_state": "leader_decided_pending_human_spotcheck",
+          "logical_doc_id": "L-DS-2024-2025-2-COURSEWARE-01",
+          "necessary": false,
+          "page": 3,
+          "para_index": 13,
+          "query_id": "q040",
+          "review_action": "v4_ambiguous_path_required_evidence_recheck",
+          "review_method": "ai_assisted",
+          "reviewed_on": "2026-12-24",
+          "reviewer_type": "ai",
+          "section": "第3章 排序、查找与复杂度",
+          "semester": "2024-2025-2",
+          "status": "leader_spotcheck_approved_with_path_specific_scoring",
+          "version_label": null,
+          "version_relation": "none",
+          "version_relation_to": null,
+          "evidence_roles": [
+            "required_if_merge_or_heap_is_answered"
+          ]
+        }
+      ],
+      "human_verified": false,
+      "requires_reconfirmation": false
+    }
+  ],
+  "notes": [
+    "v3-candidate保持原样；v4-candidate为未冻结候选。",
+    "AI按真实决策起草/落实，不冒充人工结论；所有人/引文/历史范围均见实际原文或真实映射。"
+  ]
+}

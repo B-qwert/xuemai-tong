@@ -1,0 +1,547 @@
+{
+  "dataset_version": "v2-candidate",
+  "human_verified": false,
+  "pending_decision_ids": [
+    "q014",
+    "q020",
+    "q035"
+  ],
+  "queries": [
+    {
+      "checks": {
+        "answer_points": "两个答案要点都有对应的 D01 p12 / D02 p12；D02 p12 需引到完整段，否则快速排序复杂度上下文缺失。",
+        "conclusion": "建议修订：题干改为询问第3章列出的内部排序，答案补充完整六种排序清单，并把 D02 p12 的 qrel 引文扩展至完整段落。",
+        "necessity": "D01 p12 支撑冒泡复杂度，D02 p12 支撑数据结构第3章列出的内部排序；两条均必要。",
+        "question": "原题干称数据结构介绍了“更高效”的排序算法，但 D02 p12 只给出快速排序的平均复杂度，未给出归并/堆排序的复杂度；该段实际列出六种内部排序。改为询问第3章列出的内部排序算法，题干与答案范围一致。",
+        "support": "D01 p12 支持冒泡平均 O(n^2)，D02 p12 完整段列出插入、冒泡、选择、快速、归并、堆六种内部排序并给出快速排序复杂度；扩展后覆盖完整清单。"
+      },
+      "decision": "revise",
+      "id": "q001",
+      "probes": [],
+      "review_note": "原题干称数据结构介绍了“更高效”的排序算法，但 D02 p12 只对快速排序给出优于冒泡的平均复杂度；该段列出的是全部六种内部排序。改为询问第3章列出的内部排序，补充完整排序清单，并扩展 D02 p12 引文。",
+      "split": "tune",
+      "summary": "原题干称数据结构介绍了“更高效”的排序算法，但 D02 p12 只对快速排序给出优于冒泡的平均复杂度；该段列出的是全部六种内部排序。改为询问第3章列出的内部排序，补充完整排序清单，并扩展 D02 p12 引文。",
+      "type": "cross_semester"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q002",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "cross_semester"
+    },
+    {
+      "checks": {
+        "answer_points": "v1 的第一条要点含“退化时 O(n)”，但本 qrel 的 D02 p9 只支持平衡时 O(log n)；退化证据在 q009 的 D02 p10，本题不应写。",
+        "conclusion": "建议修订：v1 的第一条要点改为“二叉搜索树平衡时 O(log n)”，删除退化表述。",
+        "necessity": "D02 p9 支撑第一条，D07 p13 支撑第二条；两条均必要。",
+        "support": "删除“退化时 O(n)”后，D02 p9 支持平衡复杂度，D07 p13 支持 B+ 树结构；两条要点均被覆盖。"
+      },
+      "decision": "revise",
+      "id": "q003",
+      "probes": [],
+      "review_note": "删除未被 D02 p9 支持的“退化时 O(n)”；退化证据属于 q009 的 D02 p10。",
+      "split": "tune",
+      "summary": "删除未被 D02 p9 支持的“退化时 O(n)”；退化证据属于 q009 的 D02 p10。",
+      "type": "cross_semester"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q004",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "cross_semester"
+    },
+    {
+      "checks": {
+        "ambiguity": "原题“函数调用与栈的关联”与 D01 证据不匹配；修订后歧义消除。",
+        "answer_points": "补充“函数封装/参数/返回结果”要点，使 D01 p11 有对应答案；D02 p5 支持“栈用于函数调用管理”，D02 p4 支持后进先出。",
+        "conclusion": "建议修订：采用新题干、三条答案要点，并把函数封装/参数/返回纳入 expected_concepts。",
+        "necessity": "D01 p11 支撑函数特征；D02 p5 支撑调用管理；D02 p4 支撑后进先出；均必要。",
+        "question": "原题干预设 D01 讲“函数调用”，但 D01 p11 只讲函数封装、参数和返回；改为询问函数特点并引向栈的调用管理，问题成立。",
+        "support": "修订后 D01 p11 + D02 p4/p5 覆盖全部要点，包括函数的三个特征与栈操作原则。"
+      },
+      "decision": "revise",
+      "id": "q005",
+      "probes": [],
+      "review_note": "题干原先把 D01 讲成“函数调用”，但 D01 p11 只讲函数封装、参数和返回；修订为由函数特征引向栈的调用管理，并补充函数特征要点。",
+      "split": "test",
+      "summary": "题干原先把 D01 讲成“函数调用”，但 D01 p11 只讲函数封装、参数和返回；修订为由函数特征引向栈的调用管理并补充函数特征要点后，证据充分。",
+      "type": "cross_semester"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q006",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "cross_semester"
+    },
+    {
+      "checks": {
+        "conclusion": "建议保留，仅把 D02 p15 标为 necessary=false；题干中的课程/学期范围仍覆盖两条证据来源。",
+        "necessity": "D07 p17 已同时支持“程序设计基础循环/数组”和“数据结构树/排序/查找”两个答案要点；D02 p15 只泛化说排序与查找是基础，不增加要点，标为非必要。"
+      },
+      "decision": "keep",
+      "id": "q007",
+      "probes": [],
+      "review_note": "D02 p15 为非必要补充证据；D07 p17 直接支持两个要点。",
+      "split": "tune",
+      "summary": "D02 p15 为非必要补充证据；D07 p17 直接支持两个要点。",
+      "type": "cross_semester"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q008",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "cross_semester"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q009",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "cross_semester"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q010",
+      "probes": [],
+      "review_note": "",
+      "split": "test",
+      "summary": "D02 p9 支持平衡二叉搜索树 O(log n)，D02 p10 支持退化 O(n) 以及平衡和 B+ 树索引；答案要点与证据一致，建议保留。",
+      "type": "cross_semester"
+    },
+    {
+      "checks": {
+        "answer_points": "D02 p14 支持二分查找 O(log n)；D07 p15 扩到完整段后支持查询优化器、统计信息与合理使用索引等要点；D07 p17 支撑“数据结构查找/索引联系”。",
+        "conclusion": "建议修订：扩展 D07 p15 引文并新增 D07 p17；题干与答案要点保持不变。",
+        "necessity": "D02 p14 是查找复杂度，D07 p15 是优化器/索引手段，D07 p17 是课程关联；三者各司其职。",
+        "support": "旧 D07 p15 quote 只截到优化器首句，“合理使用索引”落在未引用后文；扩引并新增D07 p17 后可覆盖全部要点。"
+      },
+      "decision": "revise",
+      "id": "q011",
+      "probes": [],
+      "review_note": "D07 p15 扩为完整段并增加 D07 p17，把查找算法与索引/查询优化的联系纳入证据。",
+      "split": "tune",
+      "summary": "D07 p15 扩为完整段并增加 D07 p17，把查找算法与索引/查询优化的联系纳入证据。",
+      "type": "cross_semester"
+    },
+    {
+      "checks": {
+        "ambiguity": "问题本身不歧义；原有的类别、课程与学期元数据同证据来源不一致。",
+        "answer_points": "原第二条要点“TXT 提到后续数据结构课程会介绍快速、归并、堆排序”既不受两个引文支持，也超出问题范围；改为“两者对冒泡基本过程与平均复杂度描述一致”。",
+        "category": "D09 与 D01 同属 2024-2025-1，原 cross_semester 标注不成立；题目要求比较两个来源，归为 multi_hop。",
+        "conclusion": "建议修订：type→multi_hop、课程/学期改为程序设计基础 2024-2025-1、删除 D02 p13、扩展两条引文并改写第二条答案要点。",
+        "duplicates": "D09 与 D01 是不同文件，不是同段重复；题目明确要求比较，两边都是必要来源；未引用完全重复的 D10。",
+        "locations": "D09 为 TXT（page=null）、D01 为 PDF p3；两个段落索引正确，课程与学期已按来源修正。",
+        "necessity": "D09 p4 和 D01 p12 各支撑一个来源，比较题需要两者；D02 p13 与本问题无关。",
+        "support": "删除无关的 D02 p13、扩展 D09 p4 与 D01 p12 到完整段后，两条要点均被覆盖。"
+      },
+      "decision": "revise",
+      "id": "q012",
+      "probes": [],
+      "review_note": "D09 与 D01 同属 2024-2025-1，原 cross_semester 分类不成立；改为 multi_hop 对比题，删除无关的 D02 p13 和未受支持的第二要点。",
+      "split": "tune",
+      "summary": "D09 与 D01 同属 2024-2025-1，原 cross_semester 分类不成立；改为 multi_hop 对比题，删除无关的 D02 p13 和未受支持的第二要点。",
+      "type": "multi_hop"
+    },
+    {
+      "checks": {
+        "ambiguity": "原题没有要求选择 D06 还是 D07；当前答案无法固定 SQL 版本。改用已确定的 D07 版本，D06/D07 版本关系仍列为待确认事项。",
+        "answer_points": "原第二条“SELECT 语句用于从表中选择列”并非 D06 p4 的原文措辞，且 D06 版本待确认；改为 SQL 是标准查询语言并列出常用查询子句。",
+        "conclusion": "建议修订：D01 p7→p8、D06 p4→D07 p4，保留 D01 p9 与 D07 p17；答案要点按循环/数组基础与 SQL 查询子句改写。",
+        "duplicates": "未同时使用 D06/D07 同一内容；D01 p8 替换 p7 后不再使用过泛的“基本控制结构”句，无同段重复。",
+        "locations": "D01 p8 为 PDF p2、D01 p9 为 PDF p2、D07 p4/p17 为 MD（page=null）；段落索引正确。",
+        "necessity": "D01 p8 支撑循环、D01 p9 支撑数组、D07 p4 支撑 SQL 子句、D07 p17 支撑课程关联；均必要。",
+        "support": "D07 p4 支持 SQL 定义与查询子句，D07 p17 支持基础课程关联；D01 p8 支持循环，D01 p9 支持数组；四条证据各覆盖一个子问题。"
+      },
+      "decision": "revise",
+      "id": "q013",
+      "probes": [],
+      "review_note": "D01 p8 替换 p7，D07 p4 替换未确认版本 D06 p4；补全循环/数组与 SQL 子句要点。",
+      "split": "tune",
+      "summary": "D01 p8 替换 p7，D07 p4 替换未确认版本 D06 p4；补全循环/数组与 SQL 子句要点。",
+      "type": "cross_semester"
+    },
+    {
+      "checks": {
+        "ambiguity": "若 D06/D07 不能确认是先后版本，题干前提和“是否改善”的问法需要改写或排除。",
+        "conclusion": "建议保留（待确认）：在队长确认 D06/D07 版本关系前，不作为正式实验题，也不得宣称“v1→v2 改进”已被证实。",
+        "duplicates": "D06 与 D07 是版本候选，不是完全重复；D02/D03、D09/D10 才是完全重复对。",
+        "locations": "D06/D07 均为 MD（page=null）；段落索引与章节正确；version_relation 待确认。",
+        "necessity": "比较题需要两版证据：D06 p13 支撑索引概览，D07 p13/p14/p15 分别支撑 B+ 树、联合/覆盖索引和查询优化器。",
+        "question": "题干要求比较 D06“第1版”和 D07“第2版”，但两者的版本先后关系是version_candidate_pending_confirmation，尚未由队长确认。",
+        "support": "D06 p13 支持索引种类及利弊；D07 p13 支持 B+ 树结构，D07 p14 支持联合索引最左前缀与覆盖索引，D07 p15 支持查询优化器；但“第1版→第2版”的前提未确认。"
+      },
+      "decision": "keep",
+      "id": "q014",
+      "probes": [],
+      "review_note": "题干依赖 D06/D07 为先后两版的关系；该关系仍为待确认候选。",
+      "split": "tune",
+      "summary": "题干依赖 D06/D07 为先后两版的关系；该关系仍为待确认候选。",
+      "type": "multi_hop"
+    },
+    {
+      "checks": {
+        "conclusion": "建议保留：D08 p7 仅标非必要，题干、答案要点和 qrel 数量不变。",
+        "necessity": "D06 p10/p11 已足够回答；D08 p7 标为 necessary=false。",
+        "support": "D06 p10 支持 ACID，D06 p11 支持丢失修改/不可重复读/读脏数据；D08 p7 只是重复 ACID 定义，不增加要点。"
+      },
+      "decision": "keep",
+      "id": "q015",
+      "probes": [],
+      "review_note": "D06 p10/p11 已足够回答；D08 p7 仅补充，标为非必要证据。",
+      "split": "test",
+      "summary": "D06 p10/p11 完整支持 ACID 与并发问题；D08 p7 只是相同定义的补充，标为非必要证据，建议保留。",
+      "type": "multi_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q016",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "multi_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q017",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "multi_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q018",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "multi_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q019",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "multi_hop"
+    },
+    {
+      "checks": {
+        "ambiguity": "题目内容本身不歧义；存在的是类别定义重叠，不是答案多解。",
+        "category": "证据跨 D02（2024-2025-2）与 D07（2025-2026-1），题目又要求比较平衡/退化并解释 B+ 范围查询，属于跨学期与多跳的重叠情形；保留测试集原 multi_hop 标注，口径待队长确认。",
+        "conclusion": "建议保留（待类别口径确认）：原 multi_hop 标注与测试划分不变，在实验报告中披露跨学期类别重叠。",
+        "necessity": "三条 qrel 分别覆盖平衡、退化/索引、B+ 范围查询，均必要。",
+        "support": "D02 p9 支持平衡复杂度，D02 p10 支持退化与平衡/索引，D07 p13 支持 B+ 范围查询；三条证据覆盖全部要点。"
+      },
+      "decision": "keep",
+      "id": "q020",
+      "probes": [],
+      "review_note": "证据跨学期且需要多跳；保留测试集原有 multi_hop 标注，分类口径待队长确认。",
+      "split": "test",
+      "summary": "平衡/退化复杂度与 B+ 范围查询的证据完整；题目同时跨学期并需要多跳，保留原测试集 multi_hop 标注，分类口径待确认。",
+      "type": "multi_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q021",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q022",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q023",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q024",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q025",
+      "probes": [],
+      "review_note": "",
+      "split": "test",
+      "summary": "D02 p11 直接说明有序表二分查找 O(log n)，答案与证据一致，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q026",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q027",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q028",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q029",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q030",
+      "probes": [],
+      "review_note": "",
+      "split": "test",
+      "summary": "D06 p6 支持第一、第二、第三范式的条件；D07 p7 给出规范化目的，答案要点一致，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q031",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q032",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q033",
+      "probes": [],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "single_hop"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q034",
+      "probes": [
+        "Dijkstra: 0",
+        "最短路径: 0",
+        "图论: 0"
+      ],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "no_answer"
+    },
+    {
+      "checks": {
+        "ambiguity": "“快照读”可能被理解为非标准术语；需确认问题措辞，避免把术语争议误判为资料缺失。",
+        "answer_points": "标准答案要求指出资料只提到多版本并发控制（MVCC），没有快照读实现细节；这与全文探针结果一致。",
+        "conclusion": "建议保留（待口径确认）：no_answer 判定与探针一致；确认“快照读”措辞前不得将本题用于对外结论。",
+        "duplicates": "无 qrel，不适用重复证据标注。",
+        "evidence_exists": "无 qrel；探针结果：快照读=0、MVCC=0、undo=0、ReadView=0；“多版本并发控制”仅出现在 D06 p11、D07 p11，且没有快照读实现。",
+        "locations": "无证据可定位；术语命中位置为 D06 p11、D07 p11（MD，page=null）。",
+        "necessity": "无 qrel，不适用必要证据标注。",
+        "question": "题干询问事务隔离级别“快照读”的实现，术语在课程语境中并非标准表述；按“是否找到实现说明”判定为合理 no_answer 题，但“快照读”的措辞待队长确认。",
+        "support": "仅有术语命中，不能支撑实现方法；保留 no_answer 作为数据可用性边界题。"
+      },
+      "decision": "keep",
+      "id": "q035",
+      "probes": [
+        "快照读: 0",
+        "MVCC: 0",
+        "undo: 0",
+        "ReadView: 0",
+        "多版本并发控制: D06 p11、D07 p11（仅术语，无实现细节）"
+      ],
+      "review_note": "全文只出现“多版本并发控制”，无快照读实现细节；保留 no_answer，口径待确认。",
+      "split": "test",
+      "summary": "全量探针只命中“多版本并发控制”术语（D06 p11、D07 p11），无快照读实现细节；保留 no_answer，口径待确认。",
+      "type": "no_answer"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q036",
+      "probes": [
+        "链表反转: 0",
+        "反转: 0",
+        "链表: D02 p3/p10、D03、D04 p3（无反转说明）"
+      ],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "no_answer"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q037",
+      "probes": [
+        "红黑树: 0",
+        "旋转: 0",
+        "平衡树: D02 p10、D03 p10（无红黑树或旋转步骤）"
+      ],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "no_answer"
+    },
+    {
+      "checks": {
+        "ambiguity": "题干“分解例题及答案”与资料范围不一致是本题要测的边界，不是资料缺页。",
+        "conclusion": "建议保留：DOCX 完整性已核实，无答案判定成立。",
+        "duplicates": "无 qrel，不适用重复证据标注。",
+        "evidence_exists": "无 qrel；探针命中“第三范式分解/分解例题/例题答案”均为 0；D05 DOCX 包含 9 段 + 1 表，zip 无 word/media，解析 warnings 为空。",
+        "locations": "D05 DOCX 无页码；9 段、1 表与原文完整，未发现媒体/附件遗漏。",
+        "necessity": "无 qrel，不适用必要证据标注。",
+        "support": "资料只给第三范式要求，没有分解步骤或答案，因此足以判定“无答案”边界，但不能生成分解答案。"
+      },
+      "decision": "keep",
+      "id": "q038",
+      "probes": [
+        "第三范式分解: 0",
+        "分解例题: 0",
+        "例题答案: 0",
+        "DOCX: 9 段 + 1 表；zip 无 word/media；4 chunks；0 warnings"
+      ],
+      "review_note": "DOCX 9 段 + 1 表，无媒体/附件；资料仍未给出分解例题答案，保留 no_answer。",
+      "split": "tune",
+      "summary": "DOCX 9 段 + 1 表，无媒体/附件；资料仍未给出分解例题答案，保留 no_answer。",
+      "type": "no_answer"
+    },
+    {
+      "checks": {},
+      "decision": "keep",
+      "id": "q039",
+      "probes": [
+        "线性代数: 0",
+        "特征值: 0",
+        "矩阵: 0"
+      ],
+      "review_note": "",
+      "split": "tune",
+      "summary": "逐项检查通过，建议保留。",
+      "type": "no_answer"
+    },
+    {
+      "checks": {
+        "ambiguity": "不同算法复杂度不同，问题本身确有歧义；这是本题测试目标，不是缺陷。",
+        "conclusion": "建议保留：维持 ambiguous 类型，不强行改成单一答案。",
+        "necessity": "两条证据分别覆盖快速/常见排序与归并/堆排序，均为必要。",
+        "question": "题干故意不指定排序算法，问“时间复杂度”，属于设计好的歧义题；答案要求澄清算法或列出多种情况，问题设计合理。",
+        "support": "D02 p12 给出快速排序平均/最坏复杂度和多种排序名称，D02 p13 给出归并稳定 O(n log n)和堆排序；足够支撑“需澄清或分情况”的回答。"
+      },
+      "decision": "keep",
+      "id": "q040",
+      "probes": [],
+      "review_note": "问题本身故意歧义；补充多种排序复杂度证据，回答要求澄清或列出多种情况。",
+      "split": "test",
+      "summary": "问题本身故意歧义；D02 p12 提供多种排序及其复杂度，D02 p13 补充归并/堆排序，回答要求澄清或列出多种情况，建议保留。",
+      "type": "ambiguous"
+    }
+  ],
+  "recommendation_counts": {
+    "exclude": 0,
+    "keep": 34,
+    "revise": 6
+  },
+  "review_method": "ai_assisted",
+  "reviewed_on": "2026-12-22",
+  "reviewer_type": "ai",
+  "schema_version": "stage07-dataset-ai-review-v2",
+  "source_version": "v1-candidate",
+  "split_unchanged": {
+    "test": 8,
+    "tune": 32
+  },
+  "test_ids": [
+    "q005",
+    "q010",
+    "q015",
+    "q020",
+    "q025",
+    "q030",
+    "q035",
+    "q040"
+  ]
+}

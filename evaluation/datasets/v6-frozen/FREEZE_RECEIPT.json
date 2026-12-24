@@ -1,0 +1,22 @@
+{
+  "schema_version": "stage07-final-freeze-receipt-v1",
+  "dataset_version": "v6-frozen",
+  "frozen": true,
+  "frozen_at": "2026-12-24T19:49:49+08:00",
+  "authorized_gate": "G1",
+  "frozen_from": "v6-candidate",
+  "source_candidate_meta_sha256": "3f33792e22a43566ec1ad4b88512aaae39f78a83f5e9cf67be9bc379ed96bbb9",
+  "frozen_meta_sha256": "11c0d2458b6ff4b6c86f7831c04612511762eb4938899c29542351f0245c6173",
+  "queries_sha256": "503fc2d619cbc54382c4114d7aedbd16d762e613b4aa1a05f28deccac50891fd",
+  "qrels_sha256": "96733eb1935086e4452151b4609ce2784d0380efc10a49d7462e1d25fae49e03",
+  "queries_bytes_identical_to_candidate": true,
+  "qrels_bytes_identical_to_candidate": true,
+  "candidate_quality_audit_sha256": "1527640212bdc418d9c8004479f907ce8859c7791ad887e9ccccee6aeab662f8",
+  "candidate_runtime_validation_sha256": "bfe6e3293287d8902955ad7c48f1f561f3797e5cc1d0abc5ed478380b64ce33c",
+  "corpus_fingerprint_combined_sha256": "f8750363dab249256184ef722a327241f83de6a44c2e8bdb1b46bb7167aa6ae8",
+  "d07_sha256": "55cf941a406b4cbb7e7a1875fdd15ff1f024edb24db5810cb750f8e420d673fc",
+  "index_build_id": "stage07-delivery-6cb4287151de",
+  "index_rebuilt_for_freeze": false,
+  "runtime_qrels_sha256": "1ff4a00289d2c7a9c763718a7865c079a54b08ba684f5d94a08e4733102b934d",
+  "note": "正式冻结只更新版本标识/元数据/来源绑定，无内容与runtime重建；不把重命名当新索引。"
+}

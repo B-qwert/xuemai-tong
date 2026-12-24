@@ -1,0 +1,33 @@
+{
+  "schema_version": "stage07-leader-decisions-v1",
+  "dataset_version": "v3-candidate",
+  "decision_date": "2026-12-23",
+  "approved_by": "项目总协调（明确批准七项决策）",
+  "human_verified": false,
+  "review_method": "ai_assisted",
+  "reviewer_type": "ai",
+  "requires_further_human_spotcheck": true,
+  "frozen": false,
+  "decisions": [
+    "six题修订方向批准；q005 D01 p11 grade 1→2（直接支持必要要点）",
+    "q007 D02 p15、q015 D08 p7 necessary=false 批准；q007 仅知识关联，不是必须跨学期检索",
+    "D06/D07 确认为合成资料设计先后版本；q014 仅该题显式历史检索",
+    "q020 主类别 multi_hop 保留，额外记录跨学期属性",
+    "q035 保留 no_answer，限定为当前资料是否提供 MVCC 快照读实现细节",
+    "q040 保留 ambiguous，不强制唯一答案",
+    "q010 补充需要数据库课程 B+ 树结构/范围查询的直接要点；q011 报告描述纠正，JSONL 原文为准"
+  ],
+  "changed_query_ids": [
+    "q005",
+    "q007",
+    "q010",
+    "q011",
+    "q012",
+    "q013",
+    "q014",
+    "q015",
+    "q020",
+    "q035",
+    "q040"
+  ]
+}

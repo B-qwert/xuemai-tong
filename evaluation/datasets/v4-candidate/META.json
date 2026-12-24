@@ -1,0 +1,184 @@
+{
+  "version": "v4-candidate",
+  "created": "2026-12-24",
+  "generated_on": "2026-12-24",
+  "derived_from": "v3-candidate",
+  "creator": "阶段七最终收尾修复（AI依据项目总协调真实决策起草；human_verified=false）",
+  "status": "remediation_candidate_pending_reconfirmation",
+  "frozen": false,
+  "review_method": "ai_assisted",
+  "reviewer_type": "ai",
+  "human_verified": false,
+  "human_review_required": true,
+  "query_count": 40,
+  "qrel_count": 69,
+  "split_counts": {
+    "tune": 32,
+    "test": 8
+  },
+  "type_counts": {
+    "ambiguous": 1,
+    "cross_semester": 12,
+    "multi_hop": 8,
+    "no_answer": 6,
+    "single_hop": 13
+  },
+  "leader_spotcheck_2026_12_24": {
+    "completed_on": "2026-12-24",
+    "query_ids": [
+      "q001",
+      "q003",
+      "q005",
+      "q007",
+      "q010",
+      "q011",
+      "q012",
+      "q013",
+      "q014",
+      "q015",
+      "q020",
+      "q025",
+      "q030",
+      "q035",
+      "q040"
+    ],
+    "total": 15,
+    "test": 8,
+    "tune": 7,
+    "original_agree_retain_count": 8,
+    "original_pending_revision_count": 7,
+    "agree_retain_ids": [
+      "q005",
+      "q010",
+      "q025",
+      "q035",
+      "q040",
+      "q001",
+      "q012",
+      "q014"
+    ],
+    "pending_revision_ids": [
+      "q015",
+      "q020",
+      "q030",
+      "q003",
+      "q007",
+      "q011",
+      "q013"
+    ],
+    "decision_file": "leader_decisions_2026_12_24.json",
+    "does_not_imply_full_40_human_review": true
+  },
+  "changed_query_ids": [
+    "q001",
+    "q003",
+    "q005",
+    "q007",
+    "q010",
+    "q011",
+    "q012",
+    "q013",
+    "q014",
+    "q015",
+    "q016",
+    "q020",
+    "q025",
+    "q028",
+    "q029",
+    "q030",
+    "q035",
+    "q040"
+  ],
+  "requires_multi_semester_evidence_query_ids": [
+    "q001",
+    "q002",
+    "q003",
+    "q004",
+    "q005",
+    "q006",
+    "q007",
+    "q008",
+    "q009",
+    "q010",
+    "q011",
+    "q013",
+    "q020"
+  ],
+  "requires_multi_semester_evidence_count": 13,
+  "primary_cross_semester_type_count": 12,
+  "primary_cross_semester_required_count": 12,
+  "cross_semester_required_count": 13,
+  "secondary_cross_semester_multi_hop_ids": [
+    "q020"
+  ],
+  "requires_explicit_history_query_ids": [
+    "q014",
+    "q028"
+  ],
+  "history_scope_status": "logical_file_ids_and_fresh_real_runtime_version_ids_recorded",
+  "requires_human_reconfirmation_query_ids": [
+    "q003",
+    "q007",
+    "q011",
+    "q013",
+    "q015",
+    "q016",
+    "q020",
+    "q028",
+    "q029",
+    "q030"
+  ],
+  "requires_human_reconfirmation_count": 10,
+  "unreviewed_evidence_revision_query_ids": [
+    "q016",
+    "q028",
+    "q029"
+  ],
+  "changes_file": "candidate_changes.json",
+  "leader_decision_report": "leader_decisions_2026_12_24.json",
+  "notes": [
+    "v1-draft/v1-candidate/v2-candidate/v3-candidate 均保留未覆盖。",
+    "human_verified=false；15题抽查不等于40题全量人工审核；不生成人工一致率/Kappa/人工通过率。",
+    "q003/q007/q011/q020 为待再次确认的新题草稿；q013为按确认方向落实待复核；q015/q030按条件核验后重绑当前D07；q016/q028/q029原未抽查、改动后待复核。",
+    "q014与q028是显式历史范围题；默认current-only不得全局放宽。",
+    "所有证据引文均为实际盘点原文精确子串；所有未抽查/待确认题仍未标记人工确认。"
+  ],
+  "history_scope_runtime": {
+    "index_build_id": "stage07-remediation-20b9dd36f39c",
+    "runtime_map": "final-remediation/runtime-mapping/stage07-v4-runtime-chunk-map.json",
+    "mapping_dataset_version": "v4-candidate",
+    "q014_version_ids": [
+      "945843cc-d823-408e-be2f-c0c0c1be61e0",
+      "c3dbdc93-2bea-4284-b659-98cce9fc0da1"
+    ],
+    "q028_version_ids": [
+      "945843cc-d823-408e-be2f-c0c0c1be61e0"
+    ],
+    "note": "version IDs come from the fresh real v4 runtime ingestion; no fake/placeholder IDs"
+  },
+  "quality_audit": {
+    "mode": "AI_assisted_structural_text_overlap_audit",
+    "completed_on": "2026-12-24",
+    "structural_validation_errors": [
+      "q016: multi_hop label but only 1 evidence paragraph/source",
+      "q019: multi_hop label but only 1 evidence paragraph/source"
+    ],
+    "bad_quotes_or_metadata": [],
+    "expected_vs_qrel_mismatch": [],
+    "unapproved_followup_groups": 5,
+    "unapproved_followup_query_ids": [
+      "q004",
+      "q008",
+      "q009",
+      "q010",
+      "q015",
+      "q016",
+      "q019",
+      "q029",
+      "q032",
+      "q033"
+    ],
+    "report": "stage-07-integration-work/final-remediation/v4-quality-audit.json",
+    "note": "Followups were not auto-modified; need leader decision. AI audit is not human verification."
+  }
+}

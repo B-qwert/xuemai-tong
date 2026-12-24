@@ -46,7 +46,7 @@ describe('应用布局、路由与主要页面', () => {
     renderAt('/dashboard');
     expect((await screen.findAllByText(/Mock 模拟模式/)).length).toBeGreaterThan(0);
     expect(
-      await screen.findByText(/页面使用仓库 docs\/contracts\/mock 样例数据/),
+      await screen.findByText(/页面使用仓库 docs\/contracts\/mock 样例及前端的明确模拟场景/),
     ).toBeInTheDocument();
     expect(await screen.findByText('机器学习课件')).toBeInTheDocument();
     expect(await screen.findByText(/Mock 示例掩码（虚构，非真实密钥）/)).toBeInTheDocument();
@@ -103,6 +103,7 @@ describe('应用布局、路由与主要页面', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: '检索学期范围' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: '检索课程范围' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: '检索资料类型范围' })).toBeInTheDocument();
     expect(
       await screen.findByRole('button', { name: /打开会话 梯度下降最早在哪门课学的/ }),
     ).toBeInTheDocument();
@@ -133,7 +134,9 @@ describe('应用布局、路由与主要页面', () => {
   it('知识脉络路由显示图谱页、根节点筛选与 Mock 合成关系警示', async () => {
     renderAt('/graph');
     expect(await screen.findByRole('heading', { level: 1, name: '知识脉络' })).toBeInTheDocument();
-    expect(await screen.findByText(/Mock 样例图谱包含阶段五预置的合成关系/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Mock 样例图谱只覆盖机器学习课程的预置合成关系/),
+    ).toBeInTheDocument();
     expect(await screen.findByText(/9 个节点 · 8 条关系/)).toBeInTheDocument();
     expect(screen.getByText(/橙色粗实线单向箭头才表示先修关系/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '应用筛选' })).toBeInTheDocument();

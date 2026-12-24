@@ -1,0 +1,25 @@
+{
+  "schema_version": "stage07-final-legacy-decisions-v1",
+  "decision_date": "2026-12-24",
+  "decisions": [
+    {
+      "id": 1,
+      "decision": "同意q033最小修订方案，无补充意见",
+      "authorization": "若原文完整支持授权方案且无新的严重重合，可直接落实，无需新增逐题人工审核，但须G1报告展示完整题干/答案/原文/映射整体验收；不得把方案授权描述为已逐字核验实际原文。",
+      "actual_result": "D04 p4真实原文完整支持两答案要点；一独立段/证据单元足够，保持q033/tune/single_hop，新证据D04p4 grade2 necessary；已完成，不等同新增逐题人工验证。"
+    },
+    {
+      "id": 2,
+      "decision": "保留q015 multi_hop分类",
+      "authorization": "保留test/multi_hop/原题/答案/D07 p10,p11必要、D08 p7非必要；披露两个D07必要段同child且child+parent覆盖完整答案，不得作为复杂链式推理充分证明。",
+      "actual_result": "未改q015内容或分类；v6按新索引重新验证child映射。"
+    },
+    {
+      "id": 3,
+      "decision": "保留q018 multi_hop分类",
+      "authorization": "保留tune/multi_hop/原题/答案/必要证据；与q015同口径披露D07 p14,p15同child局限，不擅改。",
+      "actual_result": "未改q018内容或分类；v6按新索引重新验证child映射。"
+    }
+  ],
+  "note": "These three are final handling-policy decisions; they are not added to per-question human review coverage (25→28 or 18→20) and q033 is not counted as a new individual original-text review."
+}

@@ -280,6 +280,11 @@ export const DEGRADED_REASON_LABEL: Record<string, string> = {
   llm_unavailable: 'AI 生成服务暂不可用，已降级为检索结果。',
   no_api_key: '后端未配置 AI 服务，已降级为检索结果。',
   budget_exceeded: '调用预算已用尽，已降级为检索结果。',
+  fallback_invalid_citations: '引用未通过合法性检查，回答已被拒绝或降级；不能视为有依据的结论。',
+  fallback_mixed_citations: '部分引用未通过合法性检查，后端已标记安全降级。',
+  fallback_uncited_answer: '本次回答未提供可核对的引用，不能视为已由资料证据支持。',
+  fallback_no_evidence: '当前资料范围内没有检索到足够证据，无法给出有依据的回答。',
+  retrieval_failed: '资料检索失败，本次未能获得可用证据。',
 };
 
 export function labelForTool(name?: string | null, backendLabel?: string | null): string {

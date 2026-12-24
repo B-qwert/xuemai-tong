@@ -18,7 +18,7 @@ import type {
   SseEventName,
 } from '@/types/chat';
 
-type ScenarioKey = 'trace' | 'degraded' | 'multi_tool';
+type ScenarioKey = 'trace' | 'degraded' | 'multi_tool' | 'no_evidence' | 'mixed_history';
 
 interface WorkingEvent {
   delay_ms?: number;
@@ -27,12 +27,222 @@ interface WorkingEvent {
 }
 
 function chooseScenario(question: string): ScenarioKey {
+  if (
+    question.includes('无答案') ||
+    question.includes('没有资料') ||
+    question.includes('无充分') ||
+    question.includes('资料不足')
+  ) {
+    return 'no_evidence';
+  }
+  if (
+    question.includes('引用失效') ||
+    question.includes('历史引用') ||
+    question.includes('混合引用')
+  ) {
+    return 'mixed_history';
+  }
   if (question.includes('降级') || question.includes('LLM')) return 'degraded';
   if (question.includes('Dijkstra') || question.includes('课设')) return 'multi_tool';
   return 'trace';
 }
 
 function scenarioEvents(key: ScenarioKey): { description: string; events: SseFixtureEvent[] } {
+  if (key === 'no_evidence') {
+    return {
+      description: '前端 Mock 附加场景：无充分资料（非共享契约数据）',
+      events: [
+        {
+          delay_ms: 180,
+          event: 'agent_start',
+          data: {
+            run_id: 'run_mock_no_evidence',
+            session_id: 'ses_mock_no_evidence',
+            user_message_id: 'msg_mock_no_evidence_user',
+            degraded_mode: false,
+          },
+        },
+        {
+          delay_ms: 280,
+          event: 'plan_ready',
+          data: {
+            intent: 'search',
+            plan: [
+              {
+                step: 1,
+                tool: 'search_knowledge',
+                args_summary: '查询: 当前问题（Mock 无充分资料演示）',
+              },
+            ],
+          },
+        },
+        {
+          delay_ms: 100,
+          event: 'tool_start',
+          data: {
+            step: 1,
+            tool: 'search_knowledge',
+            args_summary: '查询: 当前所选范围',
+          },
+        },
+        {
+          delay_ms: 300,
+          event: 'tool_result',
+          data: {
+            step: 1,
+            tool: 'search_knowledge',
+            ok: true,
+            summary: '未检索到可用证据',
+            latency_ms: 300,
+            count: 0,
+          },
+        },
+        {
+          delay_ms: 100,
+          event: 'retrieval_result',
+          data: { total: 0, top_k: 8, filters: { semester_ids: null, course_ids: null } },
+        },
+        {
+          delay_ms: 150,
+          event: 'answer_delta',
+          data: {
+            delta:
+              '在当前所选资料范围内，没有找到足够证据回答这个问题，因此不能给出有依据的结论。请放宽学期、课程或资料类型范围，或先上传并完成索引相关资料。',
+          },
+        },
+        {
+          delay_ms: 200,
+          event: 'done',
+          data: {
+            run_id: 'run_mock_no_evidence',
+            message_id: 'msg_mock_no_evidence_assistant',
+            status: 'degraded',
+            total_latency_ms: 1010,
+            total_tokens: 0,
+            tool_call_count: 1,
+            degraded: true,
+            degraded_reason: 'fallback_no_evidence',
+            citation_status: 'none',
+            evidence_supported: false,
+            semantic_support: 'not_checked',
+          },
+        },
+      ],
+    };
+  }
+  if (key === 'mixed_history') {
+    return {
+      description: '前端 Mock 附加场景：混合引用与历史失效（非共享契约数据）',
+      events: [
+        {
+          delay_ms: 180,
+          event: 'agent_start',
+          data: {
+            run_id: 'run_mock_mixed_history',
+            session_id: 'ses_mock_mixed_history',
+            user_message_id: 'msg_mock_mixed_history_user',
+            degraded_mode: false,
+          },
+        },
+        {
+          delay_ms: 260,
+          event: 'plan_ready',
+          data: {
+            intent: 'locate',
+            plan: [
+              {
+                step: 1,
+                tool: 'locate_source',
+                args_summary: '定位: 两段历史引用（含失效来源）',
+              },
+            ],
+          },
+        },
+        {
+          delay_ms: 100,
+          event: 'tool_start',
+          data: {
+            step: 1,
+            tool: 'locate_source',
+            args_summary: '定位: 两段历史引用（含失效来源）',
+          },
+        },
+        {
+          delay_ms: 320,
+          event: 'tool_result',
+          data: {
+            step: 1,
+            tool: 'locate_source',
+            ok: true,
+            summary: '定位到 2 条引用，其中 1 条引用已失效',
+            latency_ms: 320,
+            count: 2,
+          },
+        },
+        {
+          delay_ms: 120,
+          event: 'citation',
+          data: {
+            citation_index: 1,
+            citation_id: 'cit_01HQ0000000000000000001',
+            document_title: '最优化方法讲义',
+            semester_name: '2024-2025学年第一学期',
+            course_name: '最优化方法',
+            page_no: 18,
+            quote:
+              '梯度下降法是最基础的一阶迭代优化方法，其更新规则为 θ := θ - α∇J(θ)，其中 α 为学习率。',
+            relevance: 'high',
+            is_valid: true,
+            file_available: true,
+            semantic_support: 'not_checked',
+          },
+        },
+        {
+          delay_ms: 120,
+          event: 'citation',
+          data: {
+            citation_index: 2,
+            citation_id: 'cit_01HQ0000000000000000003',
+            document_title: '操作系统实验指导',
+            semester_name: '2024-2025学年第二学期',
+            course_name: '操作系统',
+            page_no: 22,
+            quote: '（原文快照）时间片轮转调度中，时间片大小的选择会影响上下文切换开销与响应时间。',
+            relevance: 'medium',
+            is_valid: false,
+            file_available: false,
+            semantic_support: 'not_checked',
+          },
+        },
+        {
+          delay_ms: 140,
+          event: 'answer_delta',
+          data: {
+            delta:
+              '资料中给出了梯度下降的基本更新规则[1]。另有一条历史引用指向已经失效的操作系统实验指导[2]，它只能保留为来源快照，不能作为当前有效证据。',
+          },
+        },
+        {
+          delay_ms: 200,
+          event: 'done',
+          data: {
+            run_id: 'run_mock_mixed_history',
+            message_id: 'msg_mock_mixed_history_assistant',
+            status: 'degraded',
+            total_latency_ms: 950,
+            total_tokens: 0,
+            tool_call_count: 1,
+            degraded: true,
+            degraded_reason: 'fallback_mixed_citations',
+            citation_status: 'mixed',
+            evidence_supported: false,
+            semantic_support: 'not_checked',
+            invalid_citations: ['cit_01HQ0000000000000000003'],
+          },
+        },
+      ],
+    };
+  }
   if (key === 'degraded') {
     return {
       description: fixtures.sse.scenario_degraded.description ?? '降级演示',
@@ -156,6 +366,22 @@ function prepareMockStream(request: ChatRequest): {
     event: item.event,
     data: structuredClone(asRecord(item.data)),
   }));
+  for (const event of events) {
+    if (event.event === 'plan_ready') {
+      // 队长第二轮契约已移除该字段；前端副本待共享 Mock 实际交付后同步。
+      // 回放时只移除旧样例的废弃字段，不修改 src/mock/data 的只读 JSON。
+      delete event.data.confidence;
+    }
+    if (event.event === 'retrieval_result') {
+      const existing = asRecord(event.data.filters);
+      event.data.filters = {
+        ...existing,
+        semester_ids: request.semester_ids ?? existing.semester_ids ?? null,
+        course_ids: request.course_ids ?? existing.course_ids ?? null,
+        doc_types: request.doc_types ?? existing.doc_types ?? null,
+      };
+    }
+  }
   let sessionId = request.session_id ?? null;
   if (!sessionId) {
     sessionId = db.createSession({ title: request.question.slice(0, 30) }).id;

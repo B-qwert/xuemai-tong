@@ -232,22 +232,305 @@ describe('streamChat 使用 Mock 剧本回放也经过同一 SSE 解析器', () 
     expect(run.steps?.length).toBeGreaterThan(0);
   });
 
-  it('可恢复 error 后仍继续接收并以 degraded done 结束，不提前终止', async () => {
+  it('无引用安全降级场景不伪造 error，以唯一 degraded done 结束并持久化对应状态', async () => {
     const events: TypedSseEvent[] = [];
     await streamChat({ session_id: SESSION_ID, question: '请演示降级' }, (event) =>
       events.push(event),
     );
     const names = events.map((event) => event.event);
-    const errorIndex = names.indexOf('error');
     const doneIndex = names.indexOf('done');
-    expect(errorIndex).toBeGreaterThan(0);
-    expect(doneIndex).toBeGreaterThan(errorIndex);
-    const errorEvent = events[errorIndex];
-    expect(errorEvent?.event === 'error' && errorEvent.data.recoverable).toBe(true);
+    expect(names).not.toContain('error');
+    expect(doneIndex).toBeGreaterThan(0);
+    expect(names.filter((name) => name === 'done')).toHaveLength(1);
     const done = events[doneIndex];
     expect(done?.event === 'done' && done.data.status).toBe('degraded');
+    expect(done?.event === 'done' && done.data.degraded_reason).toBe('fallback_uncited_answer');
     const saved = await getSession(SESSION_ID);
-    expect(saved.messages?.[saved.messages.length - 1]?.status).toBe('degraded');
-    expect(saved.messages?.[saved.messages.length - 1]?.content).toContain('AI 生成服务当前不可用');
+    const assistant = saved.messages?.[saved.messages.length - 1];
+    expect(assistant?.status).toBe('degraded');
+    expect(assistant?.content).toContain('模型未在回答中标注证据编号');
+    expect(assistant?.degraded_reason).toBe('fallback_uncited_answer');
+  });
+});
+
+const AGENT_START = JSON.stringify({
+  run_id: 'run_test',
+  session_id: 'ses_test',
+  user_message_id: 'msg_user',
+  degraded_mode: false,
+});
+const DONE_OK = JSON.stringify({
+  run_id: 'run_test',
+  message_id: 'msg_assistant',
+  status: 'succeeded',
+  total_latency_ms: 12,
+  total_tokens: 5,
+  tool_call_count: 0,
+  degraded: false,
+});
+const eventBlock = (event: string, data: string): string => `event: ${event}\ndata: ${data}\n\n`;
+
+describe('阶段七 · SSE 分帧与运行时协议边界', () => {
+  it('CRLF 在块边界被拆开、混合换行、多行 data 与多个事件在同一块中均正确', () => {
+    const messages: SseMessage[] = [];
+    const parser = createSseParser((message) => messages.push(message));
+    parser.push('event: first\r');
+    expect(messages).toHaveLength(0);
+    parser.push('\ndata: {"n":1}\r\n\r');
+    expect(messages).toHaveLength(0);
+    parser.push(
+      '\nevent: second\ndata: line1\r\ndata: line2\n\r: heartbeat\n\nevent: third\ndata: {"n":3}\n\n',
+    );
+    expect(messages).toEqual([
+      { event: 'first', data: '{"n":1}' },
+      { event: 'second', data: 'line1\nline2' },
+      { event: 'third', data: '{"n":3}' },
+    ]);
+  });
+
+  it.each([
+    ['agent_start', { session_id: 's', user_message_id: 'u' }],
+    ['plan_ready', { intent: 'trace', plan: [{ step: '1', tool: 'x', args_summary: '' }] }],
+    ['tool_start', { step: 0, tool: 'search_knowledge', args_summary: '' }],
+    ['tool_result', { step: 1, tool: 'search_knowledge', ok: 'yes', summary: '', latency_ms: 0 }],
+    ['retrieval_result', { total: '8', top_k: 8, filters: {} }],
+    ['graph_update', { highlight_ids: ['id'], mode: 'merge' }],
+    ['citation', { citation_index: 0, citation_id: 'cit_1', document_title: '资料' }],
+    [
+      'citation',
+      {
+        citation_index: 2,
+        citation_id: 'cit_2',
+        document_title: '资料',
+        relevance: 'unspecified',
+      },
+    ],
+    ['answer_delta', { delta: null }],
+    ['error', { code: 'LLM_UNAVAILABLE' }],
+    [
+      'done',
+      {
+        run_id: 'r',
+        message_id: 'm',
+        status: 'success',
+        total_latency_ms: 1,
+        total_tokens: 0,
+        tool_call_count: 0,
+        degraded: false,
+      },
+    ],
+    [
+      'done',
+      {
+        run_id: 'r',
+        message_id: 'm',
+        status: 'fallback_invalid_citations',
+        total_latency_ms: 1,
+        total_tokens: 0,
+        tool_call_count: 0,
+        degraded: true,
+      },
+    ],
+  ])('已知事件 %s 的非法负载被拒绝为 SSE_PROTOCOL_ERROR', (event, data) => {
+    expect(() => decodeChatSseMessage({ event, data: JSON.stringify(data) })).toThrow(
+      expect.objectContaining({ code: 'SSE_PROTOCOL_ERROR' }),
+    );
+  });
+
+  it('plan_ready 按真实契约不要求 confidence，旧样例多余字段不会被写入事件类型', () => {
+    const withoutConfidence = decodeChatSseMessage({
+      event: 'plan_ready',
+      data: JSON.stringify({
+        intent: 'trace',
+        plan: [{ step: 1, tool: 'trace_knowledge', args_summary: '概念: 梯度下降' }],
+      }),
+    });
+    expect(withoutConfidence).toEqual({
+      event: 'plan_ready',
+      data: {
+        intent: 'trace',
+        plan: [{ step: 1, tool: 'trace_knowledge', args_summary: '概念: 梯度下降' }],
+      },
+    });
+    expect(
+      withoutConfidence?.event === 'plan_ready' && 'confidence' in withoutConfidence.data,
+    ).toBe(false);
+
+    const legacyExtra = decodeChatSseMessage({
+      event: 'plan_ready',
+      data: JSON.stringify({
+        intent: 'search',
+        confidence: 0.9,
+        plan: [{ step: 1, tool: 'search_knowledge', args_summary: '查询: 资料' }],
+      }),
+    });
+    expect(legacyExtra?.event === 'plan_ready' && 'confidence' in legacyExtra.data).toBe(false);
+  });
+
+  it('citation 保留非连续编号、null relevance 与新完整性字段，不重编号或补默认档位', () => {
+    const citation = {
+      citation_index: 5,
+      citation_id: 'cit_5',
+      document_title: '资料标题',
+      semester_name: null,
+      course_name: null,
+      page_no: null,
+      section_path: '第2章 > 2.1',
+      quote: '真实子块原文',
+      relevance: null,
+      chunk_id: 'chunk_full_identifier_0001',
+      document_id: 'doc_full_identifier',
+      version_id: 'ver_full_identifier',
+      is_valid: false,
+      file_available: false,
+      semantic_support: 'not_checked',
+    };
+    expect(decodeChatSseMessage({ event: 'citation', data: JSON.stringify(citation) })).toEqual({
+      event: 'citation',
+      data: citation,
+    });
+  });
+
+  it('error 以扁平 code/message/recoverable 为准，仍容错旧 OpenAPI 信封但不带出旧扩展字段', () => {
+    expect(
+      decodeChatSseMessage({
+        event: 'error',
+        data: JSON.stringify({ code: 'LLM_UNAVAILABLE', message: '模型不可用', recoverable: true }),
+      }),
+    ).toEqual({
+      event: 'error',
+      data: { code: 'LLM_UNAVAILABLE', message: '模型不可用', recoverable: true },
+    });
+    expect(
+      decodeChatSseMessage({
+        event: 'error',
+        data: JSON.stringify({
+          error: {
+            code: 'EMBEDDING_MODEL_UNAVAILABLE',
+            message: '向量模型不可用',
+            request_id: 'req_1',
+          },
+        }),
+      }),
+    ).toEqual({
+      event: 'error',
+      data: {
+        code: 'EMBEDDING_MODEL_UNAVAILABLE',
+        message: '向量模型不可用',
+        recoverable: false,
+      },
+    });
+  });
+
+  it('真实传输：未知事件被忽略，error 后仍可收到 done', async () => {
+    const text =
+      eventBlock('future_event', '{"ignored":true}') +
+      eventBlock('agent_start', AGENT_START) +
+      eventBlock(
+        'error',
+        JSON.stringify({ code: 'LLM_UNAVAILABLE', message: '服务不可用', recoverable: true }),
+      ) +
+      eventBlock(
+        'done',
+        JSON.stringify({ ...JSON.parse(DONE_OK), status: 'degraded', degraded: true }),
+      );
+    const fetchImpl = vi.fn(async () => fakeResponse(text)) as unknown as typeof fetch;
+    const events: TypedSseEvent[] = [];
+    await streamChat(
+      { session_id: 'ses_test', question: '测试' },
+      (event) => events.push(event),
+      undefined,
+      { mode: 'real', fetchImpl },
+    );
+    expect(events.map((event) => event.event)).toEqual(['agent_start', 'error', 'done']);
+    expect(events[2]?.event === 'done' && events[2].data.status).toBe('degraded');
+  });
+
+  it('真实传输缺少 done、done 后额外业务事件或重复 done 都拒绝，不把回答交付为完整成功', async () => {
+    const missing = eventBlock('agent_start', AGENT_START);
+    const fetchMissing = vi.fn(async () => fakeResponse(missing)) as unknown as typeof fetch;
+    const noDoneEvents: TypedSseEvent[] = [];
+    await expect(
+      streamChat(
+        { session_id: 'ses_test', question: '测试' },
+        (event) => noDoneEvents.push(event),
+        undefined,
+        { mode: 'real', fetchImpl: fetchMissing },
+      ),
+    ).rejects.toMatchObject({ code: 'SSE_PROTOCOL_ERROR' });
+    expect(noDoneEvents.some((event) => event.event === 'done')).toBe(false);
+
+    const extra =
+      eventBlock('agent_start', AGENT_START) +
+      eventBlock('done', DONE_OK) +
+      eventBlock('answer_delta', '{"delta":"迟到内容"}');
+    const fetchExtra = vi.fn(async () => fakeResponse(extra)) as unknown as typeof fetch;
+    const extraEvents: TypedSseEvent[] = [];
+    await expect(
+      streamChat(
+        { session_id: 'ses_test', question: '测试' },
+        (event) => extraEvents.push(event),
+        undefined,
+        { mode: 'real', fetchImpl: fetchExtra },
+      ),
+    ).rejects.toMatchObject({ code: 'SSE_PROTOCOL_ERROR' });
+    expect(extraEvents.some((event) => event.event === 'done')).toBe(false);
+    expect(extraEvents.some((event) => event.event === 'answer_delta')).toBe(false);
+
+    const duplicate =
+      eventBlock('agent_start', AGENT_START) +
+      eventBlock('done', DONE_OK) +
+      eventBlock('done', DONE_OK);
+    const fetchDuplicate = vi.fn(async () => fakeResponse(duplicate)) as unknown as typeof fetch;
+    await expect(
+      streamChat({ session_id: 'ses_test', question: '测试' }, vi.fn(), undefined, {
+        mode: 'real',
+        fetchImpl: fetchDuplicate,
+      }),
+    ).rejects.toMatchObject({ code: 'SSE_PROTOCOL_ERROR' });
+  });
+
+  it('重复 agent_start 或 done.run_id 与开始事件不一致时拒绝整条流', async () => {
+    const duplicateStart =
+      eventBlock('agent_start', AGENT_START) +
+      eventBlock('agent_start', AGENT_START) +
+      eventBlock('done', DONE_OK);
+    const fetchStart = vi.fn(async () => fakeResponse(duplicateStart)) as unknown as typeof fetch;
+    await expect(
+      streamChat({ session_id: 'ses_test', question: '测试' }, vi.fn(), undefined, {
+        mode: 'real',
+        fetchImpl: fetchStart,
+      }),
+    ).rejects.toMatchObject({ code: 'SSE_PROTOCOL_ERROR' });
+
+    const mismatchedDone = JSON.stringify({ ...JSON.parse(DONE_OK), run_id: 'run_other' });
+    const mismatch = eventBlock('agent_start', AGENT_START) + eventBlock('done', mismatchedDone);
+    const fetchMismatch = vi.fn(async () => fakeResponse(mismatch)) as unknown as typeof fetch;
+    const events: TypedSseEvent[] = [];
+    await expect(
+      streamChat(
+        { session_id: 'ses_test', question: '测试' },
+        (event) => events.push(event),
+        undefined,
+        { mode: 'real', fetchImpl: fetchMismatch },
+      ),
+    ).rejects.toMatchObject({ code: 'SSE_PROTOCOL_ERROR' });
+    expect(events.some((event) => event.event === 'done')).toBe(false);
+  });
+
+  it('真实模式网络失败只报错，不产生任何 Mock 回退事件', async () => {
+    const onEvent = vi.fn();
+    const fetchImpl = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+    await expect(
+      streamChat({ session_id: 'ses_test', question: '测试' }, onEvent, undefined, {
+        mode: 'real',
+        fetchImpl,
+      }),
+    ).rejects.toMatchObject({ code: 'SSE_NETWORK_ERROR' });
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(String(vi.mocked(fetchImpl).mock.calls[0]?.[0])).toContain('/chat/stream');
   });
 });

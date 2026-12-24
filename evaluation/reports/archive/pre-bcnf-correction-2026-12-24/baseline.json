@@ -1,0 +1,12 @@
+{
+  "schema_version": "stage07-pre-bcnf-correction-baseline-v1",
+  "date": "2026-12-24",
+  "reason": "Preserve pre-correction synthetic D07 sample, original inventory and manifest as historical evidence for v1-v5 candidates; not for current v6 validation.",
+  "git_head_with_pre_correction_corpus": "6f9a5a32a67d5b43035ef6f7989ea3bd9102dbf2",
+  "git_path_generator": "sample-data/generate_samples.py",
+  "old_d07_sha256": "3ba3709ff9c4b638ecc74d4f441de3ffb9e296edbd912fe2c812e137eeb630f7",
+  "old_inventory_sha256": "181cc14686ea80bfeffb5304ebd6188f44adb2908cfd02f56014b3d076c1c08d",
+  "old_manifest_sha256": "f3d338adc7b951577f0b6993cb8129c6a15ba4924bee46b39378562821a10911",
+  "old_d07_paragraph8_text": "范式化的目的是减少数据冗余、避免插入、更新和删除异常，但过度规范化会增加查询时的连接次数，因此数据库设计需要在冗余控制与查询效率之间权衡。巴斯范式 BCNF 进一步要求每个非平凡函数依赖的决定因素都是候选键。",
+  "note": "This archive preserves the incorrect pre-correction BCNF wording only as provenance for unreproducible-without-archive historical candidates. Current authoritative sample is sample-data/public/... after correction."
+}

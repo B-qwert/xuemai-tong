@@ -682,6 +682,18 @@ class TestUserIsolation:
 class TestLoopIntegration:
     """完整循环（启动 → 执行 → 停止）。"""
 
+    def test_session_client_fixture_does_not_leave_global_worker_polling(self, client) -> None:
+        """A session-scoped lifespan client must not leak its global worker.
+
+        Otherwise that worker polls a later test's monkeypatched session factory
+        and can claim the queued task before the test's own ``_claim_one``.
+        """
+        assert client.get("/api/v1/health").status_code == 200
+        assert not any(
+            thread.name == "xuemai-task-worker" and thread.is_alive()
+            for thread in threading.enumerate()
+        )
+
     def test_loop_executes_queued_task(
         self, db_session: Session, monkeypatch: pytest.MonkeyPatch
     ) -> None:

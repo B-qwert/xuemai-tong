@@ -1,13 +1,14 @@
 /** 知识脉络页：Cytoscape 图谱、节点/边详情、证据、概念跨学期时间线与图谱筛选。 */
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Checkbox, Select, Slider, Tag } from 'antd';
+import { Alert, Button, Checkbox, Input, Select, Slider, Tag } from 'antd';
 import {
   ArrowRight,
   BookOpen,
   CalendarRange,
   Info,
   RefreshCw,
+  Search,
   SlidersHorizontal,
   Waypoints,
 } from 'lucide-react';
@@ -27,12 +28,20 @@ import type {
   ConceptDetail,
   GraphNodeData,
   GraphNodeType,
+  GraphRootType,
   RelationDetail,
   RelationType,
 } from '@/types/graph';
 import type { Course, DocumentListItem, Semester } from '@/types/library';
 import { CATEGORY_LABEL, NODE_LABEL, RELATION_LABEL } from '@/utils/labels';
-import { FILTERABLE_RELATIONS, NODE_TYPES, RELATION_META } from '@/utils/graph';
+import {
+  FILTERABLE_RELATIONS,
+  NODE_TYPES,
+  RELATION_META,
+  relationDetailMatchesEdge,
+  relationDirection,
+  relationLookupId,
+} from '@/utils/graph';
 
 import shared from '@/styles/shared.module.css';
 import styles from './GraphPage.module.css';
@@ -109,74 +118,82 @@ export function GraphPage(): React.ReactElement {
   const [relationLoading, setRelationLoading] = useState(false);
   const [relationError, setRelationError] = useState<ApiError | null>(null);
   const [relationReloadKey, setRelationReloadKey] = useState(0);
+  const [relationDetailEdgeId, setRelationDetailEdgeId] = useState<string | null>(null);
   const [timelineOpen, setTimelineOpen] = useState(false);
+  const [conceptQuery, setConceptQuery] = useState('');
   const didInitRef = useRef(false);
 
   const searchParamsKey = searchParams.toString();
 
-  // 加载可选根节点；首次成功后选择 URL 指定根（若有）或第一门有资料的课程。
+  // 筛选项独立加载；全局概览不依赖任何根节点选项，失败时也不回退选第一门课程。
   useEffect(() => {
     const controller = new AbortController();
     const loadOptions = async (): Promise<void> => {
       setRootLoading(true);
       setRootError(null);
       try {
-        const [semesterPage, coursePage, conceptPage, documentPage] = await Promise.all([
-          listSemesters({ page_size: 100 }, controller.signal),
-          listCourses({ page_size: 100 }, controller.signal),
-          listConcepts({ page_size: 100 }, controller.signal),
-          listDocuments({ page_size: 100 }, controller.signal),
-        ]);
+        const [semesterResult, courseResult, conceptResult, documentResult] =
+          await Promise.allSettled([
+            listSemesters({ page_size: 100 }, controller.signal),
+            listCourses({ page_size: 100 }, controller.signal),
+            listConcepts({ page_size: 100 }, controller.signal),
+            listDocuments({ page_size: 100 }, controller.signal),
+          ]);
         if (controller.signal.aborted) return;
         const options: RootOptions = {
-          semester: semesterPage.items,
-          course: coursePage.items,
-          concept: conceptPage.items,
-          document: documentPage.items,
+          semester: semesterResult.status === 'fulfilled' ? semesterResult.value.items : [],
+          course: courseResult.status === 'fulfilled' ? courseResult.value.items : [],
+          concept: conceptResult.status === 'fulfilled' ? conceptResult.value.items : [],
+          document: documentResult.status === 'fulfilled' ? documentResult.value.items : [],
         };
         setRootOptions(options);
+        const failures = [semesterResult, courseResult, conceptResult, documentResult]
+          .map((result, index) =>
+            result.status === 'rejected' ? ['学期', '课程', '概念', '资料'][index] : null,
+          )
+          .filter((name): name is string => name !== null);
+        if (failures.length > 0) {
+          setRootError({
+            code: 'SCOPE_OPTIONS_UNAVAILABLE',
+            message: `${failures.join('、')}筛选项未能加载；左侧仍会尝试请求全局概览，可稍后重试筛选项。`,
+          });
+        }
+        setRootLoading(false);
         const state = useGraphStore.getState();
         if (!didInitRef.current) {
           didInitRef.current = true;
           const params = new URLSearchParams(searchParamsKey);
           const urlType = params.get('root_type');
           const urlId = params.get('root_id');
-          const valid = (type: GraphNodeType, id: string | null): boolean =>
-            id !== null && options[type].some((item) => optionId(item) === id);
-          let rootType = state.filters.rootType;
-          let rootId = state.filters.rootId;
-          if (isRootType(urlType) && valid(urlType, urlId)) {
-            rootType = urlType;
-            rootId = urlId as string;
-          } else if (!valid(rootType, rootId)) {
-            const preferredCourse =
-              options.course.find((course) => (course.document_count ?? 0) > 0) ??
-              options.course[0];
-            const preferredSemester = options.semester[0];
-            if (preferredCourse) {
-              rootType = 'course';
-              rootId = preferredCourse.id;
-            } else if (preferredSemester) {
-              rootType = 'semester';
-              rootId = preferredSemester.id;
-            } else {
-              rootType = 'course';
-              rootId = '';
-            }
+          let next: GraphFilters = { ...state.filters };
+          if (urlType === 'overview') {
+            next = { ...next, rootType: 'overview', rootId: null };
+          } else if (isRootType(urlType) && urlId) {
+            next = { ...next, rootType: urlType, rootId: urlId };
+          } else if (urlType) {
+            setApplyError(
+              '链接指定的图谱范围缺少完整根节点 ID，已显示全局概览，未用其他节点替代。',
+            );
+            next = { ...next, rootType: 'overview', rootId: null };
+          } else if (next.rootType !== 'overview' && !next.rootId) {
+            next = { ...next, rootType: 'overview', rootId: null };
           }
-          const next: GraphFilters = { ...state.filters, rootType, rootId };
           setDraft(next);
           state.setFilters(next);
-          if (rootId) void state.fetchGraph(next);
-          else useGraphStore.setState({ data: null, loading: false, error: null });
-        } else if (!state.data && state.filters.rootId && !state.loading) {
+          void state.fetchGraph(next);
+        } else if (!state.data && !state.loading) {
           void state.fetchGraph();
         }
       } catch (loadError) {
         if (controller.signal.aborted || isAbortedError(loadError)) return;
         setRootError(toApiError(loadError));
-      } finally {
-        if (!controller.signal.aborted) setRootLoading(false);
+        setRootLoading(false);
+        const state = useGraphStore.getState();
+        if (!didInitRef.current) {
+          didInitRef.current = true;
+          setDraft(state.filters);
+          void state.fetchGraph(state.filters);
+        }
       }
     };
     void loadOptions();
@@ -192,7 +209,7 @@ export function GraphPage(): React.ReactElement {
           .map((item) => item.trim())
           .filter(Boolean),
       );
-    }
+    } else setHighlightIds([]);
   }, [searchParamsKey, searchParams, setHighlightIds]);
 
   const selectedNode = useMemo(
@@ -203,6 +220,7 @@ export function GraphPage(): React.ReactElement {
     () => data?.elements.edges.find((item) => item.data.id === selectedEdgeId)?.data ?? null,
     [data, selectedEdgeId],
   );
+  const selectedRelationId = selectedEdge ? relationLookupId(selectedEdge) : null;
 
   // 概念节点：并行按契约加载独立概念详情（用于别名、学期与相关概念入口）。
   useEffect(() => {
@@ -232,8 +250,9 @@ export function GraphPage(): React.ReactElement {
   // 关系详情（含后端证据）；失败时保留图谱边字段，不推断证据。
   useEffect(() => {
     setRelationDetail(null);
+    setRelationDetailEdgeId(null);
     setRelationError(null);
-    if (!selectedEdgeId) {
+    if (!selectedEdgeId || !selectedRelationId) {
       setRelationLoading(false);
       return;
     }
@@ -241,8 +260,11 @@ export function GraphPage(): React.ReactElement {
     setRelationLoading(true);
     const load = async (): Promise<void> => {
       try {
-        const detail = await getRelation(selectedEdgeId, controller.signal);
-        if (!controller.signal.aborted) setRelationDetail(detail);
+        const detail = await getRelation(selectedRelationId, controller.signal);
+        if (!controller.signal.aborted) {
+          setRelationDetail(detail);
+          setRelationDetailEdgeId(selectedEdgeId);
+        }
       } catch (loadError) {
         if (controller.signal.aborted || isAbortedError(loadError)) return;
         setRelationError(toApiError(loadError));
@@ -252,23 +274,23 @@ export function GraphPage(): React.ReactElement {
     };
     void load();
     return () => controller.abort();
-  }, [selectedEdgeId, relationReloadKey]);
+  }, [selectedEdgeId, selectedRelationId, relationReloadKey]);
 
-  const rootSelectOptions = useMemo(
-    () =>
-      rootOptions[draft.rootType].map((item) => ({
-        value: optionId(item),
-        label: optionLabel(draft.rootType, item),
-      })),
-    [rootOptions, draft.rootType],
-  );
+  const rootSelectOptions = useMemo(() => {
+    const draftType = draft.rootType;
+    if (draftType === 'overview') return [];
+    return rootOptions[draftType].map((item) => ({
+      value: optionId(item),
+      label: optionLabel(draftType, item),
+    }));
+  }, [rootOptions, draft.rootType]);
 
   const currentRootLabel = useMemo(() => {
     if (!data) return null;
     const metaType = data.meta.root_type;
-    if (metaType === 'overview') return '全局概览（预留，尚未接入）';
+    if (metaType === 'overview') return '全局概览';
     const item = rootOptions[metaType]?.find((entry) => optionId(entry) === data.meta.root_id);
-    return item ? optionLabel(metaType, item) : data.meta.root_id;
+    return item ? optionLabel(metaType, item) : (data.meta.root_id ?? '未提供根节点');
   }, [data, rootOptions]);
 
   const matchedHighlights = useMemo(() => {
@@ -277,8 +299,32 @@ export function GraphPage(): React.ReactElement {
     return highlightIds.filter((id) => ids.has(id));
   }, [data, highlightIds]);
 
+  const matchedConcepts = useMemo(() => {
+    const keyword = conceptQuery.trim().toLowerCase();
+    if (!keyword || !data) return [];
+    return data.elements.nodes
+      .filter(
+        (item) => item.data.type === 'concept' && item.data.label.toLowerCase().includes(keyword),
+      )
+      .slice(0, 8);
+  }, [conceptQuery, data]);
+
+  const relationForSelectedRequest = useMemo(
+    () => (relationDetail && relationDetailEdgeId === selectedEdgeId ? relationDetail : null),
+    [relationDetail, relationDetailEdgeId, selectedEdgeId],
+  );
+  const relationMatchesEdge = useMemo(
+    () =>
+      Boolean(
+        relationForSelectedRequest &&
+        selectedEdge &&
+        relationDetailMatchesEdge(relationForSelectedRequest, selectedEdge),
+      ),
+    [relationForSelectedRequest, selectedEdge],
+  );
+
   const handleApply = (): void => {
-    if (!draft.rootId) {
+    if (draft.rootType !== 'overview' && !draft.rootId) {
       setApplyError('请选择要查询的根节点。');
       return;
     }
@@ -301,9 +347,18 @@ export function GraphPage(): React.ReactElement {
     selectEdge(id);
   };
 
-  const handleRootTypeChange = (type: GraphNodeType): void => {
-    const first = rootOptions[type][0];
-    setDraft((current) => ({ ...current, rootType: type, rootId: first ? optionId(first) : '' }));
+  const handleRootTypeChange = (type: GraphRootType): void => {
+    setApplyError(null);
+    setDraft((current) => ({
+      ...current,
+      rootType: type,
+      rootId:
+        type === 'overview'
+          ? null
+          : current.rootId && rootOptions[type].some((item) => optionId(item) === current.rootId)
+            ? current.rootId
+            : null,
+    }));
   };
 
   const getNodeLibraryLink = (node: GraphNodeData): { to: string; label: string } | null => {
@@ -447,7 +502,13 @@ export function GraphPage(): React.ReactElement {
                         >
                           <span>{related.name}</span>
                           <small>
-                            {related.direction === 'in' ? '指向本概念：' : '由本概念指向：'}
+                            {related.relation_type === 'related_to'
+                              ? '普通相关（无向）：'
+                              : related.direction === 'in'
+                                ? '指向本概念：'
+                                : related.direction === 'out'
+                                  ? '由本概念指向：'
+                                  : '后端未提供方向：'}
                             {RELATION_LABEL[related.relation_type] ?? related.relation_type}
                             {typeof related.confidence === 'number'
                               ? ` · 数值 ${related.confidence.toFixed(2)}`
@@ -483,7 +544,12 @@ export function GraphPage(): React.ReactElement {
 
   const renderEdgeDetail = (): React.ReactElement | null => {
     if (!selectedEdge) return null;
-    const meta = RELATION_META[selectedEdge.type];
+    const meta = RELATION_META[selectedEdge.type] ?? {
+      label: '未知关系类型',
+      color: '#8c8c8c',
+      directed: false,
+      description: '后端返回了当前前端未识别的关系类型，按无向且未知的原始关系展示。',
+    };
     const sourceNode = data?.elements.nodes.find(
       (item) => item.data.id === selectedEdge.source,
     )?.data;
@@ -492,6 +558,15 @@ export function GraphPage(): React.ReactElement {
     )?.data;
     const isPrerequisite = selectedEdge.type === 'prerequisite_of';
     const isRelated = selectedEdge.type === 'related_to';
+    const edgeDirection = relationDirection(
+      selectedEdge.type,
+      selectedEdge.has_evidence,
+      selectedEdge.directed,
+      selectedEdge.evidence,
+    );
+    const isDirected = edgeDirection === 'directed';
+    const isDirectionInvalid = edgeDirection === 'invalid';
+    const relationValidForEdge = relationMatchesEdge && !isDirectionInvalid;
     return (
       <div className={styles.detailBody}>
         <div className={styles.detailTypeRow}>
@@ -500,23 +575,35 @@ export function GraphPage(): React.ReactElement {
         </div>
         <div className={styles.edgePath} aria-label="关系方向">
           <span>{sourceNode?.label ?? selectedEdge.source}</span>
-          <strong aria-hidden="true">{meta.directed ? '→' : '—'}</strong>
+          <strong aria-hidden="true">{isDirected ? '→' : '—'}</strong>
           <span>{targetNode?.label ?? selectedEdge.target}</span>
           <span className="xm-sr-only">
-            {meta.directed ? '（有向关系，由左侧指向右侧）' : '（无向关系）'}
+            {isDirectionInvalid
+              ? '（方向或证据未通过校验，不展示有向关系）'
+              : isDirected
+                ? '（有向关系，由左侧指向右侧）'
+                : '（无向关系）'}
           </span>
         </div>
         <Alert
-          type={isPrerequisite ? 'info' : 'warning'}
+          type={isDirectionInvalid ? 'error' : isPrerequisite ? 'info' : 'warning'}
           showIcon
           message={
-            isPrerequisite
-              ? '有方向的先修关系'
-              : isRelated
-                ? '普通相关关系（无向）'
-                : '按后端返回的关系类型展示'
+            isDirectionInvalid
+              ? '关系方向或证据未通过校验'
+              : isPrerequisite
+                ? '有方向的先修关系'
+                : isRelated
+                  ? '普通相关关系（无向）'
+                  : '按后端返回的关系类型展示'
           }
-          description={meta.description}
+          description={
+            isDirectionInvalid
+              ? isRelated
+                ? 'related_to 契约规定为无向，但后端 directed=true；页面不把它画成有向相关，也不擅自改写方向。'
+                : 'prerequisite_of 必须 directed=true 且有原文证据；当前边的 directed 或证据字段不满足，未按先修关系展示。'
+              : meta.description
+          }
         />
         <dl className={styles.factList}>
           <div>
@@ -527,7 +614,13 @@ export function GraphPage(): React.ReactElement {
           </div>
           <div>
             <dt>方向</dt>
-            <dd>{meta.directed ? '有向（箭头由起点指向终点）' : '无向（不画箭头，不表示先修）'}</dd>
+            <dd>
+              {isDirectionInvalid
+                ? '未通过校验（不按该关系渲染箭头）'
+                : isDirected
+                  ? '有向（箭头由起点指向终点）'
+                  : '无向（不画箭头，不表示先修）'}
+            </dd>
           </div>
           <div>
             <dt>关系置信度</dt>
@@ -562,7 +655,7 @@ export function GraphPage(): React.ReactElement {
           </div>
           <div>
             <dt>关系 ID</dt>
-            <dd className={styles.monoId}>{selectedEdge.id}</dd>
+            <dd className={styles.monoId}>{relationLookupId(selectedEdge)}</dd>
           </div>
         </dl>
 
@@ -582,34 +675,48 @@ export function GraphPage(): React.ReactElement {
               onRetry={() => setRelationReloadKey((value) => value + 1)}
             />
           )}
-          {!relationLoading && relationDetail && (
+          {!relationLoading && relationForSelectedRequest && !relationMatchesEdge && (
+            <Alert
+              type="error"
+              showIcon
+              message="关系详情与当前图谱边不一致"
+              description="后端返回的关系 ID、端点或关系类型与当前所选图谱边不是完整匹配；页面未把该详情作为这条关系的证据展示，也不做截断 ID 或反向匹配。"
+            />
+          )}
+          {!relationLoading && relationForSelectedRequest && relationValidForEdge && (
             <>
               <p className={styles.evidenceMeta}>
-                {relationDetail.source.name}{' '}
-                {RELATION_META[relationDetail.relation_type].directed ? '→' : '—'}{' '}
-                {relationDetail.target.name} · 判定方式：
-                {JUDGE_METHOD_LABEL[relationDetail.judge_method] ?? relationDetail.judge_method}
+                {relationForSelectedRequest.source.name} {isDirected ? '→' : '—'}{' '}
+                {relationForSelectedRequest.target.name} · 判定方式：
+                {JUDGE_METHOD_LABEL[relationForSelectedRequest.judge_method] ??
+                  relationForSelectedRequest.judge_method}
               </p>
-              {relationDetail.evidence ? (
+              {relationForSelectedRequest.evidence ? (
                 <>
                   <blockquote className={styles.evidenceQuote}>
-                    {relationDetail.evidence.quote}
+                    {relationForSelectedRequest.evidence.quote}
                   </blockquote>
                   <p className={styles.evidenceSource}>
-                    {relationDetail.evidence.document?.title || '资料标题未提供'}
-                    {relationDetail.evidence.page != null
-                      ? ` · 第 ${relationDetail.evidence.page} 页`
+                    {relationForSelectedRequest.evidence.document?.title || '资料标题未提供'}
+                    {relationForSelectedRequest.evidence.page != null
+                      ? ` · 第 ${relationForSelectedRequest.evidence.page} 页`
                       : ' · 页码未提供'}
-                    {relationDetail.evidence.semester?.name
-                      ? ` · ${relationDetail.evidence.semester.name}`
+                    {relationForSelectedRequest.evidence.semester?.name
+                      ? ` · ${relationForSelectedRequest.evidence.semester.name}`
                       : ''}
-                    {relationDetail.evidence.course?.name
-                      ? ` · ${relationDetail.evidence.course.name}`
+                    {relationForSelectedRequest.evidence.course?.name
+                      ? ` · ${relationForSelectedRequest.evidence.course.name}`
                       : ''}
                   </p>
-                  {relationDetail.evidence.document?.id && (
+                  {relationForSelectedRequest.evidence.chunk_id && (
+                    <p className={styles.evidenceSource}>
+                      证据块 ID（完整）：
+                      <code>{relationForSelectedRequest.evidence.chunk_id}</code>
+                    </p>
+                  )}
+                  {relationForSelectedRequest.evidence.document?.id && (
                     <Link
-                      to={`/library/documents/${relationDetail.evidence.document.id}`}
+                      to={`/library/documents/${encodeURIComponent(relationForSelectedRequest.evidence.document.id)}`}
                       className={styles.detailLink}
                     >
                       <span>查看证据所在资料</span>
@@ -668,7 +775,7 @@ export function GraphPage(): React.ReactElement {
               className={styles.controlAlert}
               type="error"
               showIcon
-              message="根节点选项加载失败"
+              message="部分图谱筛选项加载失败"
               description={`${rootError.code} · ${rootError.message}`}
               action={
                 <Button size="small" onClick={() => setRootReloadKey((value) => value + 1)}>
@@ -678,37 +785,63 @@ export function GraphPage(): React.ReactElement {
             />
           )}
 
+          <Button
+            block
+            icon={<Waypoints size={15} aria-hidden="true" />}
+            onClick={() => {
+              const next: GraphFilters = { ...draft, rootType: 'overview', rootId: null };
+              setDraft(next);
+              setApplyError(null);
+              setFilters(next);
+              void useGraphStore.getState().fetchGraph(next);
+            }}
+            loading={loading && filters.rootType === 'overview'}
+          >
+            查看全局概览
+          </Button>
+
           <div className={styles.field}>
-            <label htmlFor="graph-root-type">根节点类型</label>
-            <Select<GraphNodeType>
+            <label htmlFor="graph-root-type">图谱范围（根类型）</label>
+            <Select<GraphRootType>
               id="graph-root-type"
               aria-label="根节点类型"
               value={draft.rootType}
               onChange={handleRootTypeChange}
-              options={NODE_TYPES.map((type) => ({ value: type, label: NODE_LABEL[type] }))}
+              options={[
+                { value: 'overview' as const, label: '全局概览（不指定根节点）' },
+                ...NODE_TYPES.map((type) => ({ value: type, label: NODE_LABEL[type] })),
+              ]}
               style={{ width: '100%' }}
             />
           </div>
 
-          <div className={styles.field}>
-            <label htmlFor="graph-root-id">根节点</label>
-            <Select<string>
-              id="graph-root-id"
-              aria-label="根节点"
-              showSearch
-              optionFilterProp="label"
-              value={draft.rootId || undefined}
-              placeholder={rootLoading ? '正在加载根节点…' : '选择要展开的节点'}
-              loading={rootLoading}
-              onChange={(value) => setDraft((current) => ({ ...current, rootId: value }))}
-              options={rootSelectOptions}
-              notFoundContent="没有可选根节点"
-              style={{ width: '100%' }}
-            />
-            <span className={styles.fieldHint}>
-              OpenAPI 要求 root_type + root_id；不会发送无参概览请求。
-            </span>
-          </div>
+          {draft.rootType === 'overview' ? (
+            <p className={styles.fieldHint}>
+              全局概览使用 root_type=overview，并省略
+              root_id，让后端返回全局范围，不会拿第一门课程或第一个节点冒充全局视图。
+            </p>
+          ) : (
+            <div className={styles.field}>
+              <label htmlFor="graph-root-id">根节点</label>
+              <Select<string>
+                id="graph-root-id"
+                aria-label="根节点"
+                showSearch
+                optionFilterProp="label"
+                value={draft.rootId ?? undefined}
+                placeholder={rootLoading ? '正在加载根节点…' : '请选择要展开的完整节点'}
+                loading={rootLoading}
+                onChange={(value) => setDraft((current) => ({ ...current, rootId: value }))}
+                options={rootSelectOptions}
+                notFoundContent="没有可选根节点"
+                style={{ width: '100%' }}
+              />
+              <span className={styles.fieldHint}>
+                非全局范围必须提供真实完整的 root_type +
+                root_id；这里按学期、课程等根节点展开，不发送契约未定义的筛选字段。
+              </span>
+            </div>
+          )}
 
           <div className={styles.field}>
             <div className={styles.fieldLabelRow}>
@@ -783,7 +916,6 @@ export function GraphPage(): React.ReactElement {
             icon={<Waypoints size={15} aria-hidden="true" />}
             onClick={handleApply}
             loading={loading}
-            disabled={rootLoading}
           >
             应用筛选
           </Button>
@@ -800,8 +932,8 @@ export function GraphPage(): React.ReactElement {
               </h2>
               <p className={shared.sectionHint}>
                 {data
-                  ? `${data.meta.node_count} 个节点 · ${data.meta.edge_count} 条关系 · 根：${currentRootLabel ?? data.meta.root_id}`
-                  : '等待选择根节点'}
+                  ? `${data.meta.node_count} 个节点 · ${data.meta.edge_count} 条关系 · 范围：${currentRootLabel ?? data.meta.root_id ?? '未提供'}`
+                  : '等待加载图谱数据'}
               </p>
             </div>
             {loading && (
@@ -816,10 +948,47 @@ export function GraphPage(): React.ReactElement {
               <Info size={15} aria-hidden="true" />
               <span>
                 Mock
-                样例图谱包含阶段五预置的合成关系，只用于可视化与交互演示；它不是真实资料抽取结果，也不是真实知识图谱。
+                样例图谱只覆盖机器学习课程的预置合成关系，默认全局概览也回放这份样例；其他范围没有匹配子图时返回空。
+                它只用于可视化与交互演示，不是真实资料抽取结果。
               </span>
             </div>
           )}
+
+          <div className={styles.conceptSearch}>
+            <Input
+              allowClear
+              prefix={<Search size={14} aria-hidden="true" />}
+              aria-label="搜索当前图谱概念"
+              placeholder="搜索当前已加载图谱中的概念…"
+              value={conceptQuery}
+              onChange={(event) => setConceptQuery(event.target.value)}
+            />
+            <span>只搜索当前画布已加载的节点，不补造未返回的概念。</span>
+            {conceptQuery.trim() && (
+              <div className={styles.searchResults} role="region" aria-label="概念搜索结果">
+                {matchedConcepts.length === 0 ? (
+                  <p className={styles.inlineNote}>
+                    当前已加载图谱没有匹配概念，可切换范围后重试。
+                  </p>
+                ) : (
+                  matchedConcepts.map((item) => (
+                    <button
+                      key={item.data.id}
+                      type="button"
+                      className={styles.searchResultButton}
+                      onClick={() => {
+                        handleNodeSelect(item.data.id);
+                        setConceptQuery('');
+                      }}
+                    >
+                      <span>{item.data.label}</span>
+                      <small>定位节点</small>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
 
           {error && data && (
             <Alert
@@ -857,9 +1026,9 @@ export function GraphPage(): React.ReactElement {
           )}
 
           <div className={styles.canvasHost}>
-            {rootLoading && !data && !error ? (
+            {(loading || rootLoading) && !data && !error ? (
               <div className={styles.canvasState}>
-                <LoadingState label="正在加载图谱根节点选项" rows={5} />
+                <LoadingState label="正在加载图谱数据与筛选项" rows={5} />
               </div>
             ) : error && !data ? (
               <div className={styles.canvasState}>
@@ -872,11 +1041,9 @@ export function GraphPage(): React.ReactElement {
             ) : !data ? (
               <div className={styles.canvasState}>
                 <EmptyState
-                  title="暂无可查询的图谱根节点"
+                  title="暂未加载图谱数据"
                   description={
-                    rootOptions.course.length === 0 && rootOptions.semester.length === 0
-                      ? '请先在资料管理中创建学期、课程并上传资料，再回到这里浏览知识脉络。'
-                      : '请选择根节点类型与根节点，然后点击“应用筛选”。'
+                    '可直接点击“查看全局概览”，或选择学期、课程等范围后应用筛选。没有数据时不生成装饰性节点。'
                   }
                   action={
                     <Link to="/library" className={styles.emptyLink}>
@@ -892,7 +1059,7 @@ export function GraphPage(): React.ReactElement {
                   title="该范围暂无知识脉络"
                   description={
                     mode === 'mock'
-                      ? '仓库 Mock 样例只包含一门课程（机器学习）的示例图谱。可以切换根节点为“机器学习”查看可视化；其他根节点在 Mock 中为空。'
+                      ? '仓库 Mock 样例只包含机器学习课程范围内的示例图谱。全局概览回放该样例；其他根在 Mock 中没有对应子图时返回空，不伪造节点。'
                       : '可尝试更换根节点、降低关系置信度下限，或先上传并解析资料。'
                   }
                   compact
@@ -959,10 +1126,24 @@ export function GraphPage(): React.ReactElement {
                         (node) => node.data.id === edge.target,
                       )?.data.label;
                       const meta = RELATION_META[edge.type];
-                      const directed =
-                        meta.directed &&
-                        edge.type !== 'appears_in' &&
-                        !edge.type.startsWith('belongs_to_');
+                      const direction = meta
+                        ? relationDirection(
+                            edge.type,
+                            edge.has_evidence,
+                            edge.directed,
+                            edge.evidence,
+                          )
+                        : 'unknown';
+                      const relationText =
+                        direction === 'directed'
+                          ? '→'
+                          : direction === 'invalid'
+                            ? edge.type === 'related_to'
+                              ? '（related_to 应为无向，未按该关系渲染）'
+                              : '（先修需证据且 directed=true，未按先修渲染）'
+                            : direction === 'undirected'
+                              ? '—'
+                              : '（未知关系类型）';
                       return (
                         <button
                           key={edge.id}
@@ -972,9 +1153,11 @@ export function GraphPage(): React.ReactElement {
                           onClick={() => handleEdgeSelect(edge.id)}
                         >
                           <span>
-                            {source ?? edge.source} {directed ? '→' : '—'} {target ?? edge.target}
+                            {source ?? edge.source} {relationText} {target ?? edge.target}
                           </span>
-                          <small>{meta.label}</small>
+                          <small>
+                            {meta?.label ?? RELATION_LABEL[edge.type] ?? `未知关系（${edge.type}）`}
+                          </small>
                         </button>
                       );
                     })}

@@ -37,8 +37,13 @@
   width: 292px;
 }
 
+.scopeSelectTypes {
+  width: 186px;
+}
+
 .scopeSelect :global(.ant-select-selector),
-.scopeSelectWide :global(.ant-select-selector) {
+.scopeSelectWide :global(.ant-select-selector),
+.scopeSelectTypes :global(.ant-select-selector) {
   font-size: 12px !important;
 }
 
@@ -268,7 +273,10 @@
     width: 178px;
   }
   .scopeSelectWide {
-    width: 288px;
+    width: 248px;
+  }
+  .scopeSelectTypes {
+    width: 166px;
   }
 }
 
@@ -277,7 +285,8 @@
     padding-inline: 10px;
   }
   .scopeSelect,
-  .scopeSelectWide {
+  .scopeSelectWide,
+  .scopeSelectTypes {
     flex: 1 1 130px;
     width: auto;
   }

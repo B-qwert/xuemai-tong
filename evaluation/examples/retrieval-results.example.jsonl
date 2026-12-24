@@ -1,0 +1,4 @@
+{"query_id":"q001","status":"ok","ranked_chunk_ids":["EXAMPLE-CHUNK-FULL-ID-0001","EXAMPLE-CHUNK-FULL-ID-0002"],"ranked_doc_ids":["D01","D02"],"latency_ms":120,"model_name":"EXAMPLE-MODEL","params":{"k":10}}
+{"query_id":"q002","status":"ok","ranked_chunk_ids":["EXAMPLE-CHUNK-FULL-ID-0002"],"ranked_doc_ids":["D02"],"latency_ms":95}
+{"query_id":"q034","status":"ok","ranked_chunk_ids":[],"ranked_doc_ids":[],"refused":true,"answer":"资料库中没有足够证据回答该问题。","latency_ms":80}
+{"query_id":"q040","status":"failed","error":"EXAMPLE: retrieval backend timeout","latency_ms":30000}
