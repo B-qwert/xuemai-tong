@@ -38,13 +38,9 @@ def test_q005_direct_necessary_function_evidence_grade_is_two():
     queries, qrels, _ = _v3()
     q005 = next(q for q in queries if q["id"] == "q005")
     direct = [
-        e
-        for e in q005["expected_evidence"]
-        if e["doc_id"] == "D01" and e["para_index"] == 11
+        e for e in q005["expected_evidence"] if e["doc_id"] == "D01" and e["para_index"] == 11
     ]
-    assert (
-        len(direct) == 1 and direct[0]["necessary"] is True and direct[0]["grade"] == 2
-    )
+    assert len(direct) == 1 and direct[0]["necessary"] is True and direct[0]["grade"] == 2
     qrel = next(
         r
         for r in qrels
@@ -64,9 +60,7 @@ def test_q010_now_requires_database_bplus_structure_not_only_data_structure_para
     assert "非叶子节点" in joined and "叶子节点" in joined and "范围查询" in joined
     rows = [r for r in qrels if r["query_id"] == "q010" and r["necessary"] is True]
     assert {r["doc_id"] for r in rows} == {"D02", "D07"}
-    assert all(
-        "B+ 树的非叶子节点" in r["evidence_quote"] for r in rows if r["doc_id"] == "D07"
-    )
+    assert all("B+ 树的非叶子节点" in r["evidence_quote"] for r in rows if r["doc_id"] == "D07")
     assert q010["requires_multi_semester_evidence"] is True
     assert "2024-2025-2" in q010["necessary_evidence_semesters"]
     assert "2025-2026-1" in q010["necessary_evidence_semesters"]
@@ -99,18 +93,14 @@ def test_q014_versions_confirmed_and_only_q014_has_explicit_history_scope():
     assert q014["history_scope"]["include_history"] is True
     assert q014["history_scope"]["file_ids"] == ["D06", "D07"]
     assert meta["requires_explicit_history_query_ids"] == ["q014"]
-    assert all(
-        not q.get("requires_explicit_history") for q in queries if q["id"] != "q014"
-    )
+    assert all(not q.get("requires_explicit_history") for q in queries if q["id"] != "q014")
     evidence = [
         e
         for q in queries
         for e in q.get("expected_evidence", [])
         if e.get("doc_id") in {"D06", "D07"}
     ]
-    assert evidence and all(
-        e["version_relation"].startswith("confirmed_") for e in evidence
-    )
+    assert evidence and all(e["version_relation"].startswith("confirmed_") for e in evidence)
     assert all(
         r["version_relation"].startswith("confirmed_")
         for r in qrels
@@ -127,8 +117,7 @@ def test_q035_narrow_no_answer_and_q040_remains_ambiguous():
     assert not [r for r in qrels if r["query_id"] == "q035"]
     assert q["q040"]["type"] == "ambiguous" and q["q040"]["split"] == "test"
     assert any(
-        "澄清" in p or "分情况" in p or "不同排序" in p
-        for p in q["q040"]["expected_answer_points"]
+        "澄清" in p or "分情况" in p or "不同排序" in p for p in q["q040"]["expected_answer_points"]
     )
 
 
@@ -138,9 +127,7 @@ def test_q011_description_matches_original_p17_and_inventory_hashes_match_canoni
     )
     docs = {d["file_id"]: d for d in inventory["documents"]}
     for doc in docs.values():
-        actual = hashlib.sha256(
-            (EVAL.parent / doc["relative_path"]).read_bytes()
-        ).hexdigest()
+        actual = hashlib.sha256((EVAL.parent / doc["relative_path"]).read_bytes()).hexdigest()
         assert doc["file_sha256"] == actual
     p17 = docs["D07"]["paragraphs"][17]["text"]
     assert p17.startswith("程序设计基础中的循环与数组")

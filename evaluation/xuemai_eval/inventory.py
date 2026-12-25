@@ -164,8 +164,7 @@ def build_inventory(
         duplicate_pairs=duplicate_pairs,
         paragraph_count=sum(int(item["paragraph_count"]) for item in documents_out),
         child_chunk_count=sum(
-            len((item.get("chunks") or {}).get("children", []))
-            for item in documents_out
+            len((item.get("chunks") or {}).get("children", [])) for item in documents_out
         ),
         parent_chunk_count=sum(
             len((item.get("chunks") or {}).get("parents", [])) for item in documents_out

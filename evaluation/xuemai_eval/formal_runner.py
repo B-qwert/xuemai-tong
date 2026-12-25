@@ -172,9 +172,7 @@ def _canonical_group(group: str) -> str:
     return GROUP_ALIASES.get(group, group)
 
 
-def _query_rows(
-    rows: list[dict[str, Any]], split: str, experiment_id: str
-) -> list[dict[str, Any]]:
+def _query_rows(rows: list[dict[str, Any]], split: str, experiment_id: str) -> list[dict[str, Any]]:
     if split == "all":
         selected = list(rows)
     else:
@@ -356,9 +354,7 @@ def _normalize_plan(
         allowed = set(allowed_groups(experiment_id))
         unknown = [g for g in groups if g not in allowed]
         if unknown:
-            blockers.append(
-                f"groups 不在该实验协议对照组中: {unknown}; allowed={sorted(allowed)}"
-            )
+            blockers.append(f"groups 不在该实验协议对照组中: {unknown}; allowed={sorted(allowed)}")
     else:
         blockers.append("缺少非空 groups 列表")
     normalized["groups"] = groups
@@ -402,8 +398,7 @@ def _normalize_plan(
     if mode == "real" and not allow_paid:
         blockers.append("real 模式必须显式 allow_paid=true（默认禁止真实付费调用）")
     adapter_id = str(
-        plan.get("adapter")
-        or ("offline_test_synthetic" if mode == "offline_test" else "")
+        plan.get("adapter") or ("offline_test_synthetic" if mode == "offline_test" else "")
     )
     normalized["adapter"] = adapter_id
     if mode == "offline_test" and adapter_id != "offline_test_synthetic":
@@ -429,8 +424,7 @@ def _normalize_plan(
         blockers.append("实验二/三 plan.models 必须指定 llm 模型")
     if (
         mode == "real"
-        and experiment_id
-        in {"exp2_rag_vs_agent_rag", "exp3_retrieval_vs_cross_semester_trace"}
+        and experiment_id in {"exp2_rag_vs_agent_rag", "exp3_retrieval_vs_cross_semester_trace"}
         and models.get("llm") != "deepseek-flash"
     ):
         blockers.append("真实实验二/三 plan.models.llm 必须锁定为 deepseek-flash")
@@ -473,9 +467,7 @@ def _normalize_plan(
             if key in generation_params
         ]
         if not max_token_values or any(value != 1500 for value in max_token_values):
-            blockers.append(
-                "真实实验二/三锁定最终生成 max_tokens/final_max_tokens=1500"
-            )
+            blockers.append("真实实验二/三锁定最终生成 max_tokens/final_max_tokens=1500")
         thinking = generation_params.get("thinking")
         thinking_enabled = generation_params.get("thinking_enabled")
         if thinking not in (None, False) or thinking_enabled not in (None, False):
@@ -515,9 +507,7 @@ def _normalize_plan(
         "exp3_retrieval_vs_cross_semester_trace",
     }:
         if prompt_template_id != SHARED_FINAL_PROMPT_ID:
-            blockers.append(
-                f"真实实验二/三必须锁定 prompt_template_id={SHARED_FINAL_PROMPT_ID!r}"
-            )
+            blockers.append(f"真实实验二/三必须锁定 prompt_template_id={SHARED_FINAL_PROMPT_ID!r}")
         planner_template_id = plan.get("planner_prompt_template_id")
         if experiment_id == "exp2_rag_vs_agent_rag":
             if planner_template_id not in (None, AGENT_PLANNER_PROMPT_ID):
@@ -553,19 +543,13 @@ def _normalize_plan(
             ("max_http_calls", 0),
             ("max_input_tokens_per_call", 1),
         ):
-            value = budget.get(
-                key, 20000 if key == "max_input_tokens_per_call" else None
-            )
+            value = budget.get(key, 20000 if key == "max_input_tokens_per_call" else None)
             if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
                 budget_blockers.append(f"budget.{key} 必须是 >= {minimum} 的整数")
             else:
                 normalized_budget[key] = value
         max_cost = budget.get("max_cost_cny")
-        if (
-            not isinstance(max_cost, (int, float))
-            or isinstance(max_cost, bool)
-            or max_cost < 0
-        ):
+        if not isinstance(max_cost, (int, float)) or isinstance(max_cost, bool) or max_cost < 0:
             budget_blockers.append("budget.max_cost_cny 必须是 >= 0 的数字（批准上限）")
         else:
             normalized_budget["max_cost_cny"] = float(max_cost)
@@ -594,22 +578,14 @@ def _normalize_plan(
     try:
         source_queries, _source_qrels, source_meta = load_dataset(dataset_dir)
         runtime_queries, runtime_qrels, runtime_meta = load_dataset(runtime_input_dir)
-    except Exception as exc:  # noqa: BLE001 - 任意数据集损坏都必须转为阻断结果
+    except Exception as exc:
         blockers.append(f"读取数据集/派生输入失败: {type(exc).__name__}: {exc}")
         return normalized, blockers, warnings, []
-    if (
-        _runtime_counts(source_meta) != dataset_version
-        or source_meta.get("frozen") is not True
-    ):
+    if _runtime_counts(source_meta) != dataset_version or source_meta.get("frozen") is not True:
         blockers.append("source dataset 版本或 frozen 状态不符合计划")
-    if (
-        _runtime_counts(runtime_meta) != dataset_version
-        or runtime_meta.get("frozen") is not True
-    ):
+    if _runtime_counts(runtime_meta) != dataset_version or runtime_meta.get("frozen") is not True:
         blockers.append("runtime 派生评价输入版本或 frozen 状态不符合计划")
-    if {str(q.get("id")) for q in source_queries} != {
-        str(q.get("id")) for q in runtime_queries
-    }:
+    if {str(q.get("id")) for q in source_queries} != {str(q.get("id")) for q in runtime_queries}:
         blockers.append("派生 runtime 问题 ID 集与 v6-frozen 不一致")
     if [str(q.get("query")) for q in runtime_queries] != [
         str(q.get("query")) for q in source_queries
@@ -620,10 +596,7 @@ def _normalize_plan(
         blockers.append(f"split={split!r} 没有可选问题")
     if split in {"tune", "test", "all"} and runtime_queries:
         counts = Counter(str(q.get("split")) for q in runtime_queries)
-        if (
-            dataset_dir.resolve()
-            == (repo_root / "evaluation" / "datasets" / "v6-frozen").resolve()
-        ):
+        if dataset_dir.resolve() == (repo_root / "evaluation" / "datasets" / "v6-frozen").resolve():
             if experiment_id == "exp3_retrieval_vs_cross_semester_trace":
                 expected_exp3 = {"tune": 10, "test": 2, "all": 12}[split]
                 if len(selected) != expected_exp3:
@@ -647,18 +620,14 @@ def _normalize_plan(
     if sorted(history_ids) != ["q014", "q028"]:
         blockers.append(f"runtime 派生问题历史范围仅允许 q014/q028，实际 {history_ids}")
     selected_ids = {str(q.get("id")) for q in selected}
-    selected_qrels = [
-        row for row in runtime_qrels if str(row.get("query_id")) in selected_ids
-    ]
+    selected_qrels = [row for row in runtime_qrels if str(row.get("query_id")) in selected_ids]
     bad_qrels = [
         str(row.get("query_id"))
         for row in selected_qrels
         if not row.get("chunk_id") or not row.get("version_id")
     ]
     if bad_qrels:
-        blockers.append(
-            f"runtime 派生 qrels 缺 chunk_id/version_id: {sorted(set(bad_qrels))[:5]}"
-        )
+        blockers.append(f"runtime 派生 qrels 缺 chunk_id/version_id: {sorted(set(bad_qrels))[:5]}")
     normalized["selected_query_count"] = len(selected)
     normalized["selected_qrel_count"] = len(selected_qrels)
     normalized["plan_fingerprint"] = _sha256_json(
@@ -671,9 +640,7 @@ def check_formal_plan(
     plan: dict[str, Any], *, repo_root: str | Path | None = None
 ) -> dict[str, Any]:
     """只读检查计划，不调用任何适配器或模型。"""
-    root = (
-        Path(repo_root).resolve() if repo_root else Path(__file__).resolve().parents[2]
-    )
+    root = Path(repo_root).resolve() if repo_root else Path(__file__).resolve().parents[2]
     normalized, blockers, warnings, selected = _normalize_plan(plan, root)
     return {
         "schema_version": "stage08-formal-plan-check-v1",
@@ -706,9 +673,7 @@ def _parse_jsonl_records(path: Path) -> tuple[list[dict[str, Any]], int]:
                 # Truncate only the incomplete final line before future appends.
                 path.write_text("".join(lines[:index]), encoding="utf-8")
                 continue
-            raise ValueError(
-                f"raw_results JSONL 第 {index + 1} 行损坏: {path}"
-            ) from None
+            raise ValueError(f"raw_results JSONL 第 {index + 1} 行损坏: {path}") from None
         if not isinstance(value, dict):
             raise TypeError(f"raw_results JSONL 第 {index + 1} 行必须是对象: {path}")
         records.append(value)
@@ -735,9 +700,7 @@ def _normalize_result(
         # 真实运行不接受适配器返回的合成标记/未知来源，禁止在规范化时被洗白。
         marker = raw.get("synthetic_test_only")
         if marker is not None and marker is not False:
-            raise ValueError(
-                f"real 模式拒绝适配器返回 synthetic_test_only={marker!r} 的结果"
-            )
+            raise ValueError(f"real 模式拒绝适配器返回 synthetic_test_only={marker!r} 的结果")
         provenance = raw.get("provenance")
         if provenance == SYNTHETIC_MARKER:
             raise ValueError("real 模式拒绝适配器返回 SYNTHETIC_TEST_ONLY provenance")
@@ -769,9 +732,7 @@ def _normalize_result(
     if status is None:
         status = raw.get("status")
     if status not in STATUSES:
-        raise ValueError(
-            f"结果 execution_status/status 必须是 {STATUSES} 之一，当前 {status!r}"
-        )
+        raise ValueError(f"结果 execution_status/status 必须是 {STATUSES} 之一，当前 {status!r}")
     record["status"] = status
     record["execution_status"] = status
     product_status = raw.get("product_status")
@@ -799,9 +760,7 @@ def _normalize_result(
         "retrieval_runs",
         "retrieved_version_ids",
     ):
-        if record.get(list_field) is not None and not isinstance(
-            record[list_field], list
-        ):
+        if record.get(list_field) is not None and not isinstance(record[list_field], list):
             raise TypeError(f"{list_field} 必须是数组或 null")
     for numeric_field in (
         "latency_ms",
@@ -811,15 +770,11 @@ def _normalize_result(
         "evidence_context_chars",
     ):
         value = record.get(numeric_field)
-        if value is not None and (
-            not isinstance(value, (int, float)) or isinstance(value, bool)
-        ):
+        if value is not None and (not isinstance(value, (int, float)) or isinstance(value, bool)):
             raise TypeError(f"{numeric_field} 必须是数字或 null")
     for int_field in ("llm_calls", "http_calls", "tool_call_count", "retry_count"):
         value = record.get(int_field)
-        if value is not None and (
-            not isinstance(value, int) or isinstance(value, bool)
-        ):
+        if value is not None and (not isinstance(value, int) or isinstance(value, bool)):
             raise ValueError(f"{int_field} 必须是整数或 null")
     token_usage = record.get("token_usage")
     if token_usage is None:
@@ -875,9 +830,7 @@ def _append_record(path: Path, record: dict[str, Any]) -> None:
             if existing.read(1) != b"\n":
                 # 合法但缺尾换行的末条记录，必须先补换行再追加，避免两对象连行。
                 separator = b"\n"
-    payload = (json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n").encode(
-        "utf-8"
-    )
+    payload = (json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
     with path.open("ab") as handle:
         if separator:
             handle.write(separator)
@@ -928,9 +881,7 @@ def _max_llm_calls_for_group(experiment_id: str, group_id: str) -> int:
     return {"fixed_rag": 1, "agent_rag": 3}.get(group_id, 0)
 
 
-def _budget_snapshot(
-    records: list[dict[str, Any]], plan: dict[str, Any]
-) -> dict[str, Any]:
+def _budget_snapshot(records: list[dict[str, Any]], plan: dict[str, Any]) -> dict[str, Any]:
     """独立于 A 预算对象的保守用量对账；未知/缺 usage 按最坏上限计。"""
     budget = plan.get("budget") or {}
     experiment_id = str(plan.get("experiment_id"))
@@ -1032,9 +983,7 @@ def _unknown_result_payload(message: str, *, code: str) -> dict[str, Any]:
 
 
 def _usage_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
-    latency = [
-        float(r["latency_ms"]) for r in records if r.get("latency_ms") is not None
-    ]
+    latency = [float(r["latency_ms"]) for r in records if r.get("latency_ms") is not None]
     known_llm = [int(r["llm_calls"]) for r in records if r.get("llm_calls") is not None]
     token_values = []
     token_source_counts: Counter[str] = Counter()
@@ -1051,9 +1000,7 @@ def _usage_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
         amount = cost.get("amount")
         currency = str(cost.get("currency") or "unknown")
         if amount is not None:
-            cost_by_currency[currency] = cost_by_currency.get(currency, 0.0) + float(
-                amount
-            )
+            cost_by_currency[currency] = cost_by_currency.get(currency, 0.0) + float(amount)
         cost_source_counts[str(cost.get("source") or "unavailable")] += 1
     ordered_latency = sorted(latency)
     p95 = None
@@ -1061,17 +1008,11 @@ def _usage_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
         index = max(0, -(-95 * len(ordered_latency) // 100) - 1)
         p95 = ordered_latency[index]
     tool_total = None
-    tool_known = [
-        len(r["tool_calls"]) for r in records if isinstance(r.get("tool_calls"), list)
-    ]
+    tool_known = [len(r["tool_calls"]) for r in records if isinstance(r.get("tool_calls"), list)]
     if tool_known:
         tool_total = sum(tool_known)
-    http_known = [
-        int(r["http_calls"]) for r in records if r.get("http_calls") is not None
-    ]
-    retry_known = [
-        int(r["retry_count"]) for r in records if r.get("retry_count") is not None
-    ]
+    http_known = [int(r["http_calls"]) for r in records if r.get("http_calls") is not None]
+    retry_known = [int(r["retry_count"]) for r in records if r.get("retry_count") is not None]
     return {
         "status_counts": dict(Counter(str(r.get("status")) for r in records)),
         "execution_status_counts": dict(Counter(str(r.get("status")) for r in records)),
@@ -1120,9 +1061,7 @@ def _usage_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
             "known_count": sum(
                 1 for r in records if (r.get("cost") or {}).get("amount") is not None
             ),
-            "unknown_count": sum(
-                1 for r in records if (r.get("cost") or {}).get("amount") is None
-            ),
+            "unknown_count": sum(1 for r in records if (r.get("cost") or {}).get("amount") is None),
             "sum_by_currency": cost_by_currency or None,
             "source_counts": dict(cost_source_counts),
         },
@@ -1221,9 +1160,7 @@ def _group_summary(
 def _summary_markdown(summary: dict[str, Any], *, synthetic: bool) -> str:
     lines: list[str] = ["# 正式实验批量运行报告（自动生成）", ""]
     if synthetic:
-        lines.append(
-            "> **SYNTHETIC_TEST_ONLY**：本报告来自离线合成夹具，不得作为真实实验成绩、"
-        )
+        lines.append("> **SYNTHETIC_TEST_ONLY**：本报告来自离线合成夹具，不得作为真实实验成绩、")
         lines.append("> 不得写入正式成绩目录，也不得用于宣称任何方案更优或性能提升。")
         lines.append("")
     lines.extend(
@@ -1296,9 +1233,7 @@ def _manual_template_rows(
 ) -> list[dict[str, Any]]:
     """生成后续真实人工审核模板；全部评审字段为空，不伪造审核人/结论。"""
     by_group_query = {(str(r["group_id"]), str(r["query_id"])): r for r in records}
-    anonymous = {
-        group_id: f"G{index}" for index, group_id in enumerate(groups, start=1)
-    }
+    anonymous = {group_id: f"G{index}" for index, group_id in enumerate(groups, start=1)}
     rows: list[dict[str, Any]] = []
     for group_id in groups:
         for query in queries:
@@ -1327,9 +1262,7 @@ def _manual_template_rows(
                         "answer_point_id": f"P{point_index}",
                         "expected_answer_point": point,
                         "actual_answer": record.get("answer"),
-                        "evidence_citations": citations
-                        if isinstance(citations, list)
-                        else None,
+                        "evidence_citations": citations if isinstance(citations, list) else None,
                         "verdict_options": ["covered", "partial", "missing", "wrong"],
                         "verdict": None,
                         "timeline_correct": None,
@@ -1429,9 +1362,7 @@ def _export_outputs(
 
     overall_status_counts = Counter(str(r.get("status")) for r in records)
     overall_product_counts = Counter(
-        str(r.get("product_status"))
-        if r.get("product_status") is not None
-        else "unspecified"
+        str(r.get("product_status")) if r.get("product_status") is not None else "unspecified"
         for r in records
     )
     if synthetic:
@@ -1481,9 +1412,7 @@ def _export_outputs(
     }
     summary.update(
         {
-            "usage": {
-                group_id: block["usage"] for group_id, block in group_blocks.items()
-            },
+            "usage": {group_id: block["usage"] for group_id, block in group_blocks.items()},
             "manual_review": {
                 "status": "not_provided",
                 "note": "未提供真实人工审核；模板见 manual_review_template.jsonl，全部评审字段为空。",
@@ -1547,13 +1476,10 @@ def _export_outputs(
         csv_rows,
         list(csv_rows[0].keys()) if csv_rows else ["group_id", "query_id"],
     )
-    template_rows = _manual_template_rows(
-        queries=queries, records=records, groups=groups
-    )
+    template_rows = _manual_template_rows(queries=queries, records=records, groups=groups)
     (output_dir / "manual_review_template.jsonl").write_text(
         "".join(
-            json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n"
-            for row in template_rows
+            json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in template_rows
         ),
         encoding="utf-8",
     )
@@ -1563,8 +1489,7 @@ def _export_outputs(
                 "schema_version": "stage08-manual-review-key-v1",
                 "note": "供审核组织者保存；匿名模板默认使用 G1..Gn，不向审核者泄露真实组名。",
                 "anonymous_group_ids": {
-                    f"G{index}": group_id
-                    for index, group_id in enumerate(groups, start=1)
+                    f"G{index}": group_id for index, group_id in enumerate(groups, start=1)
                 },
             },
             ensure_ascii=False,
@@ -1612,9 +1537,7 @@ def execute_formal_plan(
     Returns a JSON-serializable report. Formal runs fail closed on missing
     authorization, missing real adapter/targets or source-binding blockers.
     """
-    root = (
-        Path(repo_root).resolve() if repo_root else Path(__file__).resolve().parents[2]
-    )
+    root = Path(repo_root).resolve() if repo_root else Path(__file__).resolve().parents[2]
     normalized, blockers, warnings, selected = _normalize_plan(plan, root)
     if dry_run:
         return {
@@ -1700,9 +1623,7 @@ def execute_formal_plan(
             return {
                 "schema_version": "stage08-formal-run-report-v1",
                 "ok": False,
-                "blockers": [
-                    f"来源绑定守卫拒绝: {b}" for b in source_binding_report["blockers"]
-                ],
+                "blockers": [f"来源绑定守卫拒绝: {b}" for b in source_binding_report["blockers"]],
                 "source_binding": source_binding_report,
                 "plan": normalized,
             }
@@ -1712,9 +1633,7 @@ def execute_formal_plan(
     )
     selected_ids = {str(q["id"]) for q in selected}
     eval_queries = [q for q in runtime_queries if str(q.get("id")) in selected_ids]
-    eval_qrels = [
-        row for row in runtime_qrels if str(row.get("query_id")) in selected_ids
-    ]
+    eval_qrels = [row for row in runtime_qrels if str(row.get("query_id")) in selected_ids]
     output_dir = Path(normalized["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
     run_lock = RunDirectoryLock(output_dir / "run_lock.sqlite3")
@@ -1729,9 +1648,7 @@ def execute_formal_plan(
         }
     if mode == "real" and adapter is None:
         try:
-            adapter = build_leader_adapter(
-                normalized, repo_root=root, output_dir=output_dir
-            )
+            adapter = build_leader_adapter(normalized, repo_root=root, output_dir=output_dir)
         except RealAdapterUnavailableError as exc:
             return {
                 "schema_version": "stage08-formal-run-report-v1",
@@ -1758,9 +1675,7 @@ def execute_formal_plan(
             return {
                 "schema_version": "stage08-formal-run-report-v1",
                 "ok": False,
-                "blockers": [
-                    "存在 raw_results.jsonl 但缺少 run_manifest.json，拒绝恢复写入"
-                ],
+                "blockers": ["存在 raw_results.jsonl 但缺少 run_manifest.json，拒绝恢复写入"],
                 "plan": normalized,
             }
         manifest_path.write_text(
@@ -1773,9 +1688,7 @@ def execute_formal_plan(
                     "plan_fingerprint": normalized["plan_fingerprint"],
                     "plan": normalized,
                     "synthetic_test_only": mode == "offline_test",
-                    "provenance": SYNTHETIC_MARKER
-                    if mode == "offline_test"
-                    else "real_runtime",
+                    "provenance": SYNTHETIC_MARKER if mode == "offline_test" else "real_runtime",
                     "source_binding_ok": source_binding_report.get("ok")
                     if source_binding_report
                     else None,
@@ -1792,9 +1705,7 @@ def execute_formal_plan(
         return {
             "schema_version": "stage08-formal-run-report-v1",
             "ok": False,
-            "blockers": [
-                f"resume=false 但输出目录已有 {len(existing)} 条已完成结果，拒绝重复运行"
-            ],
+            "blockers": [f"resume=false 但输出目录已有 {len(existing)} 条已完成结果，拒绝重复运行"],
             "plan": normalized,
         }
     existing_keys = {(str(r.get("group_id")), str(r.get("query_id"))) for r in existing}
@@ -1814,9 +1725,7 @@ def execute_formal_plan(
             "blockers": ["拒绝把 synthetic 适配器用于 real 模式"],
             "plan": normalized,
         }
-    synthetic = mode == "offline_test" or bool(
-        getattr(adapter, "synthetic_test_only", False)
-    )
+    synthetic = mode == "offline_test" or bool(getattr(adapter, "synthetic_test_only", False))
     qrels_by_query: dict[str, list[dict[str, Any]]] = {}
     for row in eval_qrels:
         qrels_by_query.setdefault(str(row.get("query_id")), []).append(row)
@@ -1871,9 +1780,7 @@ def execute_formal_plan(
             if key in existing_keys:
                 continue
             if mode == "real":
-                denial = _budget_denial_message(
-                    records_for_budget, normalized, group_id
-                )
+                denial = _budget_denial_message(records_for_budget, normalized, group_id)
                 if denial is not None:
                     record = _normalize_result(
                         {
@@ -1940,7 +1847,7 @@ def execute_formal_plan(
                     synthetic=synthetic,
                     adapter_id=adapter_id,
                 )
-            except Exception as exc:  # noqa: BLE001 - 必须在真实调用边界保守隔离
+            except Exception as exc:
                 if synthetic:
                     error_payload: dict[str, Any] = {
                         "status": "failed",
@@ -1995,20 +1902,14 @@ def execute_formal_plan(
     # Ensure only planned (group, query) combinations are summarized; existing
     # records are validated against plan keys to catch stale mixing.
     planned_keys = {
-        (group_id, str(query["id"]))
-        for group_id in normalized["groups"]
-        for query in eval_queries
+        (group_id, str(query["id"])) for group_id in normalized["groups"] for query in eval_queries
     }
-    extra_keys = {
-        (str(r.get("group_id")), str(r.get("query_id"))) for r in records
-    } - planned_keys
+    extra_keys = {(str(r.get("group_id")), str(r.get("query_id"))) for r in records} - planned_keys
     if extra_keys:
         return {
             "schema_version": "stage08-formal-run-report-v1",
             "ok": False,
-            "blockers": [
-                f"raw_results 含计划外记录，拒绝汇总: {sorted(extra_keys)[:5]}"
-            ],
+            "blockers": [f"raw_results 含计划外记录，拒绝汇总: {sorted(extra_keys)[:5]}"],
             "plan": normalized,
         }
     # If a synthetic run has contamination, mark every synthetic raw record.
@@ -2018,9 +1919,7 @@ def execute_formal_plan(
                 return {
                     "schema_version": "stage08-formal-run-report-v1",
                     "ok": False,
-                    "blockers": [
-                        "synthetic 运行中发现未标记 SYNTHETIC_TEST_ONLY 的记录，拒绝汇总"
-                    ],
+                    "blockers": ["synthetic 运行中发现未标记 SYNTHETIC_TEST_ONLY 的记录，拒绝汇总"],
                     "plan": normalized,
                 }
     summary = _export_outputs(
@@ -2062,12 +1961,8 @@ def execute_formal_plan(
         "records_added": len(records) - len(existing),
         "records_total": len(records),
         "resumed_records": len(existing),
-        "records_quarantined_unknown": int(
-            summary.get("status_counts", {}).get("unknown", 0)
-        ),
-        "records_not_executed": int(
-            summary.get("status_counts", {}).get("not_executed", 0)
-        ),
+        "records_quarantined_unknown": int(summary.get("status_counts", {}).get("unknown", 0)),
+        "records_not_executed": int(summary.get("status_counts", {}).get("not_executed", 0)),
         "records_failed": int(summary.get("status_counts", {}).get("failed", 0)),
         "records_succeeded": int(summary.get("status_counts", {}).get("ok", 0)),
         "truncated_partial_line_recovered": bool(truncated),
@@ -2089,6 +1984,4 @@ def run_plan_file(
 ) -> dict[str, Any]:
     source = Path(plan_path)
     plan = _json_load(source)
-    return execute_formal_plan(
-        plan, repo_root=repo_root, dry_run=dry_run, resume=resume
-    )
+    return execute_formal_plan(plan, repo_root=repo_root, dry_run=dry_run, resume=resume)

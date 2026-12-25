@@ -93,15 +93,11 @@ def test_prepare_isolated_runtime_refuses_missing_source_inventory(
     (source / "chroma" / "segment.bin").unlink()
     monkeypatch.setenv(RUNTIME_SOURCE_ENV, str(source))
     with pytest.raises(RealAdapterUnavailableError, match="缺少文件"):
-        prepare_isolated_runtime(
-            _plan(export_path, tmp_path), output_dir=tmp_path / "out"
-        )
+        prepare_isolated_runtime(_plan(export_path, tmp_path), output_dir=tmp_path / "out")
 
     monkeypatch.delenv(RUNTIME_SOURCE_ENV)
     with pytest.raises(RealAdapterUnavailableError, match="未找到可复制的 runtime"):
-        prepare_isolated_runtime(
-            _plan(export_path, tmp_path), output_dir=tmp_path / "out2"
-        )
+        prepare_isolated_runtime(_plan(export_path, tmp_path), output_dir=tmp_path / "out2")
 
 
 def test_build_leader_adapter_is_fail_closed_when_leader_code_absent(
@@ -169,9 +165,7 @@ def test_build_leader_adapter_injects_independent_budget_and_guard(
     fake_modules = {
         "app.core.budget_store": types.SimpleNamespace(SqliteBatchBudget=FakeBudget),
         "app.core.cost_guard": types.SimpleNamespace(Stage08CostGuard=FakeGuard),
-        "app.experiments.stage08_adapter": types.SimpleNamespace(
-            LeaderStage08Adapter=FakeAdapter
-        ),
+        "app.experiments.stage08_adapter": types.SimpleNamespace(LeaderStage08Adapter=FakeAdapter),
         "app.llm.deepseek_client": types.SimpleNamespace(DeepSeekClient=FakeClient),
         "app.rag.embedding.ollama_provider": types.SimpleNamespace(
             OllamaEmbeddingProvider=FakeProvider

@@ -102,9 +102,7 @@ def _markdown_summary(summary: EvaluationSummary) -> str:
     lines: list[str] = []
     lines.append(f"# 检索评估结果（K={summary.k}）")
     lines.append("")
-    lines.append(
-        "> 本表只表示所提供检索结果的指标。若 provenance 不是 `real_retrieval`，"
-    )
+    lines.append("> 本表只表示所提供检索结果的指标。若 provenance 不是 `real_retrieval`，")
     lines.append("> 不得写成真实检索实验结果。无答案题不进入排名指标分母。")
     lines.append("")
 
@@ -132,15 +130,10 @@ def _markdown_summary(summary: EvaluationSummary) -> str:
 
     groups: list[tuple[str, dict[str, Any]]] = [("overall", summary.overall)]
     groups.extend(
-        (f"type:{query_type}", aggregate)
-        for query_type, aggregate in summary.by_type.items()
+        (f"type:{query_type}", aggregate) for query_type, aggregate in summary.by_type.items()
     )
-    groups.extend(
-        (f"split:{split}", aggregate) for split, aggregate in summary.by_split.items()
-    )
-    groups = [
-        (name, aggregate) for name, aggregate in groups if aggregate["query_count"]
-    ]
+    groups.extend((f"split:{split}", aggregate) for split, aggregate in summary.by_split.items())
+    groups = [(name, aggregate) for name, aggregate in groups if aggregate["query_count"]]
     group_rows("## 执行状态（分母为计划查询数）", groups)
 
     lines.append("## 主排名指标（仅成功执行且有有效 qrels）")
@@ -150,9 +143,7 @@ def _markdown_summary(summary: EvaluationSummary) -> str:
         "Recall@K(chunk) | Precision@K(doc) | Precision@K(chunk) | MRR@K(doc) | "
         "MRR@K(chunk) | nDCG@K(doc) | nDCG@K(chunk) |"
     )
-    lines.append(
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
-    )
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for name, aggregate in groups:
         counts = aggregate["ranking_metric_counts"]["hit"]
         values = [
@@ -351,9 +342,7 @@ def run_retrieval_evaluation(
     extras = sorted(set(result_ids) - known_ids)
     if extras:
         raise ValueError(f"结果包含未知 query_id: {extras}")
-    duplicates = sorted(
-        {query_id for query_id in result_ids if result_ids.count(query_id) > 1}
-    )
+    duplicates = sorted({query_id for query_id in result_ids if result_ids.count(query_id) > 1})
     if duplicates:
         raise ValueError(f"结果包含重复 query_id: {duplicates}")
     for result in results:
@@ -372,9 +361,7 @@ def run_retrieval_evaluation(
     run_info = {
         "schema_version": "stage07-run-record-v2",
         "generated_at_utc": datetime.now(UTC).isoformat(),
-        "run_status": "not_executed"
-        if provenance == "not_executed"
-        else "results_provided",
+        "run_status": "not_executed" if provenance == "not_executed" else "results_provided",
         "provenance": provenance,
         "note": (
             "本文件未执行真实检索调用；结果来自外部提供。"
@@ -383,9 +370,7 @@ def run_retrieval_evaluation(
         ),
         "k": k,
         "dataset_dir": str(root),
-        "dataset_version": meta.get("version")
-        or meta.get("dataset_version")
-        or meta.get("status"),
+        "dataset_version": meta.get("version") or meta.get("dataset_version") or meta.get("status"),
         "dataset_meta": meta,
         "dataset_validation": dataset_validation.to_dict(),
         "results_source": results_source,

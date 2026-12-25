@@ -113,9 +113,7 @@ class QueryIntentJournal:
         plan_fingerprint: str,
     ) -> None:
         if not run_id or not plan_fingerprint:
-            raise IntentJournalError(
-                "intent journal 需要非空 run_id 与 plan_fingerprint"
-            )
+            raise IntentJournalError("intent journal 需要非空 run_id 与 plan_fingerprint")
         self.path = Path(path)
         self.run_id = str(run_id)
         self.plan_fingerprint = str(plan_fingerprint)
@@ -155,9 +153,7 @@ class QueryIntentJournal:
                         "INSERT OR IGNORE INTO journal_meta (key, value) VALUES (?, ?)",
                         (key, value),
                     )
-                meta = dict(
-                    conn.execute("SELECT key, value FROM journal_meta").fetchall()
-                )
+                meta = dict(conn.execute("SELECT key, value FROM journal_meta").fetchall())
                 if (
                     meta.get("schema_version") != JOURNAL_SCHEMA_VERSION
                     or meta.get("run_id") != self.run_id
@@ -212,11 +208,7 @@ class QueryIntentJournal:
         return str(row["state"]) if row else None
 
     def quarantined(self) -> list[IntentEntry]:
-        return [
-            entry
-            for entry in self.entries()
-            if entry.state in {"in_flight", "uncertain"}
-        ]
+        return [entry for entry in self.entries() if entry.state in {"in_flight", "uncertain"}]
 
     # -- transitions -------------------------------------------------------
     def reconcile_with_records(

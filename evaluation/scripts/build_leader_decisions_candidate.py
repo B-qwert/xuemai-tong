@@ -20,9 +20,7 @@ DECISION_DATE = "2026-12-23"
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [
-        json.loads(line)
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
+        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
 
 
@@ -36,16 +34,13 @@ def _write_json(path: Path, payload: Any) -> None:
 
 def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     path.write_text(
-        "\n".join(json.dumps(row, ensure_ascii=False, sort_keys=True) for row in rows)
-        + "\n",
+        "\n".join(json.dumps(row, ensure_ascii=False, sort_keys=True) for row in rows) + "\n",
         encoding="utf-8",
         newline="\n",
     )
 
 
-def _paragraph_text(
-    inventory_docs: list[dict[str, Any]], file_id: str, para_index: int
-) -> str:
+def _paragraph_text(inventory_docs: list[dict[str, Any]], file_id: str, para_index: int) -> str:
     doc = next(item for item in inventory_docs if item["file_id"] == file_id)
     return str(doc["paragraphs"][para_index]["text"])
 
@@ -77,9 +72,7 @@ def build_v3_candidate(
     inventory_path: Path,
 ) -> dict[str, Any]:
     if output_dir.exists():
-        raise FileExistsError(
-            f"refusing to overwrite existing candidate directory: {output_dir}"
-        )
+        raise FileExistsError(f"refusing to overwrite existing candidate directory: {output_dir}")
     source_queries = _read_jsonl(source_dir / "queries.jsonl")
     source_qrels = _read_jsonl(source_dir / "qrels.jsonl")
     inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
@@ -102,9 +95,7 @@ def build_v3_candidate(
                 relation, target = final_relation[evidence["doc_id"]]
                 evidence["version_relation"] = relation
                 evidence["version_relation_to"] = target
-                evidence["version_relation_confirmation"] = (
-                    "leader_confirmed_2026-12-23"
-                )
+                evidence["version_relation_confirmation"] = "leader_confirmed_2026-12-23"
     for rel in qrels:
         if rel.get("doc_id") in final_relation:
             relation, target = final_relation[rel["doc_id"]]
@@ -157,9 +148,7 @@ def build_v3_candidate(
         "有序链表",
         "范围查询",
     ]
-    q010["notes"] = (
-        "跨学期：退化问题与 B+ 树结构、适用范围；不能仅凭 D02 p10 完成全部要点"
-    )
+    q010["notes"] = "跨学期：退化问题与 B+ 树结构、适用范围；不能仅凭 D02 p10 完成全部要点"
     q010["review_recommendation"] = "leader_revised"
     q010["review_note"] = (
         "队长要求：原答案可由 D02 p10 单独完成，修订题干与答案要点，"
@@ -207,9 +196,7 @@ def build_v3_candidate(
     # q014: synthetic generation confirms D06(v1)→D07(v2); default current-only
     # retrieval is insufficient. Only this query explicitly requests history.
     q014 = q_by_id["q014"]
-    q014["notes"] = (
-        "队长确认 D06(v1)→D07(v2) 为合成资料设计中的先后版本；需显式历史检索范围"
-    )
+    q014["notes"] = "队长确认 D06(v1)→D07(v2) 为合成资料设计中的先后版本；需显式历史检索范围"
     q014["review_recommendation"] = "leader_confirmed_version_relation"
     q014["review_note"] = (
         "确认依据：sample-data/generate_samples.py 中 MD_NOTES_V1/MD_NOTES_V2 为同课程先后版本，"
@@ -308,9 +295,7 @@ def build_v3_candidate(
     ]
     if len(queries) != 40 or len(qrels) != 71:
         raise ValueError("v3 candidate must preserve 40 queries / 71 qrels")
-    if {q["id"]: q["split"] for q in queries} != {
-        q["id"]: q["split"] for q in source_queries
-    }:
+    if {q["id"]: q["split"] for q in queries} != {q["id"]: q["split"] for q in source_queries}:
         raise ValueError("v3 candidate changed split membership")
     for query in queries:
         if query["id"] == "q007":
@@ -361,9 +346,7 @@ def build_v3_candidate(
             },
             after={
                 "necessary_evidence_semesters": q007["necessary_evidence_semesters"],
-                "requires_multi_semester_evidence": q007[
-                    "requires_multi_semester_evidence"
-                ],
+                "requires_multi_semester_evidence": q007["requires_multi_semester_evidence"],
                 "cross_semester_attribute": q007["cross_semester_attribute"],
             },
         ),
@@ -605,12 +588,8 @@ def _write_human_spotcheck(
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--source", type=Path, default=Path("evaluation/datasets/v2-candidate")
-    )
-    parser.add_argument(
-        "--output", type=Path, default=Path("evaluation/datasets/v3-candidate")
-    )
+    parser.add_argument("--source", type=Path, default=Path("evaluation/datasets/v2-candidate"))
+    parser.add_argument("--output", type=Path, default=Path("evaluation/datasets/v3-candidate"))
     parser.add_argument(
         "--inventory",
         type=Path,

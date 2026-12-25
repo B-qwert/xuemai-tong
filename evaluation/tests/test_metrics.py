@@ -13,9 +13,7 @@ from xuemai_eval.metrics import (
 )
 
 
-def _q(
-    query_id: str, query_type: str = "single_hop", split: str = "tune"
-) -> dict[str, object]:
+def _q(query_id: str, query_type: str = "single_hop", split: str = "tune") -> dict[str, object]:
     return {"id": query_id, "query": "测试问题", "type": query_type, "split": split}
 
 
@@ -90,9 +88,7 @@ def test_hit_and_recall_are_not_confused() -> None:
     queries = [_q("q1")]
     qrels = [_qrel("q1", doc_id="D1"), _qrel("q1", doc_id="D2")]
     results = [{"query_id": "q1", "status": "ok", "doc_ids": ["D1"]}]
-    summary = evaluate_retrieval(
-        queries, qrels, results, k=5, valid_doc_ids={"D1", "D2"}
-    )
+    summary = evaluate_retrieval(queries, qrels, results, k=5, valid_doc_ids={"D1", "D2"})
     doc = summary.per_query[0]["doc_metrics"]
     assert doc["hit"] == 1
     assert doc["recall"] == pytest.approx(0.5)
@@ -208,9 +204,7 @@ def test_formal_no_answer_judgment_is_required_for_correct_refusal_rate() -> Non
             "note": "已核对资料库",
         }
     ]
-    summary = evaluate_retrieval(
-        queries, [], results, k=10, no_answer_judgments=judgments
-    )
+    summary = evaluate_retrieval(queries, [], results, k=10, no_answer_judgments=judgments)
     overall = summary.overall
     assert overall["no_answer_correct_refusal_rate"] == pytest.approx(1.0)
     assert overall["no_answer_correct_refusal_count"] == 1
@@ -227,9 +221,7 @@ def test_no_answer_judgment_rejects_non_no_answer_or_unsuccessful_query() -> Non
             [],
             [{"query_id": "q1", "status": "ok"}],
             k=5,
-            no_answer_judgments=[
-                {"query_id": "q1", "correct_refusal": True, "reviewer": "human"}
-            ],
+            no_answer_judgments=[{"query_id": "q1", "correct_refusal": True, "reviewer": "human"}],
         )
     with pytest.raises(ValueError, match="只能用于成功执行"):
         evaluate_retrieval(
@@ -237,9 +229,7 @@ def test_no_answer_judgment_rejects_non_no_answer_or_unsuccessful_query() -> Non
             [],
             [{"query_id": "q2", "status": "failed"}],
             k=5,
-            no_answer_judgments=[
-                {"query_id": "q2", "correct_refusal": True, "reviewer": "human"}
-            ],
+            no_answer_judgments=[{"query_id": "q2", "correct_refusal": True, "reviewer": "human"}],
         )
 
 
@@ -341,9 +331,7 @@ def test_cross_semester_coverage_requires_all_real_semesters() -> None:
     cross = summary.per_query[0]["cross_semester"]
     assert cross["coverage"] == pytest.approx(0.5)
     assert cross["all_required"] is False
-    assert summary.overall["cross_semester_mean_semester_coverage"] == pytest.approx(
-        0.5
-    )
+    assert summary.overall["cross_semester_mean_semester_coverage"] == pytest.approx(0.5)
     assert summary.overall["cross_semester_all_required_rate"] == 0.0
 
 
@@ -371,9 +359,7 @@ def test_citation_legality_with_and_without_valid_id_universe() -> None:
         "answer": "答案",
         "citations": ["c2", "bad", {"chunk_id": "c2"}],
     }
-    with_universe = evaluate_retrieval(
-        queries, qrels, [result], k=5, valid_chunk_ids={"c1", "c2"}
-    )
+    with_universe = evaluate_retrieval(queries, qrels, [result], k=5, valid_chunk_ids={"c1", "c2"})
     assert with_universe.per_query[0]["citation_legal_rate"] == pytest.approx(2 / 3)
     # 未提供运行时 ID 全集时，只能保守地以本次检索结果为准。
     without_universe = evaluate_retrieval(queries, qrels, [result], k=5)

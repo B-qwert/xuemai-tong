@@ -22,16 +22,12 @@ INVENTORY = EVALUATION / "reports" / "stage07-parser-inventory.json"
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [
-        json.loads(line)
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
+        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
 
 
 def write_json(path: Path, value: Any) -> None:
-    path.write_text(
-        json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
@@ -188,9 +184,7 @@ DECISIONS: list[dict[str, Any]] = [
     },
 ]
 DECISION_BY_Q = {d["query_id"]: d for d in DECISIONS}
-AGREE_RETAIN = [
-    d["query_id"] for d in DECISIONS if d["disposition_bucket"] == "agree_retain"
-]
+AGREE_RETAIN = [d["query_id"] for d in DECISIONS if d["disposition_bucket"] == "agree_retain"]
 PENDING_REVISION = [
     d["query_id"] for d in DECISIONS if d["disposition_bucket"] == "pending_revision"
 ]
@@ -321,9 +315,7 @@ def set_common_revision(
     query["status"] = state
     query["requires_human_reconfirmation"] = requires_confirmation
     query["leader_decision_state"] = (
-        "leader_spotcheck_2026_12_24_recorded"
-        if reviewed
-        else "not_in_15_spotcheck_unreviewed"
+        "leader_spotcheck_2026_12_24_recorded" if reviewed else "not_in_15_spotcheck_unreviewed"
     )
     if reviewed:
         query["leader_spotcheck_2026_12_24"] = copy.deepcopy(DECISION_BY_Q[query["id"]])
@@ -571,9 +563,7 @@ set_evidence(
             True,
             review_action="rebind_to_current_v2_actual_text_verified",
         ),
-        make_qrel(
-            "q015", "D08", 7, 1, False, review_action="retain_nonnecessary_context"
-        ),
+        make_qrel("q015", "D08", 7, 1, False, review_action="retain_nonnecessary_context"),
     ],
 )
 
@@ -855,10 +845,7 @@ assert all(
     for row in REL_BY_Q["q003"] + REL_BY_Q["q007"] + REL_BY_Q["q011"] + REL_BY_Q["q020"]
 )
 assert all(row["doc_id"] == "D07" for row in REL_BY_Q["q015"] if row["doc_id"] != "D08")
-assert all(
-    row["doc_id"] == "D07"
-    for row in REL_BY_Q["q016"] + REL_BY_Q["q029"] + REL_BY_Q["q030"]
-)
+assert all(row["doc_id"] == "D07" for row in REL_BY_Q["q016"] + REL_BY_Q["q029"] + REL_BY_Q["q030"])
 assert all(row["doc_id"] == "D06" for row in REL_BY_Q["q028"])
 assert {row["doc_id"] for row in REL_BY_Q["q014"]} == {"D06", "D07"}
 # D06 should only remain for explicit history-scope questions.
@@ -884,19 +871,12 @@ assert [
 all_q = [Q_BY_ID[q["id"]] for q in V3_QUERIES]
 all_r = [row for q in all_q for row in REL_BY_Q.get(q["id"], [])]
 type_counts = {
-    t: sum(1 for q in all_q if q["type"] == t)
-    for t in sorted({q["type"] for q in all_q})
+    t: sum(1 for q in all_q if q["type"] == t) for t in sorted({q["type"] for q in all_q})
 }
 split_counts = {s: sum(1 for q in all_q if q["split"] == s) for s in ("tune", "test")}
-req_cross_ids = [
-    q["id"] for q in all_q if q.get("requires_multi_semester_evidence") is True
-]
-explicit_hist_ids = sorted(
-    q["id"] for q in all_q if q.get("requires_explicit_history") is True
-)
-reconfirm_ids = sorted(
-    q["id"] for q in all_q if q.get("requires_human_reconfirmation") is True
-)
+req_cross_ids = [q["id"] for q in all_q if q.get("requires_multi_semester_evidence") is True]
+explicit_hist_ids = sorted(q["id"] for q in all_q if q.get("requires_explicit_history") is True)
+reconfirm_ids = sorted(q["id"] for q in all_q if q.get("requires_human_reconfirmation") is True)
 assert len(all_q) == 40 and len(all_r) > 0 and split_counts == {"tune": 32, "test": 8}
 assert (
     "q020" in req_cross_ids
@@ -906,9 +886,7 @@ assert (
     and "q013" in req_cross_ids
 )
 assert explicit_hist_ids == ["q014", "q028"], explicit_hist_ids
-assert reconfirm_ids == sorted([*PENDING_REVISION, "q016", "q028", "q029"]), (
-    reconfirm_ids
-)
+assert reconfirm_ids == sorted([*PENDING_REVISION, "q016", "q028", "q029"]), reconfirm_ids
 
 # Content changes relative to v3 (not counting a newly attached decision record).
 tracked_fields = [
@@ -991,21 +969,17 @@ meta = {
     "changed_query_ids": sorted(changed_ids),
     "requires_multi_semester_evidence_query_ids": req_cross_ids,
     "requires_multi_semester_evidence_count": len(req_cross_ids),
-    "primary_cross_semester_type_count": sum(
-        1 for q in all_q if q["type"] == "cross_semester"
-    ),
+    "primary_cross_semester_type_count": sum(1 for q in all_q if q["type"] == "cross_semester"),
     "primary_cross_semester_required_count": sum(
         1
         for q in all_q
-        if q["type"] == "cross_semester"
-        and q.get("requires_multi_semester_evidence") is True
+        if q["type"] == "cross_semester" and q.get("requires_multi_semester_evidence") is True
     ),
     "cross_semester_required_count": len(req_cross_ids),
     "secondary_cross_semester_multi_hop_ids": [
         q["id"]
         for q in all_q
-        if q["type"] == "multi_hop"
-        and q.get("requires_multi_semester_evidence") is True
+        if q["type"] == "multi_hop" and q.get("requires_multi_semester_evidence") is True
     ],
     "requires_explicit_history_query_ids": explicit_hist_ids,
     "history_scope_status": "logical_file_ids_recorded_here; real runtime version_ids added after fresh v4 index mapping",

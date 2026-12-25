@@ -31,14 +31,10 @@ def test_v6_frozen_is_g1_authorized_metadata_freeze_of_identical_content():
     assert all(x["human_verified"] is False for x in q)
     assert all(x["requires_human_reconfirmation"] is False for x in q)
     assert len(q) == 40 and len(r) == 68
-    assert (frozen / "queries.jsonl").read_bytes() == (
-        cand / "queries.jsonl"
-    ).read_bytes()
+    assert (frozen / "queries.jsonl").read_bytes() == (cand / "queries.jsonl").read_bytes()
     assert (frozen / "qrels.jsonl").read_bytes() == (cand / "qrels.jsonl").read_bytes()
     assert q == cq and r == cr
-    assert meta["freeze_source_candidate_queries_sha256"] == _sha(
-        cand / "queries.jsonl"
-    )
+    assert meta["freeze_source_candidate_queries_sha256"] == _sha(cand / "queries.jsonl")
     assert meta["freeze_source_candidate_qrels_sha256"] == _sha(cand / "qrels.jsonl")
     assert meta["freeze_source_candidate_meta_sha256"] == _sha(cand / "META.json")
     # Actual logical qrels are portable, no runtime UUID baked into chunk_id.
@@ -73,13 +69,8 @@ def test_v6_frozen_is_g1_authorized_metadata_freeze_of_identical_content():
     assert qmap["q033"]["query"].startswith("实验要求分别用哪两种存储方式")
     assert [(x["doc_id"], x["para_index"]) for x in rmap["q033"]] == [("D04", 4)]
     assert all(
-        x["type"] == "single_hop"
-        for x in (qmap["q029"], qmap["q033"], qmap["q016"], qmap["q019"])
+        x["type"] == "single_hop" for x in (qmap["q029"], qmap["q033"], qmap["q016"], qmap["q019"])
     )
     assert qmap["q015"]["type"] == "multi_hop" and qmap["q018"]["type"] == "multi_hop"
-    assert (
-        qmap["q009"]["final_new_question_decision_2026_12_24"]["decision_code"] == "A"
-    )
-    assert (
-        qmap["q032"]["final_new_question_decision_2026_12_24"]["decision_code"] == "A"
-    )
+    assert qmap["q009"]["final_new_question_decision_2026_12_24"]["decision_code"] == "A"
+    assert qmap["q032"]["final_new_question_decision_2026_12_24"]["decision_code"] == "A"

@@ -18,8 +18,8 @@ EVALUATION_ROOT = Path(__file__).resolve().parents[1]
 if str(EVALUATION_ROOT) not in sys.path:
     sys.path.insert(0, str(EVALUATION_ROOT))
 
-from xuemai_eval.dataset import read_jsonl
-from xuemai_eval.runtime_qrels import (
+from xuemai_eval.dataset import read_jsonl  # noqa: E402
+from xuemai_eval.runtime_qrels import (  # noqa: E402
     RuntimeQrelsError,
     convert_runtime_qrels,
 )
@@ -34,8 +34,7 @@ _PROTECTED_DATASET_DIRS = (
 def _is_protected(path: Path) -> bool:
     resolved = path.resolve()
     return any(
-        resolved.is_relative_to(protected.resolve())
-        for protected in _PROTECTED_DATASET_DIRS
+        resolved.is_relative_to(protected.resolve()) for protected in _PROTECTED_DATASET_DIRS
     )
 
 
@@ -43,9 +42,7 @@ def _write_exact(path: Path, text: str) -> None:
     if path.exists():
         if path.read_text(encoding="utf-8") == text:
             return
-        raise RuntimeQrelsError(
-            f"输出文件已存在且内容不同，拒绝覆盖（幂等保护）: {path}"
-        )
+        raise RuntimeQrelsError(f"输出文件已存在且内容不同，拒绝覆盖（幂等保护）: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
 
@@ -59,12 +56,8 @@ def main() -> int:
         required=True,
         help="map_evidence 输出的证据映射 JSONL",
     )
-    parser.add_argument(
-        "--output-qrels", type=Path, required=True, help="新的 qrels.jsonl"
-    )
-    parser.add_argument(
-        "--output-report", type=Path, required=True, help="转换/拒绝报告 JSON"
-    )
+    parser.add_argument("--output-qrels", type=Path, required=True, help="新的 qrels.jsonl")
+    parser.add_argument("--output-report", type=Path, required=True, help="转换/拒绝报告 JSON")
     args = parser.parse_args()
 
     for path in (args.output_qrels, args.output_report):
@@ -74,17 +67,12 @@ def main() -> int:
     try:
         qrels = read_jsonl(args.qrels)
         mapping_rows = read_jsonl(args.mapping_jsonl)
-        conversion = convert_runtime_qrels(
-            qrels, mapping_rows, require_real_runtime=True
-        )
+        conversion = convert_runtime_qrels(qrels, mapping_rows, require_real_runtime=True)
     except (OSError, ValueError, RuntimeQrelsError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 2
 
-    report_text = (
-        json.dumps(conversion.report, ensure_ascii=False, indent=2, sort_keys=True)
-        + "\n"
-    )
+    report_text = json.dumps(conversion.report, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     try:
         _write_exact(args.output_report, report_text)
         if conversion.report["rejected_count"]:
@@ -98,8 +86,7 @@ def main() -> int:
             print("错误：转换后 qrels 数量与输入不一致，拒绝写出。", file=sys.stderr)
             return 2
         qrels_text = "".join(
-            json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n"
-            for row in conversion.rows
+            json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in conversion.rows
         )
         _write_exact(args.output_qrels, qrels_text)
     except (OSError, RuntimeQrelsError) as exc:

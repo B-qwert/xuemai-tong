@@ -20,13 +20,13 @@ WORK7_ROOT = REPO_ROOT.parent
 sys.path.insert(0, str(EVALUATION_ROOT))
 sys.path.insert(0, str(SCRIPT_DIR))
 
-from build_ai_reviewed_dataset import (
+from build_ai_reviewed_dataset import (  # noqa: E402
     PENDING_DECISION_IDS,
     REVIEWED_ON,
     REVISE_IDS,
     TEST_IDS,
 )
-from xuemai_eval.dataset import load_dataset
+from xuemai_eval.dataset import load_dataset  # noqa: E402
 
 DEFAULT_SOURCE = EVALUATION_ROOT / "datasets/v1-candidate"
 DEFAULT_CANDIDATE = EVALUATION_ROOT / "datasets/v2-candidate"
@@ -113,9 +113,7 @@ def _default_checks(
         "duplicates": "同一 query 下没有重复段落 qrel；未引用完全重复的 D03、D10 作为独立证据。",
         "locations": location_text,
         "conclusion": (
-            "建议修订。"
-            if query_id in REVISE_IDS
-            else "建议保留：10 项检查通过，未发现新问题。"
+            "建议修订。" if query_id in REVISE_IDS else "建议保留：10 项检查通过，未发现新问题。"
         ),
     }
     if query_type == "no_answer":
@@ -136,9 +134,7 @@ def _default_checks(
     return checks
 
 
-def _locations(
-    qrels: list[dict[str, Any]], documents: dict[str, dict[str, Any]]
-) -> str:
+def _locations(qrels: list[dict[str, Any]], documents: dict[str, dict[str, Any]]) -> str:
     if not qrels:
         return "无可定位证据；不适用段落定位。"
     parts: list[str] = []
@@ -268,9 +264,7 @@ def _render_change_section(changes: dict[str, Any]) -> list[str]:
     for change in changes["content_changes"]:
         query_id = change["query_id"]
         decision = (
-            "建议修订"
-            if change["recommendation"] == "revise"
-            else "仅调整证据标注（建议保留）"
+            "建议修订" if change["recommendation"] == "revise" else "仅调整证据标注（建议保留）"
         )
         lines.extend(
             [
@@ -632,9 +626,7 @@ def main() -> int:
     _source_queries, _source_qrels, _source_meta = load_dataset(args.source)
     queries, qrels, meta = load_dataset(args.candidate)
     audit = json.loads(args.audit.read_text(encoding="utf-8"))
-    changes = json.loads(
-        (args.candidate / "candidate_changes.json").read_text(encoding="utf-8")
-    )
+    changes = json.loads((args.candidate / "candidate_changes.json").read_text(encoding="utf-8"))
     inventory = json.loads(args.inventory.read_text(encoding="utf-8"))
     documents = {doc["file_id"]: doc for doc in inventory["documents"]}
 

@@ -26,9 +26,7 @@ def _write_dataset(root: Path, *, queries: list[dict], qrels: list[dict]) -> Pat
     return root
 
 
-def _qrel(
-    query_id: str, doc_id: str, chunk_id: str | None, **extra: object
-) -> dict[str, object]:
+def _qrel(query_id: str, doc_id: str, chunk_id: str | None, **extra: object) -> dict[str, object]:
     row: dict[str, object] = {
         "query_id": query_id,
         "doc_id": doc_id,

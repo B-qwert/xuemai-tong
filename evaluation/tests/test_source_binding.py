@@ -196,9 +196,7 @@ def build_fixture(base: Path) -> dict:
     }
 
 
-def _verify(
-    fixture: dict, *, allow_fixture: bool = True, check_git: bool = True
-) -> dict:
+def _verify(fixture: dict, *, allow_fixture: bool = True, check_git: bool = True) -> dict:
     return verify_source_binding(
         dataset_dir=fixture["source"],
         runtime_input_dir=fixture["runtime"],
@@ -260,9 +258,7 @@ def test_provenance_self_consistent_but_mapping_tampered_rejected(
 def test_runtime_qrels_chunk_tamper_rejected(tmp_path: Path) -> None:
     fixture = build_fixture(tmp_path)
     qrels_path = fixture["runtime"] / "qrels.jsonl"
-    rows = [
-        json.loads(line) for line in qrels_path.read_text(encoding="utf-8").splitlines()
-    ]
+    rows = [json.loads(line) for line in qrels_path.read_text(encoding="utf-8").splitlines()]
     rows[0]["chunk_id"] = "forged-runtime-chunk"
     _write_jsonl(qrels_path, rows)
     report = _verify(fixture)
@@ -370,9 +366,7 @@ def test_real_execute_rejects_fixture_binding_before_adapter_call(
     assert not (tmp_path / "real-out").exists()
 
 
-def test_real_adapter_id_must_match_plan(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_real_adapter_id_must_match_plan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fixture = build_fixture(tmp_path)
     monkeypatch.setenv("XUEMAI_ALLOW_PAID_VERIFICATION", "1")
     monkeypatch.setenv("XUEMAI_ALLOW_FORMAL_EXPERIMENT", "1")

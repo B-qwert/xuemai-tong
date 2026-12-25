@@ -11,16 +11,14 @@ EVALUATION_ROOT = Path(__file__).resolve().parents[1]
 if str(EVALUATION_ROOT) not in sys.path:
     sys.path.insert(0, str(EVALUATION_ROOT))
 
-from xuemai_eval.audit import audit_dataset, load_audit_notes, write_audit_csv
-from xuemai_eval.dataset import load_dataset
-from xuemai_eval.inventory import load_inventory
+from xuemai_eval.audit import audit_dataset, load_audit_notes, write_audit_csv  # noqa: E402
+from xuemai_eval.dataset import load_dataset  # noqa: E402
+from xuemai_eval.inventory import load_inventory  # noqa: E402
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="审核评估数据集并生成逐题表")
-    parser.add_argument(
-        "--dataset-dir", type=Path, default=EVALUATION_ROOT / "datasets" / "v1"
-    )
+    parser.add_argument("--dataset-dir", type=Path, default=EVALUATION_ROOT / "datasets" / "v1")
     parser.add_argument(
         "--inventory",
         type=Path,
@@ -46,16 +44,12 @@ def main() -> int:
         "qrel_count": result["qrel_count"],
         "priority_counts": {},
         "pending_human_review_count": sum(
-            1
-            for row in result["rows"]
-            if row["review_status"] == "pending_human_review"
+            1 for row in result["rows"] if row["review_status"] == "pending_human_review"
         ),
     }
     for row in result["rows"]:
         priority = str(row["review_priority"])
-        summary["priority_counts"][priority] = (
-            summary["priority_counts"].get(priority, 0) + 1
-        )
+        summary["priority_counts"][priority] = summary["priority_counts"].get(priority, 0) + 1
     args.output_dir.mkdir(parents=True, exist_ok=True)
     write_audit_csv(result["rows"], args.output_dir / f"{args.prefix}.csv")
     (args.output_dir / f"{args.prefix}.json").write_text(

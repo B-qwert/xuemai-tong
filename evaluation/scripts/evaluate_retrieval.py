@@ -11,8 +11,8 @@ EVALUATION_ROOT = Path(__file__).resolve().parents[1]
 if str(EVALUATION_ROOT) not in sys.path:
     sys.path.insert(0, str(EVALUATION_ROOT))
 
-from xuemai_eval.adapters import load_result_records
-from xuemai_eval.runner import run_retrieval_evaluation
+from xuemai_eval.adapters import load_result_records  # noqa: E402
+from xuemai_eval.runner import run_retrieval_evaluation  # noqa: E402
 
 PROVENANCES = (
     "not_executed",
@@ -38,24 +38,20 @@ def _load_json_records(path: Path) -> list[dict]:
             continue
         value = json.loads(line)
         if not isinstance(value, dict):
-            raise ValueError(f"{path}:{line_number} JSON 顶层必须是对象")  # noqa: TRY004
+            raise ValueError(f"{path}:{line_number} JSON 顶层必须是对象")
         records.append(value)
     return records
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="计算检索评估指标并导出 JSON/CSV/Markdown"
-    )
+    parser = argparse.ArgumentParser(description="计算检索评估指标并导出 JSON/CSV/Markdown")
     parser.add_argument(
         "--dataset-dir",
         type=Path,
         default=EVALUATION_ROOT / "datasets" / "v1",
     )
     parser.add_argument("--k", type=int, default=10)
-    parser.add_argument(
-        "--results", type=Path, default=None, help="外部检索结果 JSONL/JSON"
-    )
+    parser.add_argument("--results", type=Path, default=None, help="外部检索结果 JSONL/JSON")
     parser.add_argument(
         "--provenance",
         choices=PROVENANCES,
@@ -70,16 +66,12 @@ def main() -> int:
         "--no-answer-judgments",
         type=Path,
         default=None,
-        help=(
-            "人工无答案正确拒答审核 JSONL/JSON：query_id, correct_refusal, reviewer, note"
-        ),
+        help=("人工无答案正确拒答审核 JSONL/JSON：query_id, correct_refusal, reviewer, note"),
     )
     parser.add_argument(
         "--docs-manifest", type=Path, default=EVALUATION_ROOT / "docs_manifest.json"
     )
-    parser.add_argument(
-        "--repo-root", type=Path, default=Path(__file__).resolve().parents[2]
-    )
+    parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])
     args = parser.parse_args()
 
     results = None
@@ -95,9 +87,7 @@ def main() -> int:
     if not isinstance(params, dict):
         parser.error("--params 必须是 JSON 对象")
     no_answer_judgments = (
-        _load_json_records(args.no_answer_judgments)
-        if args.no_answer_judgments
-        else None
+        _load_json_records(args.no_answer_judgments) if args.no_answer_judgments else None
     )
 
     run_info = run_retrieval_evaluation(

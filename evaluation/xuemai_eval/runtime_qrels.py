@@ -130,18 +130,14 @@ def convert_runtime_qrels(
         if row.get("runtime_map_provenance") is not None
     }
     if len(provenances) > 1:
-        raise RuntimeQrelsError(
-            f"映射行含多个 provenance，无法确定来源: {sorted(provenances)!r}"
-        )
+        raise RuntimeQrelsError(f"映射行含多个 provenance，无法确定来源: {sorted(provenances)!r}")
     if require_real_runtime and provenances != {"real_runtime"}:
         raise RuntimeQrelsError(
             "正式巡检 qrels 只接受 provenance=real_runtime 的运行时映射；"
             f"当前为 {sorted(provenances)!r}"
         )
 
-    by_key: dict[tuple[str, str, Any, Any, str], list[dict[str, Any]]] = defaultdict(
-        list
-    )
+    by_key: dict[tuple[str, str, Any, Any, str], list[dict[str, Any]]] = defaultdict(list)
     for mapping_row in mapping_rows:
         by_key[_mapping_key(mapping_row)].append(mapping_row)
 
@@ -177,9 +173,7 @@ def convert_runtime_qrels(
             )
             continue
         mapping_row = candidates[0]
-        reasons = _rejection_reasons(
-            mapping_row, require_real_runtime=require_real_runtime
-        )
+        reasons = _rejection_reasons(mapping_row, require_real_runtime=require_real_runtime)
         if reasons:
             rejected.append(
                 {
@@ -241,9 +235,7 @@ def convert_runtime_qrels(
 
     report = {
         "schema_version": RUNTIME_QRELS_REPORT_SCHEMA,
-        "runtime_map_provenance": (
-            next(iter(provenances)) if len(provenances) == 1 else None
-        ),
+        "runtime_map_provenance": (next(iter(provenances)) if len(provenances) == 1 else None),
         "require_real_runtime": require_real_runtime,
         "input_qrel_count": len(qrels),
         "mapping_row_count": len(mapping_rows),
@@ -254,9 +246,7 @@ def convert_runtime_qrels(
         "warnings": [],
     }
     if rejected:
-        report["warnings"].append(
-            "存在未转换的 qrels；不得把部分转换结果当作完整正式运行时 qrels"
-        )
+        report["warnings"].append("存在未转换的 qrels；不得把部分转换结果当作完整正式运行时 qrels")
     if not require_real_runtime:
         report["warnings"].append(
             "允许了非 real_runtime 来源用于结构验证；这些结果不得标记为真实运行时映射"

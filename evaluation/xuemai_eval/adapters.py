@@ -31,7 +31,7 @@ ACCEPTED_ANSWER_FIELDS: tuple[str, ...] = ("answer", "citations", "refused")
 def validate_result_record(record: dict[str, Any]) -> None:
     """校验单条检索/回答结果记录的最小结构。"""
     if not isinstance(record, dict):
-        raise ValueError("result 记录必须是对象")  # noqa: TRY004
+        raise ValueError("result 记录必须是对象")
     if not record.get("query_id"):
         raise ValueError("result 记录缺少 query_id")
     status = record.get("status", "ok")
@@ -51,9 +51,7 @@ def validate_result_record(record: dict[str, Any]) -> None:
             break
     if ranking is not None and not isinstance(ranking, list):
         raise ValueError("排名字段必须是数组")
-    if ranking is not None and any(
-        not isinstance(item, (str, type(None))) for item in ranking
-    ):
+    if ranking is not None and any(not isinstance(item, (str, type(None))) for item in ranking):
         raise ValueError("排名数组只能包含字符串或 null")
 
 
@@ -77,11 +75,9 @@ def load_result_records(path: str | Path) -> list[dict[str, Any]]:
             try:
                 value = json.loads(line)
             except json.JSONDecodeError as exc:
-                raise ValueError(
-                    f"{source}:{line_number} 不是合法 JSON: {exc}"
-                ) from exc
+                raise ValueError(f"{source}:{line_number} 不是合法 JSON: {exc}") from exc
             if not isinstance(value, dict):
-                raise ValueError(f"{source}:{line_number} JSON 顶层必须是对象")  # noqa: TRY004
+                raise ValueError(f"{source}:{line_number} JSON 顶层必须是对象")
             records.append(value)
     for record in records:
         validate_result_record(record)

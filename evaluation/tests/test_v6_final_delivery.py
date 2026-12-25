@@ -64,9 +64,9 @@ def test_v6_counts_fixed_split_are_final_candidate_not_frozen():
     assert meta["requires_human_reconfirmation_count"] == 0
     assert all(x["human_verified"] is False for x in q)
     assert all(x["requires_human_reconfirmation"] is False for x in q)
-    assert "frozen=false" in (
-        EVAL / "datasets" / "v6-candidate" / "README.md"
-    ).read_text(encoding="utf-8")
+    assert "frozen=false" in (EVAL / "datasets" / "v6-candidate" / "README.md").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_v6_real_human_coverage_28_judgments_20_distinct():
@@ -81,10 +81,7 @@ def test_v6_real_human_coverage_28_judgments_20_distinct():
     assert c["covered_test_questions"] == 8 and c["covered_tune_questions"] == 12
     assert c["unreviewed_questions"] == 20 and len(c["unreviewed_ids"]) == 20
     assert c["final_legacy_decisions"] == 3
-    assert (
-        c["central_and_legacy_are_policy_authorizations_not_per_question_judgments"]
-        is True
-    )
+    assert c["central_and_legacy_are_policy_authorizations_not_per_question_judgments"] is True
     assert c["q033_minimal_revision_not_added_to_coverage"] is True
     assert qm["q009"]["final_new_question_decision_2026_12_24"]["decision_code"] == "A"
     assert qm["q029"]["final_new_question_decision_2026_12_24"]["decision_code"] == "B"
@@ -147,15 +144,13 @@ def test_v6_q033_minimal_revision_is_supported_by_d04p4_and_q019_unchanged():
         and q033["requires_explicit_history"] is False
     )
     by_q = _rels_by_query(r)
-    assert [
-        (x["doc_id"], x["para_index"], x["grade"], x["necessary"]) for x in by_q["q033"]
-    ] == [("D04", 4, 2, True)]
+    assert [(x["doc_id"], x["para_index"], x["grade"], x["necessary"]) for x in by_q["q033"]] == [
+        ("D04", 4, 2, True)
+    ]
     quote = by_q["q033"][0]["evidence_quote"]
     assert "分别用数组和链表实现栈与队列" in quote
     assert "入栈、出栈、入队、出队操作的时间复杂度" in quote
-    assert (
-        q033["final_legacy_decision_2026_12_24"]["effective_evidence_para_index"] == 4
-    )
+    assert q033["final_legacy_decision_2026_12_24"]["effective_evidence_para_index"] == 4
     # q019 was already approved/fixed in v5; its question/answer/qrel/type stay.
     for key in (
         "query",
@@ -169,9 +164,7 @@ def test_v6_q033_minimal_revision_is_supported_by_d04p4_and_q019_unchanged():
         {(x["doc_id"], x["para_index"]) for x in by_q["q033"]}
         & {(x["doc_id"], x["para_index"]) for x in by_q["q019"]}
     )
-    assert (
-        _load("v6-candidate")[1] != r5
-    )  # actual evidence dataset changed (q033 plus D07 quote)
+    assert _load("v6-candidate")[1] != r5  # actual evidence dataset changed (q033 plus D07 quote)
 
 
 def test_v6_q009_q032_final_A_keep_content_and_q016_only_syncs_corrected_quote():
@@ -212,9 +205,7 @@ def test_v6_q015_q018_retain_multi_hop_and_history_uses_only_fresh_v6_ids():
     assert hist["mapping_dataset_version"] == "v6-candidate"
     assert hist["index_build_id"] == "stage07-delivery-6cb4287151de"
     for qid in ("q014", "q028"):
-        assert (
-            qm[qid]["history_scope"]["runtime_index_build_id"] == hist["index_build_id"]
-        )
+        assert qm[qid]["history_scope"]["runtime_index_build_id"] == hist["index_build_id"]
         assert set(qm[qid]["history_scope"]["version_ids"]) != set(
             v5m[qid]["history_scope"]["version_ids"]
         )
@@ -223,19 +214,11 @@ def test_v6_q015_q018_retain_multi_hop_and_history_uses_only_fresh_v6_ids():
     assert len(hist["q014_version_ids"]) == 2 and len(hist["q028_version_ids"]) == 1
     assert hist["q028_version_ids"][0] == hist["q014_version_ids"][0]
     for vid in hist["q014_version_ids"] + hist["q028_version_ids"]:
-        assert (
-            len(vid) == 36 and vid.count("-") == 4
-        )  # actual UUIDs, not string placeholders
+        assert len(vid) == 36 and vid.count("-") == 4  # actual UUIDs, not string placeholders
 
 
 def test_v6_generator_d07_inventory_manifest_and_archive_are_consistent():
-    d07_path = (
-        REPO
-        / "sample-data"
-        / "public"
-        / "markdown"
-        / "2025-2026-1_数据库原理_笔记_02.md"
-    )
+    d07_path = REPO / "sample-data" / "public" / "markdown" / "2025-2026-1_数据库原理_笔记_02.md"
     assert _sha(d07_path) == NEW_D07_SHA
     text = d07_path.read_text(encoding="utf-8")
     assert "必须是该关系模式的超键（Superkey）" in text

@@ -12,9 +12,9 @@ EVALUATION_ROOT = Path(__file__).resolve().parents[1]
 if str(EVALUATION_ROOT) not in sys.path:
     sys.path.insert(0, str(EVALUATION_ROOT))
 
-from xuemai_eval.dataset import load_dataset, read_jsonl
-from xuemai_eval.inventory import load_inventory
-from xuemai_eval.mapping import (
+from xuemai_eval.dataset import load_dataset, read_jsonl  # noqa: E402
+from xuemai_eval.inventory import load_inventory  # noqa: E402
+from xuemai_eval.mapping import (  # noqa: E402
     load_runtime_map,
     map_evidence,
     mapping_summary,
@@ -46,9 +46,7 @@ def _write_manual_csv(rows: list[dict], path: Path) -> None:
         writer.writeheader()
         for row in manual_rows:
             selected = {key: row.get(key) for key in fieldnames}
-            selected["candidate_chunk_ids"] = ";".join(
-                row.get("candidate_chunk_ids", [])
-            )
+            selected["candidate_chunk_ids"] = ";".join(row.get("candidate_chunk_ids", []))
             selected["issues"] = " | ".join(row.get("issues", []))
             writer.writerow(selected)
 
@@ -111,9 +109,7 @@ def main() -> int:
                 "不得作为正式运行时就绪证据"
             )
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    write_mapping_rows(
-        mapped_rows, args.output_dir / f"{args.prefix}-evidence-map.jsonl"
-    )
+    write_mapping_rows(mapped_rows, args.output_dir / f"{args.prefix}-evidence-map.jsonl")
     (args.output_dir / f"{args.prefix}-evidence-map-summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True),
         encoding="utf-8",

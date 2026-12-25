@@ -21,7 +21,7 @@ EVALUATION_DIR = Path(__file__).resolve().parents[1]
 if str(EVALUATION_DIR) not in sys.path:
     sys.path.insert(0, str(EVALUATION_DIR))
 
-from xuemai_eval.formal_runner import execute_formal_plan
+from xuemai_eval.formal_runner import execute_formal_plan  # noqa: E402
 
 
 def _load_json_arg(value: str | None) -> Any:
@@ -59,9 +59,7 @@ def _build_plan_from_args(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="阶段八正式实验批量执行器（默认禁止真实付费）"
-    )
+    parser = argparse.ArgumentParser(description="阶段八正式实验批量执行器（默认禁止真实付费）")
     parser.add_argument("--plan", help="实验计划 JSON 文件路径；提供时忽略其他计划参数")
     parser.add_argument("--experiment-id", help="exp1..exp4 或完整 experiment_id")
     parser.add_argument("--groups", nargs="+", help="对照组 ID 列表")
@@ -71,17 +69,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runtime-input-dir")
     parser.add_argument("--runtime-export")
     parser.add_argument("--mapping-path")
-    parser.add_argument(
-        "--mode", default="offline_test", choices=["real", "offline_test"]
-    )
+    parser.add_argument("--mode", default="offline_test", choices=["real", "offline_test"])
     parser.add_argument("--allow-paid", action="store_true", default=False)
     parser.add_argument("--adapter")
-    parser.add_argument(
-        "--models-json", help='JSON 字符串或文件，例如 {"embedding":"..."}'
-    )
-    parser.add_argument(
-        "--retrieval-params-json", help='JSON 字符串或文件，例如 {"top_k":10}'
-    )
+    parser.add_argument("--models-json", help='JSON 字符串或文件，例如 {"embedding":"..."}')
+    parser.add_argument("--retrieval-params-json", help='JSON 字符串或文件，例如 {"top_k":10}')
     parser.add_argument("--generation-params-json")
     parser.add_argument("--prompt-template-id")
     parser.add_argument("--seed", type=int)
@@ -89,9 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-dir")
     parser.add_argument("--offline-fixture", help="离线测试夹具 JSON/JSONL 路径")
     parser.add_argument("--no-resume", action="store_true")
-    parser.add_argument(
-        "--dry-run", action="store_true", help="只校验计划，不调用任何适配器"
-    )
+    parser.add_argument("--dry-run", action="store_true", help="只校验计划，不调用任何适配器")
     parser.add_argument("--repo-root", help="仓库根目录，默认由脚本位置推导")
     args = parser.parse_args(argv)
 

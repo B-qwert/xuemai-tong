@@ -26,17 +26,11 @@ def read_json(path: Path) -> dict[str, Any]:
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
-    return [
-        json.loads(x)
-        for x in path.read_text(encoding="utf-8").splitlines()
-        if x.strip()
-    ]
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def write_json(path: Path, value: Any) -> None:
-    path.write_text(
-        json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
@@ -72,8 +66,7 @@ assert "决定因素都是候选键" not in BCNF_NEW
 D04 = DOCS["D04"]
 Q033_QUOTE = D04["paragraphs"][4]["text"]
 assert (
-    "请分别用数组和链表实现栈与队列，并分析入栈、出栈、入队、出队操作的时间复杂度。"
-    in Q033_QUOTE
+    "请分别用数组和链表实现栈与队列，并分析入栈、出栈、入队、出队操作的时间复杂度。" in Q033_QUOTE
 )
 
 
@@ -174,9 +167,7 @@ for qid, rows in R.items():
                 row["review_action"] = "final_decision_B_authorized_BCNF_correction"
                 row["leader_decision_state"] = "final_new_question_decision_B_corrected"
 
-assert [
-    r["query_id"] for r in V5R if r["doc_id"] == "D07" and r["para_index"] == 8
-] == [
+assert [r["query_id"] for r in V5R if r["doc_id"] == "D07" and r["para_index"] == 8] == [
     "q016",
     "q029",
 ]
@@ -315,9 +306,7 @@ q32["notes"] = q32["notes"] + " 2026-12-24最终人工确认A；不再修改已�
 #    child coverage from the fresh v6 mapping later; do not reuse v5 IDs here.
 q15 = Q["q015"]
 q15["reviewed_on"] = "2026-12-24"
-q15["status"] = (
-    "final_legacy_decision_2_retained_multi_hop_pending_G1_freeze_authorization"
-)
+q15["status"] = "final_legacy_decision_2_retained_multi_hop_pending_G1_freeze_authorization"
 q15["final_legacy_decision_2026_12_24"] = {
     "id": 2,
     "decision": "保留q015 multi_hop分类，不改题/答案/证据/属性；披露同child覆盖局限",
@@ -330,9 +319,7 @@ q15["notes"] = (
 
 q18 = Q["q018"]
 q18["reviewed_on"] = "2026-12-24"
-q18["status"] = (
-    "final_legacy_decision_3_retained_multi_hop_pending_G1_freeze_authorization"
-)
+q18["status"] = "final_legacy_decision_3_retained_multi_hop_pending_G1_freeze_authorization"
 q18["classification_basis"] = (
     "multi_hop retained by final legacy decision 3; actual v6 child coverage limitation reported"
 )
@@ -352,9 +339,7 @@ for qid in ("q004", "q008"):
     Q[qid]["final_retention_authorization_2026_12_24"] = (
         "central_decision5_condition_confirmed_retain_no_content_change"
     )
-Q["q019"]["status"] = (
-    "central_decision3_single_hop_applied_pending_G1_freeze_authorization"
-)
+Q["q019"]["status"] = "central_decision3_single_hop_applied_pending_G1_freeze_authorization"
 
 # 7) Clear pending human reconfirmation: final decisions now exist. Keep the
 #    historical "human_verified" false; it is not a full independent audit.
@@ -488,9 +473,9 @@ assert all(
     and "决定因素都是候选键" not in str(q["expected_answer_points"])
     for q in all_q
 )
-assert next(q for q in all_q if q["id"] == "q029")["expected_answer_points"][
-    0
-].endswith("超键（Superkey）。")
+assert next(q for q in all_q if q["id"] == "q029")["expected_answer_points"][0].endswith(
+    "超键（Superkey）。"
+)
 assert next(q for q in all_q if q["id"] == "q033")["query"].startswith(
     "实验要求分别用哪两种存储方式"
 )
@@ -498,9 +483,9 @@ assert next(q for q in all_q if q["id"] == "q033")["query"].startswith(
 ROUND1 = read_json(BASE / "round1_decisions_2026_12_24.json")
 CENTRAL = read_json(BASE / "central_decisions_2026_12_24.json")
 reviewed_before = set(
-    json.loads(
-        (BASE / "human_decisions_final_2026_12_24.json").read_text(encoding="utf-8")
-    )["union_reviewed_ids"]
+    json.loads((BASE / "human_decisions_final_2026_12_24.json").read_text(encoding="utf-8"))[
+        "union_reviewed_ids"
+    ]
 )
 reviewed_after = sorted(reviewed_before | {"q009", "q032"}, key=lambda x: int(x[1:]))
 unreviewed = sorted(set(Q) - set(reviewed_after), key=lambda x: int(x[1:]))
@@ -694,9 +679,7 @@ print(
                 )
             },
             "qrel_old_d07_phrase_rows": [
-                r["query_id"]
-                for r in all_r
-                if "决定因素都是候选键" in r["evidence_quote"]
+                r["query_id"] for r in all_r if "决定因素都是候选键" in r["evidence_quote"]
             ],
             "q029_answer": q29["expected_answer_points"],
             "q033_query": q33["query"],

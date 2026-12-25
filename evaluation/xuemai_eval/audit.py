@@ -32,9 +32,7 @@ AUTO_COLUMNS = [
 ]
 
 
-def _doc_semesters(
-    rows: list[dict[str, Any]], docs: dict[str, dict[str, Any]]
-) -> list[str]:
+def _doc_semesters(rows: list[dict[str, Any]], docs: dict[str, dict[str, Any]]) -> list[str]:
     semesters = {
         str(docs.get(str(row.get("doc_id")), {}).get("semester"))
         for row in rows
@@ -50,9 +48,7 @@ def _find_paragraph(doc: dict[str, Any], para_index: Any) -> dict[str, Any] | No
     return None
 
 
-def _probe_terms(
-    query_notes: dict[str, Any], inventory_docs: list[dict[str, Any]]
-) -> list[str]:
+def _probe_terms(query_notes: dict[str, Any], inventory_docs: list[dict[str, Any]]) -> list[str]:
     hits: list[str] = []
     for term in query_notes.get("no_answer_probe_terms", []):
         normalized = normalize_ws(str(term)).lower()
@@ -151,13 +147,9 @@ def audit_dataset(
                 f"but type={query.get('type')}"
             )
         if query.get("type") == "cross_semester" and len(semesters) < 2:
-            auto_warnings.append(
-                f"cross_semester 但证据学期={semesters}，需补跨学期证据或改类"
-            )
+            auto_warnings.append(f"cross_semester 但证据学期={semesters}，需补跨学期证据或改类")
         if query.get("type") == "no_answer":
-            probe = _probe_terms(
-                notes.get(query_id, {}), inventory.get("documents", [])
-            )
+            probe = _probe_terms(notes.get(query_id, {}), inventory.get("documents", []))
             if probe:
                 auto_warnings.append("no_answer 关键词探针: " + "; ".join(probe))
 
@@ -212,5 +204,5 @@ def load_audit_notes(path: str | Path) -> dict[str, Any]:
     """读取 AI 审核备注 JSON。"""
     value = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(value, dict):
-        raise ValueError("审核备注顶层必须是 JSON 对象")  # noqa: TRY004
+        raise ValueError("审核备注顶层必须是 JSON 对象")
     return value

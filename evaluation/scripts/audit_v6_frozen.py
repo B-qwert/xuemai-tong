@@ -12,14 +12,12 @@ _REPO_ROOT = _EVAL_ROOT.parent
 if str(_EVAL_ROOT) not in sys.path:
     sys.path.insert(0, str(_EVAL_ROOT))
 
-from xuemai_eval.v6_frozen_audit import audit_v6_frozen, write_audit_report
+from xuemai_eval.v6_frozen_audit import audit_v6_frozen, write_audit_report  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="v6-frozen 专项离线审计")
-    parser.add_argument(
-        "--dataset-dir", type=Path, default=_EVAL_ROOT / "datasets" / "v6-frozen"
-    )
+    parser.add_argument("--dataset-dir", type=Path, default=_EVAL_ROOT / "datasets" / "v6-frozen")
     parser.add_argument("--repo-root", type=Path, default=_REPO_ROOT)
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--quiet", action="store_true")

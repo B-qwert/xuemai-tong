@@ -11,35 +11,17 @@ import json
 from pathlib import Path
 from typing import Any
 
-V6_FROZEN_META_SHA256 = (
-    "11c0d2458b6ff4b6c86f7831c04612511762eb4938899c29542351f0245c6173"
-)
-V6_FROZEN_QUERIES_SHA256 = (
-    "503fc2d619cbc54382c4114d7aedbd16d762e613b4aa1a05f28deccac50891fd"
-)
-V6_FROZEN_QRELS_SHA256 = (
-    "96733eb1935086e4452151b4609ce2784d0380efc10a49d7462e1d25fae49e03"
-)
-V6_FROZEN_RECEIPT_SHA256 = (
-    "3df1d527a75a2e2617654a06db0bda56aec993bfa15fe1019ed27cbc68822ac7"
-)
-V6_CORPUS_COMBINED_SHA256 = (
-    "f8750363dab249256184ef722a327241f83de6a44c2e8bdb1b46bb7167aa6ae8"
-)
+V6_FROZEN_META_SHA256 = "11c0d2458b6ff4b6c86f7831c04612511762eb4938899c29542351f0245c6173"
+V6_FROZEN_QUERIES_SHA256 = "503fc2d619cbc54382c4114d7aedbd16d762e613b4aa1a05f28deccac50891fd"
+V6_FROZEN_QRELS_SHA256 = "96733eb1935086e4452151b4609ce2784d0380efc10a49d7462e1d25fae49e03"
+V6_FROZEN_RECEIPT_SHA256 = "3df1d527a75a2e2617654a06db0bda56aec993bfa15fe1019ed27cbc68822ac7"
+V6_CORPUS_COMBINED_SHA256 = "f8750363dab249256184ef722a327241f83de6a44c2e8bdb1b46bb7167aa6ae8"
 V6_D07_FILE_SHA256 = "55cf941a406b4cbb7e7a1875fdd15ff1f024edb24db5810cb750f8e420d673fc"
-V6_DOCS_MANIFEST_SHA256 = (
-    "3135ea151dca554f8e3bb52ea95531a953d8dfda144aad04afa68bb9ecb42a00"
-)
-V6_PARSER_INVENTORY_SHA256 = (
-    "34a4686a7c43bcea9b16c1aa22c7a772c64dbcb4ccce913d3c614dd0a7508001"
-)
+V6_DOCS_MANIFEST_SHA256 = "3135ea151dca554f8e3bb52ea95531a953d8dfda144aad04afa68bb9ecb42a00"
+V6_PARSER_INVENTORY_SHA256 = "34a4686a7c43bcea9b16c1aa22c7a772c64dbcb4ccce913d3c614dd0a7508001"
 V6_INDEX_BUILD_ID = "stage07-delivery-6cb4287151de"
-V6_RUNTIME_QRELS_SHA256 = (
-    "1ff4a00289d2c7a9c763718a7865c079a54b08ba684f5d94a08e4733102b934d"
-)
-V6_RUNTIME_MAP_SHA256 = (
-    "7f8b9cfd295cbf379daf9c4aa4449461509fba1156b53f820252373019b72310"
-)
+V6_RUNTIME_QRELS_SHA256 = "1ff4a00289d2c7a9c763718a7865c079a54b08ba684f5d94a08e4733102b934d"
+V6_RUNTIME_MAP_SHA256 = "7f8b9cfd295cbf379daf9c4aa4449461509fba1156b53f820252373019b72310"
 V6_RUNTIME_MANIFEST_STATE_SHA256 = (
     "8621736dbf20cf9e2df25d629adb0f7054b268d0f697b6b83e2266e0d9b2ef73"
 )
@@ -135,7 +117,7 @@ class _Checks:
     def run(self, check_id: str, func: Any) -> None:
         try:
             detail = func()
-        except Exception as exc:  # noqa: BLE001 - 每个检查项捕获异常并记为 failed
+        except Exception as exc:
             self.add(check_id, False, f"{type(exc).__name__}: {exc}")
         else:
             self.add(check_id, True, str(detail))
@@ -153,9 +135,7 @@ def audit_v6_frozen(dataset_dir: Path, repo_root: Path) -> dict[str, Any]:
     receipt_path = dataset_dir / "FREEZE_RECEIPT.json"
     ledger_path = dataset_dir / "human_decisions_final_v6_2026_12_24.json"
     manifest_path = repo_root / "evaluation" / "docs_manifest.json"
-    inventory_path = (
-        repo_root / "evaluation" / "reports" / "stage07-parser-inventory.json"
-    )
+    inventory_path = repo_root / "evaluation" / "reports" / "stage07-parser-inventory.json"
 
     def files_present() -> str:
         missing = [
@@ -172,9 +152,7 @@ def audit_v6_frozen(dataset_dir: Path, repo_root: Path) -> dict[str, Any]:
         ]
         if missing:
             raise FileNotFoundError(f"missing files: {missing}")
-        return (
-            "META/queries/qrels/FREEZE_RECEIPT/docs_manifest/parser_inventory present"
-        )
+        return "META/queries/qrels/FREEZE_RECEIPT/docs_manifest/parser_inventory present"
 
     checks.run("files_present", files_present)
 
@@ -228,9 +206,7 @@ def audit_v6_frozen(dataset_dir: Path, repo_root: Path) -> dict[str, Any]:
         assert receipt["frozen_meta_sha256"] == V6_FROZEN_META_SHA256
         assert receipt["queries_sha256"] == V6_FROZEN_QUERIES_SHA256
         assert receipt["qrels_sha256"] == V6_FROZEN_QRELS_SHA256
-        assert (
-            receipt["corpus_fingerprint_combined_sha256"] == V6_CORPUS_COMBINED_SHA256
-        )
+        assert receipt["corpus_fingerprint_combined_sha256"] == V6_CORPUS_COMBINED_SHA256
         assert receipt["d07_sha256"] == V6_D07_FILE_SHA256
         assert receipt["index_build_id"] == V6_INDEX_BUILD_ID
         assert receipt["index_rebuilt_for_freeze"] is False
@@ -249,9 +225,7 @@ def audit_v6_frozen(dataset_dir: Path, repo_root: Path) -> dict[str, Any]:
         assert len(qrels) == 68
         test_ids = tuple(q["id"] for q in queries if q["split"] == "test")
         assert test_ids == V6_TEST_IDS
-        splits = {
-            s: sum(1 for q in queries if q["split"] == s) for s in ("tune", "test")
-        }
+        splits = {s: sum(1 for q in queries if q["split"] == s) for s in ("tune", "test")}
         assert splits == {"tune": 32, "test": 8}
         types = {t: sum(1 for q in queries if q["type"] == t) for t in V6_TYPE_COUNTS}
         assert types == V6_TYPE_COUNTS
@@ -274,10 +248,7 @@ def audit_v6_frozen(dataset_dir: Path, repo_root: Path) -> dict[str, Any]:
         assert cov["central_decisions_first_six"] == 6
         assert cov["final_legacy_decisions"] == 3
         assert (
-            cov[
-                "central_and_legacy_are_policy_authorizations_not_per_question_judgments"
-            ]
-            is True
+            cov["central_and_legacy_are_policy_authorizations_not_per_question_judgments"] is True
         )
         assert cov["q033_minimal_revision_not_added_to_coverage"] is True
         reviewed = tuple(sorted(cov["covered_test_ids"] + cov["covered_tune_ids"]))
@@ -315,9 +286,7 @@ def audit_v6_frozen(dataset_dir: Path, repo_root: Path) -> dict[str, Any]:
         ]
         assert q028["history_scope"]["version_ids"] == [V6_D06_VERSION_ID]
         assert all(
-            q.get("history_scope") is None
-            for q in queries
-            if q["id"] not in V6_HISTORY_ONLY_IDS
+            q.get("history_scope") is None for q in queries if q["id"] not in V6_HISTORY_ONLY_IDS
         )
         return "history_scope only q014 (D06+D07) and q028 (D06), bound to v6 build/version IDs"
 
@@ -371,22 +340,14 @@ def audit_v6_frozen(dataset_dir: Path, repo_root: Path) -> dict[str, Any]:
         assert q015["type"] == "multi_hop" and q018["type"] == "multi_hop"
         notes15 = q015["notes"].lower()
         notes18 = q018["notes"].lower()
-        assert "child" in notes15 and (
-            "局限" in q015["notes"] or "覆盖限制" in q015["notes"]
-        )
-        assert "child" in notes18 and (
-            "披露" in q018["notes"] or "局限" in q018["notes"]
-        )
+        assert "child" in notes15 and ("局限" in q015["notes"] or "覆盖限制" in q015["notes"])
+        assert "child" in notes18 and ("披露" in q018["notes"] or "局限" in q018["notes"])
         assert {e["doc_id"] for e in q015["expected_evidence"]} >= {"D07", "D08"}
-        assert {
-            e["para_index"] for e in q015["expected_evidence"] if e["doc_id"] == "D07"
-        } == {
+        assert {e["para_index"] for e in q015["expected_evidence"] if e["doc_id"] == "D07"} == {
             10,
             11,
         }
-        assert {
-            e["para_index"] for e in q018["expected_evidence"] if e["doc_id"] == "D07"
-        } == {
+        assert {e["para_index"] for e in q018["expected_evidence"] if e["doc_id"] == "D07"} == {
             14,
             15,
         }
@@ -423,16 +384,12 @@ def audit_v6_frozen(dataset_dir: Path, repo_root: Path) -> dict[str, Any]:
             doc = mdocs[fid]
             actual = sha256_file(repo_root / doc["relative_path"])
             assert actual == entry["file_sha256"], f"{fid} corpus mismatch"
-        assert (
-            sha256_file(repo_root / mdocs["D07"]["relative_path"]) == V6_D07_FILE_SHA256
-        )
+        assert sha256_file(repo_root / mdocs["D07"]["relative_path"]) == V6_D07_FILE_SHA256
         runtime = meta["runtime_binding"]
         assert runtime["index_build_id"] == V6_INDEX_BUILD_ID
         assert runtime["runtime_chunk_map_sha256"] == V6_RUNTIME_MAP_SHA256
         assert runtime["runtime_qrels_sha256"] == V6_RUNTIME_QRELS_SHA256
-        assert (
-            runtime["runtime_manifest_state_sha256"] == V6_RUNTIME_MANIFEST_STATE_SHA256
-        )
+        assert runtime["runtime_manifest_state_sha256"] == V6_RUNTIME_MANIFEST_STATE_SHA256
         assert runtime["index_origin_dataset_version"] == "v6-candidate"
         assert runtime["index_build_reused_without_change_for_frozen"] is True
         assert runtime["index_rebuilt_for_freeze"] is False
@@ -445,9 +402,7 @@ def audit_v6_frozen(dataset_dir: Path, repo_root: Path) -> dict[str, Any]:
 
     checks.run("corpus_fingerprint_and_runtime_binding", corpus)
 
-    issues = [
-        f"{item['id']}: {item['detail']}" for item in checks.items if not item["ok"]
-    ]
+    issues = [f"{item['id']}: {item['detail']}" for item in checks.items if not item["ok"]]
     return {
         "schema_version": "stage08-v6-frozen-audit-v1",
         "dataset_version": meta.get("dataset_version"),

@@ -129,10 +129,7 @@ def test_v4_candidate_remains_unfrozen_and_all_required_decisions_are_recorded()
     assert qmap["q020"]["requires_multi_semester_evidence"] is True
     assert qmap["q028"]["requires_explicit_history"] is True
     assert qmap["q028"]["history_scope"]["version_ids"]
-    assert (
-        qmap["q013"]["query"]
-        != "数据库原理 SQL 查询与程序设计基础中的循环、数组有什么关系？"
-    )
+    assert qmap["q013"]["query"] != "数据库原理 SQL 查询与程序设计基础中的循环、数组有什么关系？"
     assert qmap["q040"]["answer_paths"][0]["path_id"] == "clarification"
     assert qmap["q040"]["answer_paths"][0]["citation_requirement"] == "none"
     assert qmap["q040"]["expected_evidence"][0]["grade"] == 2

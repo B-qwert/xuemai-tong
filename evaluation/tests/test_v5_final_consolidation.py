@@ -92,13 +92,8 @@ def test_v5_second_round_and_central_decisions_are_accurately_counted():
     assert qm["q029"]["round2_human_decision_2026_12_24"]["decision"] == "B"
     # The six central decisions are recorded separately and are not counted as
     # six additional question-level human verifications.
-    assert (
-        len({x["id"] for x in qm.values() if x.get("central_decisions_2026_12_24")})
-        >= 6
-    )
-    assert sorted(
-        x["id"] for x in qm.values() if x.get("requires_human_reconfirmation")
-    ) == [
+    assert len({x["id"] for x in qm.values() if x.get("central_decisions_2026_12_24")}) >= 6
+    assert sorted(x["id"] for x in qm.values() if x.get("requires_human_reconfirmation")) == [
         "q009",
         "q029",
         "q032",
@@ -135,8 +130,7 @@ def test_v5_historical_snapshot_keeps_pre_correction_record_and_missing_approval
     }
     for qid, values in expected.items():
         assert [
-            (x["doc_id"], x["para_index"], x["grade"], x["necessary"])
-            for x in by_q[qid]
+            (x["doc_id"], x["para_index"], x["grade"], x["necessary"]) for x in by_q[qid]
         ] == values
         assert qm[qid]["requires_human_reconfirmation"] is True
         assert qm[qid]["human_verified"] is False
@@ -201,9 +195,7 @@ def test_v5_multisemester_special_paths_and_residual_subsumption_are_visible():
     assert meta["quality_audit"]["validation_errors"] == []
     assert meta["quality_audit"]["unordered_pairs_audited"] == 780
     assert "q019/q033" in meta["quality_audit"]["unresolved_substantive_overlap"]
-    assert all(
-        not by_q.get(x) for x in ("q034", "q035", "q036", "q037", "q038", "q039")
-    )
+    assert all(not by_q.get(x) for x in ("q034", "q035", "q036", "q037", "q038", "q039"))
     assert qm["q040"]["type"] == "ambiguous" and len(by_q["q040"]) == 2
     assert all(x["necessary"] is False for x in by_q["q040"])
     assert all(x["grade"] == 2 for x in by_q["q040"])
@@ -213,9 +205,5 @@ def test_v5_multisemester_special_paths_and_residual_subsumption_are_visible():
     ]
     assert qm["q019"]["expected_answer_points"][0].startswith("数组栈、链栈、循环队列")
     assert "O(1)" in qm["q033"]["expected_answer_points"][0]
-    assert [
-        (x["doc_id"], x["para_index"]) for x in qm["q019"]["expected_evidence"]
-    ] == [("D04", 7)]
-    assert [
-        (x["doc_id"], x["para_index"]) for x in qm["q033"]["expected_evidence"]
-    ] == [("D04", 7)]
+    assert [(x["doc_id"], x["para_index"]) for x in qm["q019"]["expected_evidence"]] == [("D04", 7)]
+    assert [(x["doc_id"], x["para_index"]) for x in qm["q033"]["expected_evidence"]] == [("D04", 7)]

@@ -265,18 +265,13 @@ def test_unmatched_doc_empty_quote_and_missing_paragraph() -> None:
         paragraphs=[{"para_index": 1, "text": "Alpha beta gamma", "page": 3}],
         children=[_child("c1", "Alpha beta gamma", 1, 1)],
     )
-    assert (
-        map_evidence(inventory, [_evidence(doc_id="NOPE")])[0]["match_status"]
-        == "unmatched_doc"
-    )
+    assert map_evidence(inventory, [_evidence(doc_id="NOPE")])[0]["match_status"] == "unmatched_doc"
     assert (
         map_evidence(inventory, [_evidence(evidence_quote="")])[0]["match_status"]
         == "unmatched_empty_quote"
     )
     assert (
-        map_evidence(inventory, [_evidence(evidence_quote="not present")])[0][
-            "match_status"
-        ]
+        map_evidence(inventory, [_evidence(evidence_quote="not present")])[0]["match_status"]
         == "unmatched_quote"
     )
 
@@ -313,19 +308,13 @@ def test_full_chunk_id_is_checked_exactly() -> None:
             _child("c2", "Alpha alpha", 1, 1),
         ],
     )
-    exact = map_evidence(inventory, [_evidence(chunk_id="c1", evidence_quote="Alpha")])[
-        0
-    ]
+    exact = map_evidence(inventory, [_evidence(chunk_id="c1", evidence_quote="Alpha")])[0]
     assert exact["match_status"] == "matched"
     assert exact["matched_chunk_id"] == "c1"
-    missing = map_evidence(
-        inventory, [_evidence(chunk_id="c9", evidence_quote="Alpha")]
-    )[0]
+    missing = map_evidence(inventory, [_evidence(chunk_id="c9", evidence_quote="Alpha")])[0]
     assert missing["match_status"] == "chunk_id_not_in_version"
     assert missing["matched_chunk_id"] is None
-    wrong = map_evidence(
-        inventory, [_evidence(chunk_id="c2", evidence_quote="Alpha beta")]
-    )[0]
+    wrong = map_evidence(inventory, [_evidence(chunk_id="c2", evidence_quote="Alpha beta")])[0]
     assert wrong["match_status"] == "chunk_id_mismatch"
     assert wrong["matched_chunk_id"] is None
 
@@ -379,9 +368,7 @@ def test_runtime_version_id_must_match_and_never_default() -> None:
         inventory, [_evidence(version_id="version-C")], runtime_map=runtime_map
     )[0]
     assert mismatch["match_status"] == "runtime_version_mismatch"
-    exact = map_evidence(
-        inventory, [_evidence(version_id="version-B")], runtime_map=runtime_map
-    )[0]
+    exact = map_evidence(inventory, [_evidence(version_id="version-B")], runtime_map=runtime_map)[0]
     assert exact["match_status"] == "matched"
     assert exact["version_id"] == "version-B"
     assert exact["matched_chunk_id"] == "runtime-B"

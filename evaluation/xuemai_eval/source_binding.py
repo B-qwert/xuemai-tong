@@ -41,9 +41,7 @@ def _load_json(path: Path) -> Any:
 
 def _load_jsonl(path: Path) -> list[dict[str, Any]]:
     return [
-        json.loads(line)
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
+        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
 
 
@@ -120,9 +118,7 @@ def verify_source_binding(
     runtime_export_path = Path(runtime_export_path)
     repo_root = Path(repo_root)
     mapping_path = (
-        Path(mapping_path)
-        if mapping_path
-        else runtime_input_dir / "runtime_chunk_map.json"
+        Path(mapping_path) if mapping_path else runtime_input_dir / "runtime_chunk_map.json"
     )
     checks: list[dict[str, Any]] = []
 
@@ -132,7 +128,7 @@ def verify_source_binding(
     def run(check_id: str, func: Any) -> Any:
         try:
             value = func()
-        except Exception as exc:  # noqa: BLE001 - 每个检查项捕获异常并记为 failed
+        except Exception as exc:
             add(check_id, False, f"{type(exc).__name__}: {exc}")
             return None
         add(check_id, True, str(value))
@@ -180,15 +176,11 @@ def verify_source_binding(
         receipt_sha = sha256_file(dataset_dir / "FREEZE_RECEIPT.json")
         composed = f"{meta_sha}{queries_sha}{qrels_sha}{receipt_sha}"
         if not allow_fixture:
-            assert meta_sha == V6_FROZEN_META_SHA256, (
-                f"source META sha mismatch: {meta_sha}"
-            )
+            assert meta_sha == V6_FROZEN_META_SHA256, f"source META sha mismatch: {meta_sha}"
             assert queries_sha == V6_FROZEN_QUERIES_SHA256, (
                 f"source queries sha mismatch: {queries_sha}"
             )
-            assert qrels_sha == V6_FROZEN_QRELS_SHA256, (
-                f"source qrels sha mismatch: {qrels_sha}"
-            )
+            assert qrels_sha == V6_FROZEN_QRELS_SHA256, f"source qrels sha mismatch: {qrels_sha}"
             assert receipt_sha == V6_FROZEN_RECEIPT_SHA256, (
                 f"source receipt sha mismatch: {receipt_sha}"
             )
@@ -208,14 +200,9 @@ def verify_source_binding(
             "freeze_receipt_sha256": sha256_file(dataset_dir / "FREEZE_RECEIPT.json"),
         }
         for key, value in actual.items():
-            assert prov_source.get(key) == value, (
-                f"provenance source_dataset.{key} mismatch"
-            )
+            assert prov_source.get(key) == value, f"provenance source_dataset.{key} mismatch"
         receipt = _load_json(dataset_dir / "FREEZE_RECEIPT.json")
-        assert (
-            receipt.get("frozen") is True
-            and receipt.get("dataset_version") == "v6-frozen"
-        )
+        assert receipt.get("frozen") is True and receipt.get("dataset_version") == "v6-frozen"
         assert receipt.get("frozen_meta_sha256") == actual["meta_sha256"]
         assert receipt.get("queries_sha256") == actual["queries_sha256"]
         assert receipt.get("qrels_sha256") == actual["qrels_sha256"]
@@ -230,9 +217,7 @@ def verify_source_binding(
         if not allow_fixture:
             assert combined == V6_CORPUS_COMBINED_SHA256
             assert fp.get("d07_file_sha256") == V6_D07_FILE_SHA256
-            assert fp.get(
-                "docs_manifest_sha256"
-            ) == V6_RUNTIME_MANIFEST_STATE_SHA256 or fp.get(
+            assert fp.get("docs_manifest_sha256") == V6_RUNTIME_MANIFEST_STATE_SHA256 or fp.get(
                 "docs_manifest_sha256"
             )  # documented pinned value is checked by v6_frozen_audit
         assert provenance.get("corpus_fingerprint_combined_sha256") == combined
@@ -250,9 +235,7 @@ def verify_source_binding(
                 fid = str(entry.get("file_id"))
                 rel = docs[fid]["relative_path"]
                 actual = sha256_file(repo_root / rel)
-                assert actual == entry.get("file_sha256"), (
-                    f"{fid} actual corpus sha mismatch"
-                )
+                assert actual == entry.get("file_sha256"), f"{fid} actual corpus sha mismatch"
             return f"corpus combined={combined[:16]}… and all declared corpus files match on disk"
         return f"corpus combined={combined[:16]}… internal fixture hashes consistent"
 
@@ -265,16 +248,12 @@ def verify_source_binding(
         assert derived_queries_sha == sha256_file(dataset_dir / "queries.jsonl"), (
             "derived queries differ from source queries"
         )
-        assert provenance.get("runtime_meta_sha256") == sha256_file(
-            runtime_input_dir / "META.json"
-        )
+        assert provenance.get("runtime_meta_sha256") == sha256_file(runtime_input_dir / "META.json")
         assert provenance.get("runtime_queries_sha256") == derived_queries_sha
         runtime_qrels_sha = sha256_file(runtime_input_dir / "qrels.jsonl")
         assert provenance.get("runtime_qrels_sha256") == runtime_qrels_sha
         assert export.get("runtime_qrels_sha256") == runtime_qrels_sha
-        source_runtime = (source_meta.get("runtime_binding") or {}).get(
-            "runtime_qrels_sha256"
-        )
+        source_runtime = (source_meta.get("runtime_binding") or {}).get("runtime_qrels_sha256")
         if not allow_rebuild:
             assert provenance.get("runtime_qrels_sha256") == source_runtime, (
                 "derived runtime qrels sha differs from v6-frozen META binding"
@@ -292,9 +271,7 @@ def verify_source_binding(
             assert provenance.get("synthetic_test_only") is True
             assert export.get("synthetic_test_only") is True
         else:
-            assert mode == "real_runtime", (
-                f"provenance must be real_runtime, got {mode!r}"
-            )
+            assert mode == "real_runtime", f"provenance must be real_runtime, got {mode!r}"
             assert export_mode == "real_runtime", (
                 f"runtime export must be real_runtime, got {export_mode!r}"
             )
@@ -310,9 +287,7 @@ def verify_source_binding(
                     "engineering validation requires purpose=engineering_validation_only, "
                     f"got {purpose!r}"
                 )
-                assert ready is False, (
-                    "engineering package must not claim formal readiness"
-                )
+                assert ready is False, "engineering package must not claim formal readiness"
                 assert export.get("purpose") == purpose
                 assert export.get("formal_experiment_ready") is False
                 assert provenance.get("git_dirty") in {True, False}
@@ -320,9 +295,7 @@ def verify_source_binding(
                 assert purpose == "formal_experiment", (
                     f"formal execution requires purpose=formal_experiment, got {purpose!r}"
                 )
-                assert ready is True, (
-                    "formal execution requires formal_experiment_ready=true"
-                )
+                assert ready is True, "formal execution requires formal_experiment_ready=true"
                 assert export.get("purpose") == purpose
                 assert export.get("formal_experiment_ready") is True
                 assert provenance.get("git_dirty") is False
@@ -339,10 +312,7 @@ def verify_source_binding(
             assert allow_fixture, "binding package missing binding_manifest.json"
             return "synthetic fixture without optional manifest"
         manifest = _load_json(manifest_path)
-        assert (
-            manifest.get("schema_version")
-            == "stage08-runtime-binding-package-manifest-v1"
-        )
+        assert manifest.get("schema_version") == "stage08-runtime-binding-package-manifest-v1"
         files = manifest.get("files")
         assert isinstance(files, dict) and files, "binding manifest files missing"
         paths = {
@@ -364,21 +334,15 @@ def verify_source_binding(
             )
         assert manifest.get("index_build_id") == provenance.get("index_build_id")
         assert manifest.get("purpose") == provenance.get("purpose")
-        assert manifest.get("formal_experiment_ready") == provenance.get(
-            "formal_experiment_ready"
-        )
+        assert manifest.get("formal_experiment_ready") == provenance.get("formal_experiment_ready")
         return f"{len(paths)} binding package files match manifest SHA-256/size"
 
     run("binding_manifest_integrity", package_manifest)
 
     def index_identity() -> str:
         build_ids = {
-            "source_meta": (source_meta.get("runtime_binding") or {}).get(
-                "index_build_id"
-            ),
-            "derived_meta": (derived_meta.get("runtime_binding") or {}).get(
-                "index_build_id"
-            ),
+            "source_meta": (source_meta.get("runtime_binding") or {}).get("index_build_id"),
+            "derived_meta": (derived_meta.get("runtime_binding") or {}).get("index_build_id"),
             "provenance": provenance.get("index_build_id"),
             "export": export.get("index_build_id"),
             "mapping": mapping.get("index_build_id"),
@@ -443,9 +407,9 @@ def verify_source_binding(
                         "engineering provenance must truthfully record the actual dirty worktree"
                     )
                 if require_clean_git:
-                    assert (
-                        provenance.get("git_dirty") is False and actual_dirty is False
-                    ), "formal run requires clean working tree"
+                    assert provenance.get("git_dirty") is False and actual_dirty is False, (
+                        "formal run requires clean working tree"
+                    )
             else:
                 assert provenance.get("git_head") == actual_head, (
                     "fixture provenance git_head mismatch"
@@ -457,15 +421,9 @@ def verify_source_binding(
             (export.get("embedding") or {}).get("model"),
             (export.get("embedding") or {}).get("dimension"),
         )
-        assert collection == export.get("collection"), (
-            "collection mismatch provenance/export"
-        )
-        assert model == merged[0] and dim == merged[1], (
-            "embedding model/dimension mismatch"
-        )
-        assert isinstance(dim, int) and dim > 0, (
-            "embedding dimension must be positive int"
-        )
+        assert collection == export.get("collection"), "collection mismatch provenance/export"
+        assert model == merged[0] and dim == merged[1], "embedding model/dimension mismatch"
+        assert isinstance(dim, int) and dim > 0, "embedding dimension must be positive int"
         assert export.get("runtime_manifest_state_sha256") == (
             source_meta.get("runtime_binding") or {}
         ).get("runtime_manifest_state_sha256")
@@ -512,9 +470,7 @@ def verify_source_binding(
             assert cid not in {None, ""}, "runtime qrels chunk_id must not be null"
             assert vid not in {None, ""}, "runtime qrels version_id must not be null"
             assert row.get("verification_scope") == "runtime"
-            expected_provenance = (
-                "synthetic_fixture" if allow_fixture else "real_runtime"
-            )
+            expected_provenance = "synthetic_fixture" if allow_fixture else "real_runtime"
             assert row.get("runtime_map_provenance") == expected_provenance, (
                 f"qrel {row.get('query_id')} runtime_map_provenance mismatch"
             )
@@ -547,17 +503,11 @@ def verify_source_binding(
         q028_versions = set(history["q028"].get("version_ids") or [])
         assert q014_versions and q028_versions
         if not allow_rebuild:
-            meta_history = (source_meta.get("runtime_binding") or {}).get(
-                "history_only"
-            ) or {}
-            assert {
-                str(v) for v in meta_history.get("q014_version_ids") or []
-            } == q014_versions, (
+            meta_history = (source_meta.get("runtime_binding") or {}).get("history_only") or {}
+            assert {str(v) for v in meta_history.get("q014_version_ids") or []} == q014_versions, (
                 "export q014 history versions differ from v6-frozen META history_only"
             )
-            assert {
-                str(v) for v in meta_history.get("q028_version_ids") or []
-            } == q028_versions, (
+            assert {str(v) for v in meta_history.get("q028_version_ids") or []} == q028_versions, (
                 "export q028 history versions differ from v6-frozen META history_only"
             )
         for row in derived_qrels:
@@ -602,20 +552,12 @@ def verify_source_binding(
                 "runtime_qrels_sha256",
                 "runtime_manifest_state_sha256",
             ):
-                assert src.get(key) == der.get(key), (
-                    f"derived META runtime_binding.{key} mismatch"
-                )
+                assert src.get(key) == der.get(key), f"derived META runtime_binding.{key} mismatch"
         else:
             assert der.get("index_build_id") == provenance.get("index_build_id")
-            assert der.get("runtime_chunk_map_sha256") == provenance.get(
-                "runtime_chunk_map_sha256"
-            )
-            assert der.get("runtime_qrels_sha256") == provenance.get(
-                "runtime_qrels_sha256"
-            )
-        assert derived_meta.get("runtime_binding", {}).get(
-            "index_origin_dataset_version"
-        ) in {
+            assert der.get("runtime_chunk_map_sha256") == provenance.get("runtime_chunk_map_sha256")
+            assert der.get("runtime_qrels_sha256") == provenance.get("runtime_qrels_sha256")
+        assert derived_meta.get("runtime_binding", {}).get("index_origin_dataset_version") in {
             "v6-candidate",
             "v6-frozen",
         }
@@ -626,9 +568,7 @@ def verify_source_binding(
     return _report(checks, source_meta)
 
 
-def _report(
-    checks: list[dict[str, Any]], source_meta: dict[str, Any]
-) -> dict[str, Any]:
+def _report(checks: list[dict[str, Any]], source_meta: dict[str, Any]) -> dict[str, Any]:
     blockers = [f"{c['id']}: {c['detail']}" for c in checks if not c["ok"]]
     return {
         "schema_version": "stage08-source-binding-report-v1",
@@ -638,9 +578,7 @@ def _report(
         "observed": {
             "dataset_version": source_meta.get("dataset_version"),
             "frozen": source_meta.get("frozen"),
-            "index_build_id": (source_meta.get("runtime_binding") or {}).get(
-                "index_build_id"
-            ),
+            "index_build_id": (source_meta.get("runtime_binding") or {}).get("index_build_id"),
         },
         "note": (
             "守卫交叉验证源数据集、派生评价输入、运行时导出快照与 chunk 映射；"

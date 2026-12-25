@@ -110,7 +110,7 @@ def runtime_chunks_from_export(
         )
     raw_documents = runtime_map.get("documents")
     if not isinstance(raw_documents, list):
-        raise ValueError("runtime_map.documents 必须是数组")  # noqa: TRY004
+        raise ValueError("runtime_map.documents 必须是数组")
     by_file = {str(doc["file_id"]): doc for doc in inventory_docs}
     corpora: dict[str, DocumentCorpus] = {}
     seen_chunk_ids: set[str] = set()
@@ -154,9 +154,7 @@ def runtime_chunks_from_export(
             seen_chunk_ids.add(chunk_id)
             chunk_version = raw_chunk.get("version_id")
             if chunk_version is not None and str(chunk_version) != version_id:
-                raise ValueError(
-                    f"runtime_map chunk version_id 与 document 不一致: {chunk_id!r}"
-                )
+                raise ValueError(f"runtime_map chunk version_id 与 document 不一致: {chunk_id!r}")
             section = raw_chunk.get("section") or raw_chunk.get("section_path")
             if isinstance(section, (list, tuple)):
                 section = " > ".join(str(item) for item in section)
@@ -250,11 +248,7 @@ def _resolve_target_docs(
             notes.append("logical_doc_id 与 file_id 解析结果不一致")
         return exact, notes
     if logical_doc_id:
-        matching = [
-            doc
-            for doc in candidates
-            if str(doc.get("logical_doc_id")) == logical_doc_id
-        ]
+        matching = [doc for doc in candidates if str(doc.get("logical_doc_id")) == logical_doc_id]
         if matching:
             notes.append("按 logical_doc_id 解析（file_id 未直接命中）")
             return matching, notes
@@ -280,10 +274,7 @@ def _find_quote_paragraphs(
     found: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for doc in docs:
         for paragraph in doc.get("paragraphs", []):
-            if (
-                expected_para is not None
-                and paragraph.get("para_index") != expected_para
-            ):
+            if expected_para is not None and paragraph.get("para_index") != expected_para:
                 continue
             if normalized_quote in normalize_ws(str(paragraph.get("text", ""))):
                 found.append((doc, paragraph))
@@ -309,9 +300,7 @@ def _quote_spanning_chunks(
     chunks: list[ChunkRecord],
 ) -> list[str]:
     """quote 不完整落在任一子块但被若干子块覆盖时，返回候选块 ID。"""
-    quote = normalize_ws(
-        str(evidence.get("evidence_quote") or evidence.get("quote") or "")
-    )
+    quote = normalize_ws(str(evidence.get("evidence_quote") or evidence.get("quote") or ""))
     if not quote:
         return []
     paragraph_ids = {
@@ -323,9 +312,7 @@ def _quote_spanning_chunks(
     for chunk in chunks:
         if chunk.para_start is None or chunk.para_end is None:
             continue
-        if not any(
-            chunk.para_start <= para <= chunk.para_end for para in paragraph_ids
-        ):
+        if not any(chunk.para_start <= para <= chunk.para_end for para in paragraph_ids):
             continue
         covering.append(chunk)
     if not covering:
@@ -368,9 +355,7 @@ def map_evidence(
         grade = evidence.get("grade")
         raw_necessary = evidence.get("necessary")
         necessary = raw_necessary if isinstance(raw_necessary, bool) else None
-        answer_points = evidence.get(
-            "answer_points", evidence.get("supports_answer_points", [])
-        )
+        answer_points = evidence.get("answer_points", evidence.get("supports_answer_points", []))
         row: dict[str, Any] = {
             "evidence_key": f"{query_id}:{source_doc_id}:{evidence.get('para_index')}:{index}",
             "query_id": query_id,
@@ -421,15 +406,11 @@ def map_evidence(
             requested_version = str(evidence.get("version_id") or "")
             if runtime_map is not None and requested_version:
                 versioned_docs = [
-                    doc
-                    for doc in docs
-                    if f"{doc['file_id']}::{requested_version}" in corpora
+                    doc for doc in docs if f"{doc['file_id']}::{requested_version}" in corpora
                 ]
                 if len(versioned_docs) == 1:
                     docs = versioned_docs
-                    row["issues"].append(
-                        f"通过完整 version_id={requested_version!r} 唯一解析资料"
-                    )
+                    row["issues"].append(f"通过完整 version_id={requested_version!r} 唯一解析资料")
                 else:
                     row["match_status"] = "ambiguous_document"
                     row["unmatched_reason"] = (
@@ -491,9 +472,7 @@ def map_evidence(
                 continue
             else:
                 corpus = None
-            row["version_id"] = (
-                corpus.version_id if corpus else requested_version or None
-            )
+            row["version_id"] = corpus.version_id if corpus else requested_version or None
         else:
             corpus = corpora.get(str(primary.get("file_id")))
         if corpus is None:
@@ -510,9 +489,7 @@ def map_evidence(
         row["issues"].extend(para_notes)
         if not paragraph_matches:
             row["match_status"] = "unmatched_quote"
-            row["unmatched_reason"] = (
-                "evidence_quote 未在正式解析段落中精确出现（只做空白归一化）"
-            )
+            row["unmatched_reason"] = "evidence_quote 未在正式解析段落中精确出现（只做空白归一化）"
             output.append(row)
             continue
         # 以主文档的段落作为定位依据；若 quote 仅出现在重复别名文件中，仍需人工复核。
@@ -553,19 +530,11 @@ def map_evidence(
             }
         )
         row["found_pages"] = actual_pages
-        if (
-            expected_page is not None
-            and actual_pages
-            and int(expected_page) not in actual_pages
-        ):
-            row["issues"].append(
-                f"page 不一致: annotated={expected_page} found={actual_pages}"
-            )
+        if expected_page is not None and actual_pages and int(expected_page) not in actual_pages:
+            row["issues"].append(f"page 不一致: annotated={expected_page} found={actual_pages}")
             row["manual_review_required"] = True
         if expected_page is not None and not actual_pages:
-            row["issues"].append(
-                "证据标注了 page，但当前格式无可验证页码（DOCX/MD/TXT）"
-            )
+            row["issues"].append("证据标注了 page，但当前格式无可验证页码（DOCX/MD/TXT）")
             row["manual_review_required"] = True
 
         expected_section = evidence.get("section")
@@ -577,11 +546,7 @@ def map_evidence(
             }
         )
         row["found_sections"] = actual_sections
-        if (
-            expected_section
-            and actual_sections
-            and str(expected_section) not in actual_sections
-        ):
+        if expected_section and actual_sections and str(expected_section) not in actual_sections:
             row["issues"].append(
                 f"section 不一致: annotated={expected_section!r} found={actual_sections}"
             )
@@ -599,24 +564,18 @@ def map_evidence(
         # 段落索引是比“文本碰巧出现在另一段”更强的定位信息。
         # 有段落元数据时只在该证据所在段落的子块中找，避免标题词在多段重复造成假歧义。
         if target_para_ids and any(
-            chunk.para_start is not None and chunk.para_end is not None
-            for chunk in children
+            chunk.para_start is not None and chunk.para_end is not None for chunk in children
         ):
             children = [
                 chunk
                 for chunk in children
                 if chunk.para_start is not None
                 and chunk.para_end is not None
-                and any(
-                    chunk.para_start <= para <= chunk.para_end
-                    for para in target_para_ids
-                )
+                and any(chunk.para_start <= para <= chunk.para_end for para in target_para_ids)
             ]
         normalized_quotes = normalized_quote
         candidates = [
-            chunk
-            for chunk in children
-            if _chunk_contains_quote(chunk, normalized_quotes)
+            chunk for chunk in children if _chunk_contains_quote(chunk, normalized_quotes)
         ]
         requested_chunk_id = str(evidence.get("chunk_id") or "")
         # 如果引文没有完整落在单个块中，尝试给出跨块候选。
@@ -624,11 +583,7 @@ def map_evidence(
         reason: str | None = None
         if requested_chunk_id:
             requested = next(
-                (
-                    chunk
-                    for chunk in corpus.chunks
-                    if chunk.chunk_id == requested_chunk_id
-                ),
+                (chunk for chunk in corpus.chunks if chunk.chunk_id == requested_chunk_id),
                 None,
             )
             if requested is None:
@@ -653,9 +608,7 @@ def map_evidence(
             if spanning:
                 status = "spans_multiple_chunks"
                 reason = "quote 跨越多个子块，不能自动指定单一 chunk_id"
-                candidates = [
-                    chunk for chunk in children if chunk.chunk_id in set(spanning)
-                ]
+                candidates = [chunk for chunk in children if chunk.chunk_id in set(spanning)]
             else:
                 status = "paragraph_matched_no_chunk"
                 reason = "quote 在段落中存在，但未在任何子块内容中精确出现"
@@ -673,8 +626,7 @@ def map_evidence(
             row["matched_chunk_section"] = chosen.section
             row["runtime_verified"] = global_chunk_scope == "runtime"
             row["manual_review_required"] = bool(row["issues"]) or (
-                global_chunk_scope
-                in {"runtime_synthetic", "runtime_external_unverified"}
+                global_chunk_scope in {"runtime_synthetic", "runtime_external_unverified"}
             )
         else:
             row["manual_review_required"] = True
@@ -697,9 +649,7 @@ def mapping_summary(mapped_rows: list[dict[str, Any]]) -> dict[str, Any]:
         "manual_review_required_count": sum(
             1 for row in mapped_rows if row["manual_review_required"]
         ),
-        "runtime_verified_count": sum(
-            1 for row in mapped_rows if row["runtime_verified"]
-        ),
+        "runtime_verified_count": sum(1 for row in mapped_rows if row["runtime_verified"]),
         "verification_scope_counts": dict(by_scope),
     }
 

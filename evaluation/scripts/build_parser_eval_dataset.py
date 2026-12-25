@@ -20,8 +20,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "backend"))
 
-from app.parsers.base import ParsedDocument
-from app.parsers.registry import parse_file
+from app.parsers.base import ParsedDocument  # noqa: E402
+from app.parsers.registry import parse_file  # noqa: E402
 
 PUBLIC = REPO / "sample-data" / "public"
 OUT = REPO / "evaluation" / "datasets" / "v1"
@@ -177,9 +177,7 @@ QUERIES: list[QueryDraft] = [
                 "D01",
                 "算法的时间复杂度描述输入规模增长时运行时间的增长趋势，常见量级有 O(1)、O(log n)、O(n)、O(n log n)、O(n^2)。",
             ),
-            Evidence(
-                "D02", "快速排序平均时间复杂度为 O(n log n)，最坏情况下为 O(n^2)。"
-            ),
+            Evidence("D02", "快速排序平均时间复杂度为 O(n log n)，最坏情况下为 O(n^2)。"),
         ],
         "跨学期：复杂度概念贯穿两门课",
     ),
@@ -510,13 +508,9 @@ QUERIES: list[QueryDraft] = [
         ["二叉搜索树", "B+ 树", "时间复杂度", "范围查询"],
         ["平衡 O(log n)、退化 O(n)", "B+ 树叶子节点成有序链表，适合范围查询和排序"],
         [
-            Evidence(
-                "D02", "因此在平衡时查找、插入、删除的平均时间复杂度为 O(log n)。"
-            ),
+            Evidence("D02", "因此在平衡时查找、插入、删除的平均时间复杂度为 O(log n)。"),
             Evidence("D02", "当二叉搜索树退化为链表时，查找时间复杂度会退化为 O(n)"),
-            Evidence(
-                "D07", "叶子节点之间通过指针连接形成有序链表，因此适合范围查询和排序。"
-            ),
+            Evidence("D07", "叶子节点之间通过指针连接形成有序链表，因此适合范围查询和排序。"),
         ],
         "跨文档多段",
     ),
@@ -565,9 +559,7 @@ QUERIES: list[QueryDraft] = [
         ["快速排序", "时间复杂度"],
         ["平均 O(n log n)，最坏 O(n^2)"],
         [
-            Evidence(
-                "D02", "快速排序平均时间复杂度为 O(n log n)，最坏情况下为 O(n^2)。"
-            ),
+            Evidence("D02", "快速排序平均时间复杂度为 O(n log n)，最坏情况下为 O(n^2)。"),
         ],
     ),
     _q(
@@ -911,9 +903,7 @@ def main() -> None:
         "type_counts": type_counts,
         "split_counts": split_counts,
         "no_answer_ratio": round(type_counts.get("no_answer", 0) / len(QUERIES), 4),
-        "cross_semester_ratio": round(
-            type_counts.get("cross_semester", 0) / len(QUERIES), 4
-        ),
+        "cross_semester_ratio": round(type_counts.get("cross_semester", 0) / len(QUERIES), 4),
         "status": "draft",
         "notes": [
             "标注尚未完成双人独立标注与 Kappa 计算，不得作为正式实验数据集使用",

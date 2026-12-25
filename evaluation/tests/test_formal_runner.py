@@ -30,9 +30,7 @@ def make_runtime_input(tmp_path: Path) -> Path:
     _queries, qrels, meta = load_dataset(DATASET_DIR)
     dest = tmp_path / "runtime-input"
     dest.mkdir(parents=True, exist_ok=True)
-    (dest / "META.json").write_text(
-        json.dumps(meta, ensure_ascii=False), encoding="utf-8"
-    )
+    (dest / "META.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
     (dest / "queries.jsonl").write_text(
         (DATASET_DIR / "queries.jsonl").read_text(encoding="utf-8"), encoding="utf-8"
     )
@@ -134,12 +132,7 @@ def test_adapter_input_whitelist_prevents_answer_leakage(tmp_path: Path) -> None
         "requires_explicit_history",
         "history_scope",
     }
-    assert (
-        _context_for_adapter(
-            {"q005": [{"chunk_id": "synthetic-chunk"}]}, synthetic=False
-        )
-        == {}
-    )
+    assert _context_for_adapter({"q005": [{"chunk_id": "synthetic-chunk"}]}, synthetic=False) == {}
     execution_plan = _execution_plan_for_adapter(normalized)
     assert execution_plan["retrieval_params"]["top_k"] == 5
     assert execution_plan["prompt_template_id"] == normalized["prompt_template_id"]
@@ -158,9 +151,7 @@ def test_adapter_input_whitelist_prevents_answer_leakage(tmp_path: Path) -> None
 
 def test_paid_default_refusal_and_protected_output(tmp_path: Path) -> None:
     runtime = make_runtime_input(tmp_path)
-    plan = make_plan(
-        tmp_path, runtime, mode="real", allow_paid=False, adapter="real-adapter"
-    )
+    plan = make_plan(tmp_path, runtime, mode="real", allow_paid=False, adapter="real-adapter")
     result = execute_formal_plan(plan, repo_root=REPO_ROOT, dry_run=True)
     assert result["ok"] is False
     assert any("allow_paid" in blocker for blocker in result["blockers"])
@@ -173,9 +164,7 @@ def test_paid_default_refusal_and_protected_output(tmp_path: Path) -> None:
     protected = make_plan(
         tmp_path,
         runtime,
-        output_dir=str(
-            REPO_ROOT / "evaluation" / "results" / "illegal-synthetic-output"
-        ),
+        output_dir=str(REPO_ROOT / "evaluation" / "results" / "illegal-synthetic-output"),
     )
     result = execute_formal_plan(protected, repo_root=REPO_ROOT, dry_run=True)
     assert result["ok"] is False
@@ -190,16 +179,12 @@ def test_paid_default_refusal_and_protected_output(tmp_path: Path) -> None:
         adapter=REAL_ADAPTER_ID,
         retrieval_params={"top_k": 10},
         budget=make_real_budget(tmp_path),
-        output_dir=str(
-            REPO_ROOT / "evaluation" / "results" / "stage08-dry-run-placeholder"
-        ),
+        output_dir=str(REPO_ROOT / "evaluation" / "results" / "stage08-dry-run-placeholder"),
     )
     result = execute_formal_plan(real_formal, repo_root=REPO_ROOT, dry_run=True)
     assert result["ok"] is True, result["blockers"]
     assert result["dry_run"] is True
-    assert not (
-        REPO_ROOT / "evaluation" / "results" / "stage08-dry-run-placeholder"
-    ).exists()
+    assert not (REPO_ROOT / "evaluation" / "results" / "stage08-dry-run-placeholder").exists()
 
     real_no_env = make_plan(
         tmp_path,
@@ -331,19 +316,14 @@ def test_offline_outputs_statuses_and_unknown_cost(tmp_path: Path) -> None:
     assert "失败与未执行" in report
     template = [
         json.loads(line)
-        for line in (out / "manual_review_template.jsonl")
-        .read_text(encoding="utf-8")
-        .splitlines()
+        for line in (out / "manual_review_template.jsonl").read_text(encoding="utf-8").splitlines()
     ]
     assert template
     assert all(
-        row["template_only"] is True and row["review_status"] == "pending"
-        for row in template
+        row["template_only"] is True and row["review_status"] == "pending" for row in template
     )
     assert all(
-        row["verdict"] is None
-        and row["reviewer"] is None
-        and row["review_time"] is None
+        row["verdict"] is None and row["reviewer"] is None and row["review_time"] is None
         for row in template
     )
     assert all(row["anonymous_group_id"] in {"G1", "G2"} for row in template)
@@ -366,9 +346,7 @@ def test_resume_skips_completed_and_dedupes_after_truncation(tmp_path: Path) -> 
 
         def execute(self, *, query, group_id, plan, context):  # type: ignore[no-untyped-def]
             calls.append((group_id, str(query["id"])))
-            return super().execute(
-                query=query, group_id=group_id, plan=plan, context=context
-            )
+            return super().execute(query=query, group_id=group_id, plan=plan, context=context)
 
     adapter = CountingAdapter()
     first = execute_formal_plan(plan, repo_root=REPO_ROOT, adapter=adapter)
@@ -397,17 +375,12 @@ def test_resume_skips_completed_and_dedupes_after_truncation(tmp_path: Path) -> 
     assert len(calls) == 3
     final_lines = raw_path.read_text(encoding="utf-8").splitlines()
     assert len(final_lines) == 16
-    keys = [
-        (json.loads(line)["group_id"], json.loads(line)["query_id"])
-        for line in final_lines
-    ]
+    keys = [(json.loads(line)["group_id"], json.loads(line)["query_id"]) for line in final_lines]
     assert len(keys) == len(set(keys))
 
     # resume=false must refuse to re-run an already populated directory.
     calls.clear()
-    refused = execute_formal_plan(
-        plan, repo_root=REPO_ROOT, adapter=adapter, resume=False
-    )
+    refused = execute_formal_plan(plan, repo_root=REPO_ROOT, adapter=adapter, resume=False)
     assert refused["ok"] is False
     assert calls == []
 
@@ -424,9 +397,7 @@ def test_resume_handles_valid_last_record_without_trailing_newline(
 
         def execute(self, *, query, group_id, plan, context):  # type: ignore[no-untyped-def]
             calls.append((group_id, str(query["id"])))
-            return super().execute(
-                query=query, group_id=group_id, plan=plan, context=context
-            )
+            return super().execute(query=query, group_id=group_id, plan=plan, context=context)
 
     adapter = CountingAdapter()
     first = execute_formal_plan(plan, repo_root=REPO_ROOT, adapter=adapter)
@@ -509,14 +480,10 @@ def test_concurrent_or_repeated_launch_on_same_output_dir_is_refused(
             nested_reports.append(
                 execute_formal_plan(plan_outer, repo_root=REPO_ROOT, adapter=self)
             )
-            return super().execute(
-                query=query, group_id=group_id, plan=plan, context=context
-            )
+            return super().execute(query=query, group_id=group_id, plan=plan, context=context)
 
     plan_outer = plan
-    result = execute_formal_plan(
-        plan_outer, repo_root=REPO_ROOT, adapter=NestedLaunchAdapter()
-    )
+    result = execute_formal_plan(plan_outer, repo_root=REPO_ROOT, adapter=NestedLaunchAdapter())
     assert result["ok"] is True, result.get("blockers")
     assert len(nested_reports) == 16
     assert all(report["ok"] is False for report in nested_reports)
@@ -560,18 +527,12 @@ def test_manual_template_no_answer_and_ambiguous(tmp_path: Path) -> None:
     assert summary["manual_review"]["status"] == "not_provided"
     template = [
         json.loads(line)
-        for line in (out / "manual_review_template.jsonl")
-        .read_text(encoding="utf-8")
-        .splitlines()
+        for line in (out / "manual_review_template.jsonl").read_text(encoding="utf-8").splitlines()
     ]
     no_answer_rows = [row for row in template if row["query_id"] == "q034"]
-    assert no_answer_rows and all(
-        row["expected_answer_point"] for row in no_answer_rows
-    )
+    assert no_answer_rows and all(row["expected_answer_point"] for row in no_answer_rows)
     ambiguous_rows = [row for row in template if row["query_id"] == "q040"]
-    assert ambiguous_rows and all(
-        row["expected_answer_point"] for row in ambiguous_rows
-    )
+    assert ambiguous_rows and all(row["expected_answer_point"] for row in ambiguous_rows)
     assert all(row["verdict"] is None for row in template)
     assert all(row["timeline_correct"] is None for row in template)
     assert all(row["ambiguity_path"] is None for row in template)
@@ -635,9 +596,7 @@ def test_public_result_fields_and_no_fabricated_paid_calls(tmp_path: Path) -> No
     result = execute_formal_plan(plan, repo_root=REPO_ROOT)
     assert result["ok"] is True
     raw = json.loads(
-        (Path(plan["output_dir"]) / "raw_results.jsonl")
-        .read_text(encoding="utf-8")
-        .splitlines()[0]
+        (Path(plan["output_dir"]) / "raw_results.jsonl").read_text(encoding="utf-8").splitlines()[0]
     )
     for field in (
         "query_id",
@@ -688,10 +647,7 @@ def test_plan_requires_runtime_input_and_rejects_history_scope_tamper(
     assert any("runtime_input_dir" in blocker for blocker in result["blockers"])
 
     queries_path = runtime / "queries.jsonl"
-    rows = [
-        json.loads(line)
-        for line in queries_path.read_text(encoding="utf-8").splitlines()
-    ]
+    rows = [json.loads(line) for line in queries_path.read_text(encoding="utf-8").splitlines()]
     for row in rows:
         if row["id"] == "q001":
             row["history_scope"] = {
@@ -708,19 +664,13 @@ def test_plan_requires_runtime_input_and_rejects_history_scope_tamper(
     assert any("历史范围" in blocker for blocker in result["blockers"])
 
 
-def test_cli_plan_file_dry_run_offline(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_cli_plan_file_dry_run_offline(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     runtime = make_runtime_input(tmp_path)
     plan = make_plan(tmp_path, runtime)
     plan_path = tmp_path / "plan.json"
     plan_path.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
-    script = (
-        Path(__file__).resolve().parents[1] / "scripts" / "run_formal_experiments.py"
-    )
-    spec = importlib.util.spec_from_file_location(
-        "stage08_formal_cli_under_test", script
-    )
+    script = Path(__file__).resolve().parents[1] / "scripts" / "run_formal_experiments.py"
+    spec = importlib.util.spec_from_file_location("stage08_formal_cli_under_test", script)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

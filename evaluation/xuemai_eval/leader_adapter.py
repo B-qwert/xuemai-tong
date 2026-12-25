@@ -38,22 +38,16 @@ def _sha256_file(path: Path) -> str:
 def _relative_target(root: Path, relative: str) -> Path:
     posix = PurePosixPath(relative)
     if posix.is_absolute() or ".." in posix.parts or not posix.parts:
-        raise RealAdapterUnavailableError(
-            f"runtime_export 含非法相对路径: {relative!r}"
-        )
+        raise RealAdapterUnavailableError(f"runtime_export 含非法相对路径: {relative!r}")
     if any(":" in part for part in posix.parts):
-        raise RealAdapterUnavailableError(
-            f"runtime_export 含非法相对路径: {relative!r}"
-        )
+        raise RealAdapterUnavailableError(f"runtime_export 含非法相对路径: {relative!r}")
     return root.joinpath(*posix.parts)
 
 
 def _verify_inventory(root: Path, expected: dict[str, Any]) -> None:
     for relative, wanted in expected.items():
         if not isinstance(relative, str) or not isinstance(wanted, str):
-            raise RealAdapterUnavailableError(
-                "runtime_files_sha256 必须是 path->sha256 字符串映射"
-            )
+            raise RealAdapterUnavailableError("runtime_files_sha256 必须是 path->sha256 字符串映射")
         candidate = _relative_target(root, relative)
         if not candidate.is_file():
             raise RealAdapterUnavailableError(f"隔离 runtime 缺少文件: {relative}")
@@ -100,9 +94,7 @@ def prepare_isolated_runtime(
         or export.get("provenance") != "real_runtime"
         or export.get("synthetic_test_only") is not False
     ):
-        raise RealAdapterUnavailableError(
-            "runtime_export 身份字段不符合 stage08-runtime-state-v1"
-        )
+        raise RealAdapterUnavailableError("runtime_export 身份字段不符合 stage08-runtime-state-v1")
     expected = export.get("runtime_files_sha256")
     if not isinstance(expected, dict) or not expected:
         raise RealAdapterUnavailableError("runtime_export 缺 runtime_files_sha256 清单")
@@ -120,16 +112,14 @@ def prepare_isolated_runtime(
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(_relative_target(source, relative), destination)
         _verify_inventory(staging, expected)
-        os.replace(staging, target)
+        staging.replace(target)
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
         raise
     return target, export
 
 
-def build_leader_adapter(
-    plan: dict[str, Any], *, repo_root: Path, output_dir: Path
-) -> Any:
+def build_leader_adapter(plan: dict[str, Any], *, repo_root: Path, output_dir: Path) -> Any:
     """构造 A 的真实适配器并注入独立预算；任何缺件都失败关闭。"""
     if plan.get("mode") != "real":
         raise RealAdapterUnavailableError("只能为 real 模式构造队长 A 的真实适配器")
@@ -155,9 +145,7 @@ def build_leader_adapter(
     if not isinstance(budget_plan, dict):
         raise RealAdapterUnavailableError("real 模式缺独立 budget 对象")
     try:
-        database_uri = (
-            "sqlite:///" + (runtime_dir / "runtime.sqlite3").resolve().as_posix()
-        )
+        database_uri = "sqlite:///" + (runtime_dir / "runtime.sqlite3").resolve().as_posix()
         engine = create_engine(
             database_uri,
             connect_args={"check_same_thread": False},
