@@ -138,7 +138,9 @@ def test_real_runtime_binding_is_cross_checked_and_original_is_unchanged(tmp_pat
     assert provenance["purpose"] == ENGINEERING_PURPOSE
     assert provenance["formal_experiment_ready"] is False
     assert provenance["git_head"] == git_head
-    assert provenance["git_dirty"] is True
+    actual_dirty = bool(status.strip())
+    assert provenance["git_dirty"] is actual_dirty
+    assert export["git_dirty"] is actual_dirty
     assert provenance["runtime_build_git_sha"] == "6f9a5a32a67d5b43035ef6f7989ea3bd9102dbf2"
     assert provenance["runtime_build_worktree_dirty"] is True
     assert provenance["corpus_fingerprint_combined_sha256"] == (

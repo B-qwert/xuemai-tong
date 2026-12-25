@@ -1427,6 +1427,54 @@ def paid_client_if_authorized_else_none() -> Any | None:
     return DeepSeekClient(budget=None, batch_budget=batch)
 
 
+def local_standin_client_if_authorized_else_none() -> Any | None:
+    """Engineering-only loopback client for the controlled HTTP model stand-in.
+
+    This is deliberately *not* a paid-mode authorization. It cannot be used
+    together with the paid/formal flags and only accepts a plain-HTTP loopback
+    model base URL. The separate SQLite batch budget has its own state file and
+    is consumed before every HTTP attempt like the real client.
+    """
+    import os
+    from pathlib import Path
+    from urllib.parse import urlsplit
+
+    from app.core.budget_store import SqliteBatchBudget
+    from app.core.config import settings
+    from app.llm.deepseek_client import DeepSeekClient
+
+    if os.environ.get("XUEMAI_ALLOW_LOCAL_STANDIN") != "1":
+        return None
+    if (
+        os.environ.get("XUEMAI_ALLOW_PAID_VERIFICATION") == "1"
+        or os.environ.get("XUEMAI_ALLOW_FORMAL_EXPERIMENT") == "1"
+    ):
+        return None
+    if not settings.has_deepseek_key:
+        return None
+    parsed = urlsplit(settings.DEEPSEEK_BASE_URL)
+    if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "::1", "localhost"}:
+        return None
+    try:
+        max_calls = int(os.environ.get("XUEMAI_LOCAL_STANDIN_MAX_CALLS", "40"))
+    except ValueError:
+        return None
+    if not 1 <= max_calls <= 200:
+        return None
+    state_file = Path(
+        os.environ.get(
+            "XUEMAI_LOCAL_STANDIN_BUDGET_DB",
+            str(settings.LOG_DIR.parent / "data" / "stage08-local-standin-budget.sqlite3"),
+        )
+    )
+    batch = SqliteBatchBudget(
+        batch_id=os.environ.get("XUEMAI_LOCAL_STANDIN_BATCH_ID", "stage08-local-standin"),
+        max_calls=max_calls,
+        state_file=state_file,
+    )
+    return DeepSeekClient(budget=None, batch_budget=batch)
+
+
 __all__ = [
     "PreparedRun",
     "citation_detail",
@@ -1438,6 +1486,7 @@ __all__ = [
     "list_document_citations",
     "list_messages",
     "list_sessions",
+    "local_standin_client_if_authorized_else_none",
     "message_out",
     "prepare_run",
     "run_chat",

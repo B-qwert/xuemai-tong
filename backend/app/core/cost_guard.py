@@ -38,9 +38,15 @@ class Stage08CostGuard:
     call) and the call's max output tokens at the configured price constants.
     This is not a tokenizer, not an input-token hard cap and not a provider-side
     bill guarantee: a prompt that actually exceeds the assumption is not
-    rejected by this guard. Its actual usage can settle above the reservation
-    (and above ``max_cost_cny``); subsequent reservations then fail closed.
-    Callers must separately bound prompt size if a hard input ceiling is needed.
+    rejected by this guard *on token count alone*. Its actual usage can settle
+    above the reservation (and above ``max_cost_cny``); subsequent reservations
+    then fail closed. As an additional hard request-size gate, the guarded
+    ``DeepSeekClient.chat`` path rejects a compact UTF-8 JSON request body over
+    ``max_request_bytes`` before any reservation or HTTP. The default bound is
+    ``max_input_tokens_per_call - 1024`` bytes, which leaves headroom for chat
+    template/metadata and stops an unbounded prompt from relying only on the
+    accounting assumption. This is a serialized-request byte ceiling, not a
+    tokenizer-specific equality or a provider billing guarantee.
     Successful provider usage replaces that reservation with actual estimated
     cost; missing usage/failed-after-send calls keep the full reservation. A
     released reservation is only used when no HTTP request was attempted.
@@ -55,6 +61,7 @@ class Stage08CostGuard:
         max_input_tokens_per_call: int = 20_000,
         input_cny_per_million: float = DEEPSEEK_INPUT_CNY_PER_M,
         output_cny_per_million: float = DEEPSEEK_OUTPUT_CNY_PER_M,
+        max_request_bytes: int | None = None,
     ) -> None:
         if not isinstance(batch_id, str) or not batch_id.strip():
             raise ValueError("batch_id must be non-empty")
@@ -76,12 +83,23 @@ class Stage08CostGuard:
             or output_rate < 0
         ):
             raise ValueError("cost rates must be non-negative")
+        if max_request_bytes is None:
+            request_bytes_limit = max(1, max_input_tokens_per_call - 1024)
+        elif (
+            isinstance(max_request_bytes, bool)
+            or not isinstance(max_request_bytes, int)
+            or max_request_bytes < 1
+        ):
+            raise ValueError("max_request_bytes must be positive")
+        else:
+            request_bytes_limit = max_request_bytes
         self.state_file = Path(state_file)
         self.batch_id = batch_id
         self.max_cost_cny = cost_limit
         self.max_input_tokens_per_call = int(max_input_tokens_per_call)
         self.input_cny_per_million = input_rate
         self.output_cny_per_million = output_rate
+        self.max_request_bytes = request_bytes_limit
         self._lock = threading.RLock()
         self.state_file.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
@@ -127,9 +145,27 @@ class Stage08CostGuard:
         except sqlite3.Error as exc:
             raise BudgetStateError("stage08 cost guard state unavailable") from exc
 
-    def reserve(self, *, purpose: str, max_tokens: int, model: str = "") -> str:
+    def reserve(
+        self,
+        *,
+        purpose: str,
+        max_tokens: int,
+        model: str = "",
+        request_size_bytes: int | None = None,
+    ) -> str:
         if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 0:
             raise ValueError("max_tokens must be a non-negative integer")
+        if request_size_bytes is not None and (
+            isinstance(request_size_bytes, bool)
+            or not isinstance(request_size_bytes, int)
+            or request_size_bytes < 0
+        ):
+            raise ValueError("request_size_bytes must be a non-negative integer")
+        if request_size_bytes is not None and request_size_bytes > self.max_request_bytes:
+            raise BudgetExceededError(
+                "stage08 cost guard rejected request: serialized request bytes exceed "
+                f"conservative bound ({request_size_bytes} > {self.max_request_bytes})"
+            )
         worst_case = (
             self.max_input_tokens_per_call / 1_000_000 * self.input_cny_per_million
             + max_tokens / 1_000_000 * self.output_cny_per_million
@@ -278,6 +314,7 @@ class Stage08CostGuard:
         return {
             "batch_id": self.batch_id,
             "max_cost_cny": self.max_cost_cny,
+            "max_request_bytes": self.max_request_bytes,
             "used_cny": used,
             "remaining_cny": max(0.0, self.max_cost_cny - used),
             "settled_count": int(row[1]),

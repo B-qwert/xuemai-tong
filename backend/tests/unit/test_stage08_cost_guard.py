@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -13,6 +14,7 @@ from app.core.budget import (
     TaskBudget,
     estimate_cost_cny,
 )
+from app.core.budget_store import SqliteBatchBudget
 from app.core.config import settings
 from app.core.cost_guard import Stage08CostGuard
 from app.llm.deepseek_client import DeepSeekClient
@@ -167,7 +169,9 @@ def test_cost_guard_cross_instance_concurrent_reservations_never_oversubscribe(t
 
     def reserve(guard: Stage08CostGuard) -> str:
         try:
-            guard.reserve(purpose="stage08_concurrent_test", max_tokens=1500)
+            guard.reserve(
+                purpose="stage08_concurrent_test", max_tokens=1500, request_size_bytes=1000
+            )
         except BudgetExceededError:
             return "rejected"
         return "reserved"
@@ -203,3 +207,122 @@ def test_cost_guard_rejects_non_finite_cost_configuration(tmp_path):
             batch_id="stage08-cost-nan",
             max_cost_cny=float("nan"),
         )
+
+
+def test_cost_guard_oversized_request_is_rejected_before_any_quota_or_http(tmp_path):
+    calls: list[bytes] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.content)
+        return httpx.Response(200, json=_response(usage=True))
+
+    guard = Stage08CostGuard(
+        state_file=tmp_path / "cost.sqlite3",
+        batch_id="stage08-cost-size",
+        max_cost_cny=10.0,
+        max_input_tokens_per_call=20_000,
+    )
+    assert guard.max_request_bytes == 18_976
+    task = _task_budget()
+    batch = SqliteBatchBudget(
+        batch_id="stage08-cost-size-batch",
+        max_calls=5,
+        state_file=tmp_path / "batch.sqlite3",
+    )
+    client = DeepSeekClient(
+        budget=task,
+        batch_budget=batch,
+        transport=httpx.MockTransport(handler),
+        cost_guard=guard,
+    )
+    huge = ("汉字" * 4000) + ("A" * 4000)
+    with pytest.raises(BudgetExceededError, match="serialized request bytes"):
+        client.chat("stage08_guard_test", [{"role": "user", "content": huge}], max_tokens=1500)
+    assert calls == [] and client.http_request_count == 0
+    assert task.llm.used == 0
+    assert batch.used() == 0
+    summary = guard.summary()
+    assert summary["reserved_count"] == summary["settled_count"] == 0
+    assert summary["used_cny"] == 0
+
+
+@pytest.mark.parametrize(
+    "name,messages,tools",
+    [
+        ("chinese", [{"role": "user", "content": "中文问题_" * 20}], None),
+        ("english", [{"role": "user", "content": "english question " * 20}], None),
+        (
+            "mixed_multibyte",
+            [{"role": "user", "content": "混合 English 与中文 😀 " * 20}],
+            None,
+        ),
+        (
+            "long_history",
+            [{"role": "user", "content": f"历史轮次 {index}"} for index in range(40)],
+            None,
+        ),
+        (
+            "large_tool_result",
+            [
+                {"role": "tool", "tool_call_id": "call_1", "content": "工具返回片段" * 1000},
+                {"role": "user", "content": "请继续"},
+            ],
+            None,
+        ),
+        (
+            "large_json_schema",
+            [{"role": "user", "content": "请调用工具"}],
+            [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "huge_schema",
+                        "description": "大Schema",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                f"field_{index}": {"type": "string", "description": "描述" * 5}
+                                for index in range(80)
+                            },
+                        },
+                    },
+                }
+            ],
+        ),
+    ],
+)
+def test_cost_guard_serialized_size_boundary_covers_request_shapes(tmp_path, name, messages, tools):
+    payload = {
+        "model": settings.DEEPSEEK_MODEL,
+        "messages": messages,
+        "max_tokens": 1500,
+        "thinking": {"type": "disabled"},
+    }
+    if tools:
+        payload["tools"] = tools
+    size = len(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    assert size > 100, name
+    guard = Stage08CostGuard(
+        state_file=tmp_path / "edge.sqlite3",
+        batch_id=f"stage08-size-{name}",
+        max_cost_cny=10.0,
+        max_request_bytes=size,
+    )
+    reservation = guard.reserve(
+        purpose="stage08_size_boundary", max_tokens=1500, request_size_bytes=size
+    )
+    assert reservation
+    guard.release(reservation)
+    with pytest.raises(BudgetExceededError):
+        guard.reserve(purpose="stage08_size_boundary", max_tokens=1500, request_size_bytes=size + 1)
+
+
+def test_cost_guard_rejects_invalid_request_size_bound(tmp_path):
+    for bad in (True, 0, -1, "100"):
+        with pytest.raises(ValueError, match="max_request_bytes"):
+            Stage08CostGuard(
+                state_file=tmp_path / "bad-size.sqlite3",
+                batch_id="stage08-bad-size",
+                max_cost_cny=1.0,
+                max_request_bytes=bad,  # type: ignore[arg-type]
+            )

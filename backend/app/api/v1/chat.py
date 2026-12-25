@@ -17,7 +17,12 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 def _client() -> Any | None:
     # Test boundary may override this dependency; the real gate is off unless
     # both environment authorization and a real key are explicitly present.
-    return chat_service.paid_client_if_authorized_else_none()
+    paid = chat_service.paid_client_if_authorized_else_none()
+    if paid is not None:
+        return paid
+    # Separate engineering-only gate: explicit loopback HTTP model stand-in,
+    # never enabled by the paid/formal flags. All default runs still get None.
+    return chat_service.local_standin_client_if_authorized_else_none()
 
 
 @router.post("", response_model=ChatResponse, summary="智能问答（非流式，真实持久化）")

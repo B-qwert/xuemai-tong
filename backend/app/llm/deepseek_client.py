@@ -265,32 +265,9 @@ class DeepSeekClient:
         """
         import time as _time
 
-        # Conservative cost reservation is also before any HTTP. If a later
-        # pre-HTTP step rejects (task/batch budget or missing key), the cost
-        # reservation is released; after any HTTP attempt it stays reserved
-        # until actual provider usage is available.
-        guard_reservation: str | None = None
-        if self.cost_guard is not None:
-            guard_reservation = self.cost_guard.reserve(
-                purpose=purpose, max_tokens=max_tokens, model=settings.DEEPSEEK_MODEL
-            )
-        try:
-            # ★ 关键：预留在 HTTP 之前，失败即不请求
-            batch_seq, task_seq = self._reserve(purpose)
-        except BaseException:
-            if guard_reservation is not None:
-                with contextlib.suppress(Exception):
-                    self.cost_guard.release(guard_reservation)
-            raise
-
-        try:
-            key = self._api_key()
-        except BaseException:
-            if guard_reservation is not None:
-                with contextlib.suppress(Exception):
-                    self.cost_guard.release(guard_reservation)
-            raise
-
+        # Build the exact outbound payload before reserving any budget so the
+        # guarded path can enforce a hard serialized-request byte ceiling. A
+        # rejected oversized request must not consume Task/Batch/Cost quota.
         payload: dict[str, Any] = {
             "model": settings.DEEPSEEK_MODEL,
             "messages": messages,
@@ -308,6 +285,39 @@ class DeepSeekClient:
             payload["reasoning_effort"] = settings.DEEPSEEK_REASONING_EFFORT
         else:
             payload["thinking"] = {"type": "disabled"}
+
+        request_size_bytes = len(
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        )
+
+        # Conservative cost reservation is also before any HTTP. If a later
+        # pre-HTTP step rejects (task/batch budget or missing key), the cost
+        # reservation is released; after any HTTP attempt it stays reserved
+        # until actual provider usage is available.
+        guard_reservation: str | None = None
+        if self.cost_guard is not None:
+            guard_reservation = self.cost_guard.reserve(
+                purpose=purpose,
+                max_tokens=max_tokens,
+                model=settings.DEEPSEEK_MODEL,
+                request_size_bytes=request_size_bytes,
+            )
+        try:
+            # ★ 关键：预留在 HTTP 之前，失败即不请求
+            batch_seq, task_seq = self._reserve(purpose)
+        except BaseException:
+            if guard_reservation is not None:
+                with contextlib.suppress(Exception):
+                    self.cost_guard.release(guard_reservation)
+            raise
+
+        try:
+            key = self._api_key()
+        except BaseException:
+            if guard_reservation is not None:
+                with contextlib.suppress(Exception):
+                    self.cost_guard.release(guard_reservation)
+            raise
 
         # 超时：优先用调用方指定，其次配置；若任务预算可用则钳制
         req_timeout = settings.DEEPSEEK_TIMEOUT if timeout is None else timeout

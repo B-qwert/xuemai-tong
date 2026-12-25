@@ -2228,6 +2228,32 @@ version 的完整标识（不再用 8 字符截断占位）；同一轮仅修前
   requested/scope/retrieved、done.scope、is_current 与 reason_code 权威示例。
   C 在统一集成时再决定是否将该示例纳入前端 fixtures 并复制副本；不修改已有 C 文件。
 
+## 10.9 统一集成工程补充（2026-12-25）
+
+- **受控本地模型替身入口**：产品 `chat` API 仍默认返回无付费客户端。为真实前后端联调，
+  `chat_service.local_standin_client_if_authorized_else_none` 新增独立工程门禁：
+  仅当 `XUEMAI_ALLOW_LOCAL_STANDIN=1`、未设置 paid/formal 授权变量、已配置（可为
+  假值的）Key 且 `DEEPSEEK_BASE_URL` 为 plain-HTTP loopback 时，返回经过
+  `SqliteBatchBudget` 的统一 `DeepSeekClient`。它不是付费授权；正式/生产行为、
+  paid 门禁与已有 `paid_client_if_authorized_else_none` 保持。替换预算状态文件由
+  `XUEMAI_LOCAL_STANDIN_BUDGET_DB` 隔离，调用上限默认 40、最大 200。
+- **cost guard 请求大小硬门禁**：`Stage08CostGuard` 增加 `max_request_bytes`（默认
+  `max_input_tokens_per_call - 1024`，20k 假设时为 18976 bytes）与
+  `reserve(..., request_size_bytes=...)`。`DeepSeekClient.chat` 在 guard 预占与
+  Task/Batch 预占之前，对包含 messages/tools/thinking 等实际出站字段的紧凑 UTF-8
+  JSON 序列化字节数进行上限检查；超限抛 `BudgetExceededError`，不发 HTTP、不消费
+  三层额度。该字节上限是保守请求大小约束，不等价 DeepSeek tokenizer 计数；服务端
+  token 数/最终账单硬上限仍需正式付费前总协调确认。
+- **真实 E2E**：`frontend/e2e/stage08-history-scope-real.spec.ts` 不再是跳过占位，
+  使用真实 Vite、FastAPI、隔离 runtime、Ollama embedding 与 loopback HTTP 替身。
+  输出是工程结果（模型名带 local-controlled-standin），不是真实 DeepSeek/正式实验。
+- **新增会话 URL 同步竞态修复**：统一集成回归发现，快速流在 URL 同步 effect 前已结束时，
+  ChatPage 会把同一 `activeSessionId` 误当重新打开并 `loadSession`，覆盖刚收到的
+  `requested_scope/done.scope`，使历史提示退回 current-only。现仅在目标会话与
+  activeSessionId 不同才加载；真正切换仍保留 `conversationEpoch/sessionLoadSeq` 代次
+  校验。`tests/history-scope-ui.test.tsx` 复测通过，C 的 4 项会话隔离确定性回归
+  及 chat-lifecycle 通过。
+
 ## 11. 相关文档
 
 - [03 数据库设计](./03-database-design.md)（字段来源）

@@ -96,7 +96,12 @@ export function ChatPage(): React.ReactElement {
       return;
     }
     const current = useChatStore.getState();
-    if (current.activeSessionId === sessionId && current.streaming) return;
+    // URL 同步到刚创建/刚完成的会话时，内存已持有同一会话的完整消息、run_scope
+    // 与持久化 run id。即使流已经先结束（activeSessionId 相同、streaming=false），
+    // 也不能再把这次 URL 同步当成“打开另一会话”而重新 GET 覆盖它；这会丢掉
+    // 刚收到的 requested_scope/done.scope，使历史范围提示退回 current-only。
+    // 真正切换会话时 activeSessionId 与目标不同，仍按下述代次/序列校验加载。
+    if (current.activeSessionId === sessionId) return;
     // 只允许与本次路由渲染同一 conversationEpoch 的加载启动；新建会话重置后，
     // 上一次渲染遗留的延迟 effect 不得把旧 session 的范围/消息重新写回。
     const expectedConversationEpoch = conversationEpoch;
