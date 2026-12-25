@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   test:
-    name: Python 3.12 · Evaluation Ruff · pytest · candidate audit
+    name: Python 3.12 · Evaluation Ruff · pytest · v3/v6 dataset audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -80,6 +80,19 @@ jobs:
 
       - name: 运行评估测试
         run: uv run --no-sync pytest -q ../evaluation/tests --tb=short
+
+      - name: v6-frozen 专项校验（离线）
+        # 覆盖冻结状态/数据指纹、40题68qrel、32:8与固定test IDs、人工复核真实范围、
+        # 仅 q014/q028 历史范围、q029/q033 修订、q015/q018 限制披露、逻辑 qrel 可移植、
+        # 来源绑定守卫离线测试。全部使用合成夹具或静态文件，不读取真实运行时目录、
+        # 不调用 API/模型。D06/D08-D10 原始字节已与冻结指纹一致，不再有 strict xfail；
+        # 不允许静默跳过。
+        run: |
+          uv run --no-sync pytest -q \
+            ../evaluation/tests/test_v6_frozen.py \
+            ../evaluation/tests/test_v6_frozen_audit.py \
+            ../evaluation/tests/test_source_binding.py \
+            -rxX --tb=short
 
       - name: v3-candidate 审计且无告警
         run: |

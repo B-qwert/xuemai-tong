@@ -33,11 +33,26 @@ def _queries() -> list[dict[str, object]]:
             "type": "cross_semester",
             "split": "test",
             "expected_evidence": [
-                {"doc_id": "D1", "para_index": 1, "grade": 2, "semester": "2024-2025-1"},
-                {"doc_id": "D2", "para_index": 2, "grade": 2, "semester": "2025-2026-1"},
+                {
+                    "doc_id": "D1",
+                    "para_index": 1,
+                    "grade": 2,
+                    "semester": "2024-2025-1",
+                },
+                {
+                    "doc_id": "D2",
+                    "para_index": 2,
+                    "grade": 2,
+                    "semester": "2025-2026-1",
+                },
             ],
         },
-        {"id": "q3", "query": "资料中有 beta 吗？", "type": "no_answer", "split": "tune"},
+        {
+            "id": "q3",
+            "query": "资料中有 beta 吗？",
+            "type": "no_answer",
+            "split": "tune",
+        },
     ]
 
 

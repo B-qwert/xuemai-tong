@@ -182,7 +182,8 @@ def save_inventory(inventory: dict[str, Any], path: str | Path) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        json.dumps(inventory, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8"
+        json.dumps(inventory, ensure_ascii=False, indent=2, sort_keys=True),
+        encoding="utf-8",
     )
 
 
