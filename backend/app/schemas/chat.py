@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from app.core.constants import DocType
 from app.schemas.common import ApiModel
@@ -17,6 +17,8 @@ class ChatRequest(ApiModel):
     course_ids: list[str] | None = None
     doc_types: list[DocType] | None = None
     stream: bool = True
+    include_history: bool = False
+    version_ids: list[str] | None = Field(default=None, validate_default=True)
 
     @field_validator("question")
     @classmethod
@@ -34,6 +36,24 @@ class ChatRequest(ApiModel):
         if any(not item or len(item) > 200 for item in value):
             raise ValueError("范围过滤 ID 无效")
         return list(dict.fromkeys(value))
+
+    @field_validator("version_ids")
+    @classmethod
+    def _unique_version_ids(cls, value: list[str] | None, info: ValidationInfo) -> list[str] | None:
+        if value is None:
+            if bool(info.data.get("include_history", False)):
+                raise ValueError("include_history=true 时必须提供非空 version_ids")
+            return None
+        if any(not item.strip() or item != item.strip() or len(item) > 200 for item in value):
+            raise ValueError("历史版本 ID 无效")
+        normalized = list(dict.fromkeys(value))
+        if bool(info.data.get("include_history", False)):
+            if not normalized:
+                raise ValueError("include_history=true 时必须提供非空 version_ids")
+            return normalized
+        if normalized:
+            raise ValueError("include_history=false 时不得提供非空 version_ids")
+        return None
 
 
 class SessionCreate(ApiModel):
@@ -73,6 +93,7 @@ class CitationSummary(ApiModel):
     chunk_id: str | None = None
     document_id: str | None = None
     version_id: str | None = None
+    is_current: bool | None = None
     is_valid: bool = True
     file_available: bool = False
     semantic_support: Literal["not_checked"] = "not_checked"
@@ -88,6 +109,7 @@ class CitationVersion(ApiModel):
     id: str
     version_no: int
     file_ext: str
+    is_current: bool | None = None
 
 
 class CitationEntity(ApiModel):
@@ -137,6 +159,21 @@ class ChatMessage(ApiModel):
     citations: list[CitationSummary] = Field(default_factory=list)
 
 
+class HistoryScopeEcho(ApiModel):
+    """Backend-validated per-run version scope; this is not model-authored input."""
+
+    include_history: bool
+    version_ids: list[str] = Field(default_factory=list)
+
+
+class RequestFiltersEcho(ApiModel):
+    """Normalized request filters; empty arrays mean unrestricted."""
+
+    semester_ids: list[str] = Field(default_factory=list)
+    course_ids: list[str] = Field(default_factory=list)
+    doc_types: list[DocType] = Field(default_factory=list)
+
+
 class AgentStep(ApiModel):
     step_index: int
     step_type: Literal["node", "tool", "llm", "retrieval"]
@@ -170,6 +207,10 @@ class AgentRun(ApiModel):
     created_at: str
     finished_at: str | None = None
     steps: list[AgentStep] = Field(default_factory=list)
+    scope: HistoryScopeEcho | None = None
+    requested_scope: HistoryScopeEcho | None = None
+    requested_filters: RequestFiltersEcho | None = None
+    retrieved_version_ids: list[str] | None = None
 
 
 class ChatResponse(ApiModel):
@@ -180,6 +221,7 @@ class ChatResponse(ApiModel):
     citations: list[CitationDetail]
     agent_run: AgentRun
     steps: list[AgentStep]
+    scope: HistoryScopeEcho | None = None
 
 
 class SessionSummary(ApiModel):
@@ -218,6 +260,8 @@ class DocumentCitationItem(ApiModel):
     quote: str
     page_no: int | None = None
     is_valid: bool
+    version_id: str | None = None
+    is_current: bool | None = None
     created_at: str
 
 

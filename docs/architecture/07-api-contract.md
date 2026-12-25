@@ -2125,6 +2125,109 @@ version 的完整标识（不再用 8 字符截断占位）；同一轮仅修前
 是 AgentRun 记录数（含失败/重试/离线替身，**不是付费数**），`today.actual_paid_calls=null`
 且状态 `unavailable`（尚无可靠按用户付费账本，不伪造 0）。所有统计仍按用户过滤。
 
+### 10.7 阶段八第一轮：显式历史可信范围（后端增量）
+
+- `ChatRequest` 关闭兼容新增 `include_history: bool = false` 与 `version_ids: list[str] | None = null`；
+  `/chat` 与 `/chat/stream` 共用同一 schema 和验证。默认 current-only 不变。
+  `include_history=true` 必须提供非空真实 version ID；false 传非空 `version_ids` 返回
+  `400 VALIDATION_ERROR`。重复 ID 保持首次出现顺序去重。该规则对 `/search` 同步收紧；
+  原“false 时静默忽略 version_ids”的旧行为不再保留。
+- 服务端逐项验证版本属于当前用户、未删除文档、READY、存在于请求的学期/课程/资料类型范围、
+  子块和 published 向量索引完整。未知/跨用户/已删除统一返回 `404 VERSION_NOT_FOUND`
+  （同一脱敏消息，不暴露他人资源存在性）；请求范围冲突/未就绪/索引无效返回
+  `400 VALIDATION_ERROR`，`error.details.reason` 为 `version_out_of_scope`、
+  `version_not_ready` 或 `version_index_invalid`。任一 ID 失败即拒绝整个范围，
+  不回退当前版本、不扩大、不部分采用。验证在任何占位消息/run 持久化前完成。
+- 验证后的范围只绑定到本次 `PreparedRun.scope` / `AgentServices` 与 AgentState，
+  不是全局开关、不从旧 session 消息继承。`search_knowledge` 只把绑定的范围传给
+  `retrieve`；`SearchInput` 仍 `extra=forbid`，模型传 `include_history/version_ids`
+  即 `AGENT_TOOL_INVALID`。`trace_knowledge` 在显式历史范围下不使用未按版本建模的
+  概念图谱，只执行同范围真实 retrieval 并返回 `history_mode=scoped_retrieval_only`、
+  `graph_relations_available=false`、空 axes/relations；不构造历史前置关系。
+  `locate_source` 的 citation/triple 必须落在本次版本范围；历史范围允许旧版 READY，
+  current-only 拒绝旧版。真实 document/version/chunk 标识保留，
+  `is_valid`、`file_available`、`semantic_support="not_checked"` 仍分开。
+- 兼容回显：`ChatResponse.scope`（新响应必有，旧记录可 null）、`AgentRun.scope`
+  （从 `plan_json.scope` 读取，旧 run 可 null）和 SSE `agent_start.scope`/
+  `retrieval_result.scope`，结构均为 `HistoryScope{include_history: bool,
+  version_ids: string[]}`；current-only 回显空数组。事件名、顺序、唯一 done 和
+  done 的 `succeeded/failed/degraded` 语义不变。前到后范围由后端生成，不取模型自述。
+  `retrieval_result.filters` 同步增加 `include_history/version_ids/scope`。
+  `run.plan_json` 持久化同一范围；`ChatMessage` 无新列，通过 `agent_run_id`
+  与同一 run 的范围/终态一致。C 侧需按可选字段兼容前端类型/展示，本轮不改 `frontend/`。
+- 固定的内部实验适配器是 `app.experiments.fixed_rag.run_fixed_rag`（不新增 HTTP 路由）。
+  其请求/结果、预算注入、错误与失败状态见仓库外
+  `stage-08-leader-work/round-01/stage-08-leader-experiment-adapter-contract.md`。
+  它复用同一 `retrieve`、`app.agent.answer_prompt` 的最终回答提示约束、统一
+  `DeepSeekClient` 与引用校验，默认 ZeroBudget；不给预算/受控 client 时不发 HTTP。
+  `temperature=0.0`、`max_tokens=1500`、thinking 关闭，成本字段为 `null`/
+  `cost_status="unavailable"`，不把估算冒充可靠账单。
+
+### 10.8 阶段八第二轮：范围回显、引用角色与实验适配增量
+
+权威字段定义见 [openapi.yaml](../contracts/openapi.yaml)；完整独立交付稿在仓库外
+`stage-08-leader-work/round-02/stage-08-round-02-shared-contract.md`。
+
+- **范围字段统一为 `scope`**：`ChatResponse.scope`、`AgentRun.scope`、SSE
+  `agent_start.scope`、`retrieval_result.scope` 沿用第一轮结构
+  `HistoryScope{include_history, version_ids}`；本轮新增 **`done.scope`**。
+  新 run 的正常/降级/失败及可获得 `prepared.scope` 的 worker 异常分支都返回后端
+  验证后的范围；OpenAPI 为兼容旧服务 optional。`done.scope` 只证明可信范围，
+  不代表 `done.status` 成功；断线不保证收到 done。显式历史请求的终态确认应以
+  `done.scope` 为准，不能仅凭 `agent_start.scope` 或 `retrieval_result.scope`。
+- **三层区分**：请求 `requested_scope` / `requested_filters`，后端验证的 `scope`，
+  实际工具返回证据的 `retrieved_version_ids`。`AgentRun` 本轮新增
+  `requested_scope`、`requested_filters`、`retrieved_version_ids`；新 run 非 null
+  （无检索为空数组），旧 run 缺字段返回 null（不推断 current-only）。持久化到
+  既有 `AgentRun.plan_json`，无新增 DB 列；刷新后由 assistant message 的
+  `agent_run_id` 读取 `GET /agent/runs/{id}`。普通过滤器 `RequestFilters` 使用
+  空数组表示无限定；不把 `scope` 当实际命中版本或 citations。
+- SSE `retrieval_result` 本轮新增 `retrieved_version_ids: string[]`（该工具实际
+  返回的 distinct 版本，按首次出现顺序；search/trace 为真实命中，locate 为空）。
+  `retrieval_result.top_k` 为实际有效 top_k（实验限制后）；另附
+  `requested_top_n` 辅助审计。
+- **引用角色**：`CitationSummary.is_current`、`CitationDetail.version.is_current`、
+  `DocumentCitationItem.version_id/is_current`（均 `boolean|null`）本轮新增；
+  SSE `citation` 事件复用 `CitationSummary`，因此同样返回 `is_current`。
+  `is_current` 是读取时与 `Document.current_version_id` 的实际关系：能够确认是/
+  不是/无法确认（null），不按 version_no、include_history 或模型文本推断；与
+  `is_valid`、`file_available`、`semantic_support` 独立。历史引用与文件 URL 仍
+  精确绑定实际 cited document+version，不能借当前文件。
+- **错误细节**：继续使用既有码（`VALIDATION_ERROR`、`VERSION_NOT_FOUND`、
+  `DOCUMENT_NOT_FOUND`、`SESSION_NOT_FOUND`、`RUN_NOT_FOUND`、`CITATION_NOT_FOUND`、
+  `FILE_MISSING` 等），历史 scope 错误的 `details` 稳定包含
+  `field/reason/reason_code`；Pydantic 参数错误含 `field/reason/reason_code`。
+  空白/首尾空白版本 ID 本轮为 400；重复 ID 仍去重；未知/跨用户/已删版本仍同一
+  404 脱敏。`/search` 也保留 reason_code。流前错误为 HTTP JSON，流内错误为
+  SSE `error{code,message,recoverable}` 后唯一 done failed；不得把 degraded 当
+  HTTP 错误，不得把缺失 done 当成功。C 第一轮临时 `HISTORY_*`/`VERSION_DELETED`
+  等码仍不是后端错误码。
+- **Agent 实验限制**：`AgentServices.retrieval_top_n_limit` 仅由实验适配器设置，
+  产品默认 None 不变；本轮 P0 设 10，search 与 trace 的真实 retrieval 路径均
+  截到上限、不强制取满；`trace_concepts` 新增 optional `retrieval_top_n` 默认
+  行为不变。实验适配器输出每次 requested/effective top_k 和范围。
+- **真实实验 Adapter**：`app.experiments.stage08_adapter.LeaderStage08Adapter`
+  （`synthetic_test_only=False`，`adapter_id=leader-stage08-real-v1`），由 B 注入
+  `execute_formal_plan`。它不读取 `context.qrels_by_query`/expected 字段；exp1
+  vector/bm25/hybrid 共用 `retrieve` Top10；exp2 真实 Fixed/Agent（相同 scope、
+  共享最终回答模板、context 预算、0.0/1500）；exp3 plain/trace 共用真实 Hybrid
+  Top10 base，trace 额外证据分栏且无生成模型；exp4 P1 不实现。完整输出字段/预算/
+  运行时绑定见 round-02 共享契约和适配器报告。
+- **Runtime binding**：新增只读 exporter `app.services.runtime_binding`
+  （`stage08-runtime-state-v1`/`stage08-runtime-eval-provenance-v1`）。固定判定
+  `stage07-delivery-6cb4287151de`、collection
+  `xuemai_stage07_final_delivery_v6`、embedding qwen3-embedding:0.6b/1024；
+  实际 runtime qrels 68 行/34 个有 qrel 的不同 query（40 queries 中 6 个 no_answer
+  无 qrel）。**B 第一轮报告的旧 v5 `stage07-final-8e9f5654bfd4` 和 qrels“40 个不同
+  query”是错误契约文字**，B 需按 frozen META/真实导出修正。当前 dirty 工程包
+  `git_dirty=true`/`formal_experiment_ready=false`，只作工程验证；正式运行要求
+  后续获准 clean commit 后重生成/核验，不改原冻结凭证。复用原索引，不重建。
+- **共享 Mock**：本轮新增字段全部为 optional/兼容，既有 17 个被 `check_mock_sync.py`
+  引用/比较的共享 Mock 保持原样有效，前端 17 个副本继续 17/17 字节同步；A 另新增
+  `stage08-round-02-final-fields.example.json`（共享-only，非前端引用文件）补齐
+  requested/scope/retrieved、done.scope、is_current 与 reason_code 权威示例。
+  C 在统一集成时再决定是否将该示例纳入前端 fixtures 并复制副本；不修改已有 C 文件。
+
 ## 11. 相关文档
 
 - [03 数据库设计](./03-database-design.md)（字段来源）
