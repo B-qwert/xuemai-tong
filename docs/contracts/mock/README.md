@@ -1,7 +1,7 @@
 # Mock 数据说明
 
 > 状态：设计稿（待人工审核）
-> 最后更新：2026-12-19
+> 最后更新：2026-12-25（阶段八第二轮新增 A 侧共享-only 示例，既有 17 个引用文件未改）
 
 本目录提供前端独立开发所需的 Mock 数据，使前端队员**无需等待后端完成**即可开发与联调。
 
@@ -40,6 +40,7 @@
 | `diff.json` | `GET /documents/{id}/diff` | 版本对比 + 统计式摘要变体 |
 | `agent-run.json` | `GET /agent/runs/{id}` | 轨迹：正常、含重试、降级 |
 | `errors.json` | 所有错误响应 | 22 种错误码样例（21 个 HTTP 错误 + 1 个 SSE error 事件） |
+| `stage08-round-02-final-fields.example.json` | A 侧权威共享示例（非真实运行） | 阶段八第二轮最终字段：requested/scope/retrieved、done.scope、is_current、reason_code；**不在 `check_mock_sync.py` 的 17 个前端引用文件列表内**，由 C 在统一集成时选用并复制到前端 fixtures |
 | `index.ts` | — | 统一导出与 Mock 路由表（设计示例） |
 
 ---
