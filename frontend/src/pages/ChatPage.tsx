@@ -97,7 +97,12 @@ export function ChatPage(): React.ReactElement {
     }
     const current = useChatStore.getState();
     if (current.activeSessionId === sessionId && current.streaming) return;
-    void loadSession(sessionId);
+    // 只允许与本次路由渲染同一 conversationEpoch 的加载启动；新建会话重置后，
+    // 上一次渲染遗留的延迟 effect 不得把旧 session 的范围/消息重新写回。
+    const expectedConversationEpoch = conversationEpoch;
+    void loadSession(sessionId, expectedConversationEpoch);
+    // conversationEpoch 故意不加入依赖：改由 loadSession 的 expected 参数做启动前代次校验。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, loadSession]);
 
   // 在 /chat 新建会话后，URL 同步为 /chat/:sessionId，保持同一 ChatPage 不卸载。

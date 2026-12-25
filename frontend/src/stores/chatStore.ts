@@ -97,7 +97,7 @@ interface ChatState {
   traceLoading: boolean;
   traceError: ApiError | null;
   fetchSessions: (options?: { silent?: boolean }) => Promise<void>;
-  loadSession: (id: string) => Promise<void>;
+  loadSession: (id: string, expectedConversationEpoch?: number) => Promise<void>;
   loadTrace: (runId: string) => Promise<void>;
   resetForNewChat: () => void;
   sendMessage: (question: string, filters?: ChatFilters, options?: SendOptions) => Promise<void>;
@@ -251,7 +251,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  loadSession: async (id) => {
+  loadSession: async (id, expectedConversationEpoch) => {
+    // 路由 effect 在创建时捕获 conversationEpoch；若期间已新建会话/重置，
+    // 旧 effect 在重置之后才启动也必须被拒绝，不能靠事后的 Abort 才阻止旧范围写回。
+    if (
+      expectedConversationEpoch !== undefined &&
+      get().conversationEpoch !== expectedConversationEpoch
+    ) {
+      return;
+    }
     if (get().streaming) get().stopStreaming();
     ++sessionLoadSeq;
     ++traceSeq;
