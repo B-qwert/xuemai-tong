@@ -52,6 +52,9 @@ def chat_stream(db: DbSession, user: CurrentUserDep, payload: ChatRequest) -> St
         chat_service.get_session_detail(
             db, user_id=user.id, session_id=payload.session_id, include_messages=False
         )
+    # Reject malformed/foreign/non-ready explicit-history scopes before the
+    # StreamingResponse begins, so callers receive the normal JSON error body.
+    chat_service.validate_chat_request_scope(db, user_id=user.id, payload=payload)
     client = _client()
     # In API tests get_db is overridden to a temporary engine while the global
     # factory is unset. Use the request session's bound factory for the private

@@ -44,11 +44,23 @@ def search_for_user(db, *, user_id: str, payload: SearchRequest) -> SearchRespon
             include_history=payload.include_history,
         )
     except RetrievalError as exc:
+        details: dict[str, object] = {
+            "query_length": len(payload.query),
+            "mode": mode,
+        }
+        if exc.reason:
+            details.update(
+                {
+                    "field": "version_ids",
+                    "reason": exc.reason,
+                    "reason_code": exc.reason,
+                }
+            )
         raise AppError(
             exc.message,
             code=exc.code,
-            details={"query_length": len(payload.query), "mode": mode},
-            http_status=503,
+            details=details,
+            http_status=exc.http_status,
         ) from exc
     return SearchResponse(
         query=payload.query,

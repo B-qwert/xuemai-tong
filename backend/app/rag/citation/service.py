@@ -528,9 +528,33 @@ def citation_status_label(valid: int, invalid: int) -> str:
     return CITATION_STATUS_NONE
 
 
+def citation_version_is_current(
+    session: Session,
+    *,
+    user_id: str,
+    document_id: str | None,
+    version_id: str | None,
+) -> bool | None:
+    """Read-time relation between a cited version and its document current version.
+
+    True/false only when the owned document row and its current_version_id can be
+    read; missing or hard-deleted identity is unknown (None), never inferred from
+    version numbers or include_history.
+    """
+    if not document_id or not version_id:
+        return None
+    document = session.scalar(
+        select(Document).where(Document.id == document_id, Document.user_id == user_id)
+    )
+    if document is None or not document.current_version_id:
+        return None
+    return document.current_version_id == version_id
+
+
 __all__ = [
     "SourceLocation",
     "citation_status_label",
+    "citation_version_is_current",
     "create_citation_at_index",
     "create_citations",
     "finalize_answer",
