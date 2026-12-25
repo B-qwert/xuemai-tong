@@ -763,6 +763,14 @@ export function GraphPage(): React.ReactElement {
         </div>
       </header>
 
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 12 }}
+        message="图谱与时间线按当前授权语料查询，不提供版本化历史图谱"
+        description="显式历史范围问答的 Agent 追溯仅为 scoped_retrieval_only；本页不使用当前版本关系、时间线或最早学期冒充历史版本结果。"
+      />
+
       <div className={styles.layout}>
         <aside className={`${shared.surface} ${styles.controlPanel}`} aria-label="图谱筛选">
           <div className={styles.panelHeading}>

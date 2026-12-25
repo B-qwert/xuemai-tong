@@ -9,8 +9,15 @@ import {
   streamSse,
   type SseMessage,
 } from '@/api/sse';
-import type { ApiMode } from '@/types/api';
+import type { ApiError, ApiMode } from '@/types/api';
 import { isRecord } from '@/types/api';
+import type { HistoryScope } from '@/types/history';
+import {
+  normalizeAgentRunScopes,
+  normalizeRequestedHistoryScope,
+  parseHistoryScopeValue,
+  parseRetrievedVersionIdsValue,
+} from '@/utils/historyScope';
 import type {
   AgentIntent,
   ChatRequest,
@@ -153,12 +160,14 @@ function requireRecord(
 }
 
 function decodeAgentStart(data: Record<string, unknown>): SseEventMap['agent_start'] {
-  return {
+  const result: SseEventMap['agent_start'] = {
     run_id: requireString(data, 'agent_start', 'run_id', true),
     session_id: requireString(data, 'agent_start', 'session_id', true),
     user_message_id: requireString(data, 'agent_start', 'user_message_id', true),
     degraded_mode: optionalBoolean(data, 'agent_start', 'degraded_mode') ?? false,
   };
+  if ('scope' in data) result.scope = decodeScopeField(data.scope, 'agent_start', 'scope');
+  return result;
 }
 
 function decodePlanReady(data: Record<string, unknown>): SseEventMap['plan_ready'] {
@@ -212,11 +221,44 @@ function decodeToolResult(data: Record<string, unknown>): SseEventMap['tool_resu
 }
 
 function decodeRetrievalResult(data: Record<string, unknown>): RetrievalInfo {
-  return {
+  const result: RetrievalInfo = {
     total: requireNumber(data, 'retrieval_result', 'total', { integer: true, min: 0 }),
     top_k: requireNumber(data, 'retrieval_result', 'top_k', { integer: true, min: 0 }),
     filters: requireRecord(data, 'retrieval_result', 'filters'),
   };
+  if ('scope' in data) result.scope = decodeScopeField(data.scope, 'retrieval_result', 'scope');
+  const historyMode = optionalNullableString(data, 'retrieval_result', 'history_mode');
+  if (historyMode !== undefined) result.history_mode = historyMode;
+  if ('retrieved_version_ids' in data) {
+    if (data.retrieved_version_ids === null) {
+      result.retrieved_version_ids = null;
+    } else {
+      const parsed = parseRetrievedVersionIdsValue(data.retrieved_version_ids);
+      if (parsed === null) {
+        fieldError(
+          'retrieval_result',
+          'retrieved_version_ids',
+          '字符串数组或 null（空数组表示实际无命中版本）',
+        );
+      }
+      result.retrieved_version_ids = parsed;
+    }
+  }
+  return result;
+}
+
+/** 最终契约：只接受 scope:{include_history,version_ids:string[]} 或 null；不再接受第一轮别名。 */
+function decodeScopeField(
+  value: unknown,
+  event: 'agent_start' | 'retrieval_result' | 'done',
+  field: string,
+): HistoryScope | null {
+  if (value === null) return null;
+  const parsed = parseHistoryScopeValue(value);
+  if (!parsed) {
+    fieldError(event, field, '{include_history, version_ids: string[]} 或 null');
+  }
+  return parsed;
 }
 
 function decodeCitation(data: Record<string, unknown>): CitationSummary {
@@ -260,6 +302,8 @@ function decodeCitation(data: Record<string, unknown>): CitationSummary {
   if (fileAvailable !== undefined) result.file_available = fileAvailable;
   const semanticSupport = optionalNullableString(data, 'citation', 'semantic_support');
   if (semanticSupport !== undefined) result.semantic_support = semanticSupport;
+  const isCurrent = optionalNullableBoolean(data, 'citation', 'is_current');
+  if (isCurrent !== undefined) result.is_current = isCurrent;
   return result;
 }
 
@@ -328,6 +372,7 @@ function decodeDone(data: Record<string, unknown>): SseEventMap['done'] {
     }
     result.invalid_citations = invalid;
   }
+  if ('scope' in data) result.scope = decodeScopeField(data.scope, 'done', 'scope');
   return result;
 }
 
@@ -371,15 +416,76 @@ export function decodeChatSseMessage(message: SseMessage): TypedSseEvent | null 
   return null;
 }
 
+function historyFieldsForRequest(request: ChatRequest): Partial<ChatRequest> {
+  const include = request.include_history;
+  const rawIds = request.version_ids;
+  if (include === undefined) {
+    if (rawIds == null || (Array.isArray(rawIds) && rawIds.length === 0)) return {};
+    throw {
+      code: 'CLIENT_HISTORY_SCOPE_INVALID',
+      message: '未启用历史模式时不能携带 version_ids，未发送请求。',
+    } satisfies ApiError;
+  }
+  if (typeof include !== 'boolean') {
+    throw {
+      code: 'CLIENT_HISTORY_SCOPE_INVALID',
+      message: 'include_history 必须为布尔值，未发送请求。',
+    } satisfies ApiError;
+  }
+  if (!include) {
+    if (rawIds == null) return {};
+    if (!Array.isArray(rawIds)) {
+      throw {
+        code: 'CLIENT_HISTORY_SCOPE_INVALID',
+        message: '版本列表必须为数组或 null，未发送请求。',
+      } satisfies ApiError;
+    }
+    if (rawIds.length === 0) return {};
+    throw {
+      code: 'CLIENT_HISTORY_SCOPE_INVALID',
+      message: '未启用历史模式时不能携带 version_ids，未发送请求。',
+    } satisfies ApiError;
+  }
+  const normalized = normalizeRequestedHistoryScope({
+    include_history: true,
+    version_ids: rawIds as string[],
+  });
+  if (!normalized.ok || !normalized.scope) {
+    throw {
+      code: 'CLIENT_HISTORY_SCOPE_INVALID',
+      message: normalized.ok ? '显式历史请求缺少有效 version_ids，未发送请求。' : normalized.error,
+    } satisfies ApiError;
+  }
+  return {
+    include_history: true,
+    version_ids: [...normalized.scope.version_ids],
+  };
+}
+
+function withoutHistoryFields(request: ChatRequest): ChatRequest {
+  const { include_history: _includeHistory, version_ids: _versionIds, ...rest } = request;
+  void _includeHistory;
+  void _versionIds;
+  return { ...rest, ...historyFieldsForRequest(request) };
+}
+
 /** 非流式问答（保留给测试或不支持 SSE 的场景）。 */
-export function sendChat(request: ChatRequest, signal?: AbortSignal): Promise<ChatResponse> {
-  return apiRequest<ChatResponse>({
+export async function sendChat(request: ChatRequest, signal?: AbortSignal): Promise<ChatResponse> {
+  const response = await apiRequest<ChatResponse>({
     url: '/chat',
     method: 'POST',
-    data: { ...request, stream: false },
+    data: { ...withoutHistoryFields(request), stream: false },
     signal,
     timeout: 120_000,
   });
+  const normalized: ChatResponse = {
+    ...response,
+    ...(response.scope !== undefined
+      ? { scope: response.scope === null ? null : parseHistoryScopeValue(response.scope) }
+      : {}),
+    ...(response.agent_run ? { agent_run: normalizeAgentRunScopes(response.agent_run) } : {}),
+  };
+  return normalized;
 }
 
 export interface StreamChatOptions {
@@ -432,11 +538,12 @@ export async function streamChat(
   };
 
   const mode: ApiMode = options.mode ?? (USE_MOCK ? 'mock' : 'real');
-  const payload = JSON.stringify({ ...request, stream: true });
+  const normalizedRequest = withoutHistoryFields(request);
+  const payload = JSON.stringify({ ...normalizedRequest, stream: true });
   try {
     if (mode === 'mock') {
       const { createMockChatStream } = await import('@/mock/mockSse');
-      const body = createMockChatStream({ ...request, stream: true }, signal);
+      const body = createMockChatStream({ ...normalizedRequest, stream: true }, signal);
       await consumeSseStream(body, handleMessage, signal);
     } else {
       const base = API_BASE_URL.replace(/\/$/, '');

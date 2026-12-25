@@ -285,6 +285,8 @@ export const DEGRADED_REASON_LABEL: Record<string, string> = {
   fallback_uncited_answer: '本次回答未提供可核对的引用，不能视为已由资料证据支持。',
   fallback_no_evidence: '当前资料范围内没有检索到足够证据，无法给出有依据的回答。',
   retrieval_failed: '资料检索失败，本次未能获得可用证据。',
+  scope_unconfirmed: '终态 done.scope 未提供或未确认，不能视为所选范围的结果。',
+  scope_mismatch: '终态 scope 与用户请求不一致，不能视为所选范围的结果。',
 };
 
 export function labelForTool(name?: string | null, backendLabel?: string | null): string {

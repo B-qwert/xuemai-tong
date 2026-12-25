@@ -1,4 +1,5 @@
 import type { ApiError, ISODateTime } from '@/types/api';
+import type { HistoryScope, RequestFilters, RunScopeView } from '@/types/history';
 import type { DocType } from '@/types/library';
 
 export type AgentIntent = 'search' | 'trace' | 'compare' | 'locate' | 'apply' | 'chat';
@@ -40,6 +41,8 @@ export interface CitationSummary {
   is_valid?: boolean | null;
   file_available?: boolean | null;
   semantic_support?: string | null;
+  /** 引用摘要顶层字段（新契约）；缺失/null 都表示无法确认。 */
+  is_current?: boolean | null;
 }
 
 export interface CitationDetail extends AnswerTrustFields {
@@ -56,6 +59,8 @@ export interface CitationDetail extends AnswerTrustFields {
     id: string;
     version_no: number;
     file_ext?: string;
+    /** 权威读取时角色：true 当前、false 历史、null/缺失未知（不按版本号推断）。 */
+    is_current?: boolean | null;
   } | null;
   semester?: { id: string; name: string } | null;
   course?: { id: string; name: string } | null;
@@ -70,6 +75,8 @@ export interface CitationDetail extends AnswerTrustFields {
   file_available?: boolean | null;
   file_url?: string | null;
   created_at?: ISODateTime;
+  /** 后端当前实现已返回的不可变标题快照。 */
+  document_title?: string | null;
 }
 
 export interface ChatMessage extends AnswerTrustFields {
@@ -83,6 +90,8 @@ export interface ChatMessage extends AnswerTrustFields {
   created_at: ISODateTime;
   citations?: CitationSummary[];
   degraded_reason?: string | null;
+  /** 仅前端展示视图：来自本地 SSE 或 assistant.agent_run_id 对应的权威 AgentRun。 */
+  run_scope?: RunScopeView | null;
 }
 
 export interface AgentStep {
@@ -120,6 +129,15 @@ export interface AgentRun {
   created_at: ISODateTime;
   finished_at?: ISODateTime | null;
   steps?: AgentStep[];
+  /** 以下字段为最终契约 §3.5：新 run 非 null；旧 run 可缺失或 null。 */
+  requested_scope?: HistoryScope | null;
+  requested_filters?: RequestFilters | null;
+  scope?: HistoryScope | null;
+  retrieved_version_ids?: string[] | null;
+  /** 前端归一化时记录的契约异常；不来自后端。 */
+  scope_validation_warning?: string | null;
+  /** 历史模式的部分公开能力标记；最终契约历史 trace_knowledge 为 scoped_retrieval_only。 */
+  history_mode?: string | null;
   /** 仅本次浏览器会话从 SSE plan_ready 汇总的公开摘要，不来自后端执行记录。 */
   public_plan?: PlanItem[];
 }
@@ -143,6 +161,8 @@ export interface ChatRequest {
   course_ids?: string[] | null;
   doc_types?: DocType[] | null;
   stream?: boolean;
+  include_history?: boolean;
+  version_ids?: string[] | null;
 }
 
 export interface ChatResponse {
@@ -153,6 +173,8 @@ export interface ChatResponse {
   citations: CitationDetail[];
   agent_run: AgentRun;
   steps: AgentStep[];
+  /** 非流式新响应的可信执行范围；旧服务可缺失。 */
+  scope?: HistoryScope | null;
 }
 
 export interface ChatFilters {
@@ -171,6 +193,12 @@ export interface RetrievalInfo {
   total: number;
   top_k: number;
   filters: Record<string, unknown>;
+  /** 本次工具调用实际采用的执行范围；旧事件缺失或 null 为未知。 */
+  scope?: HistoryScope | null;
+  /** 本次工具调用实际返回证据的 distinct version IDs；[] 是明确无命中。 */
+  retrieved_version_ids?: string[] | null;
+  /** 若后端公开 history_mode，用它显示历史范围能力限制；不自行构造历史图谱。 */
+  history_mode?: string | null;
 }
 
 export interface SseEventMap {
@@ -179,6 +207,8 @@ export interface SseEventMap {
     session_id: string;
     user_message_id: string;
     degraded_mode: boolean;
+    /** 启动阶段后端可信范围；不是终态确认。 */
+    scope?: HistoryScope | null;
   };
   plan_ready: { intent: AgentIntent; plan: PlanItem[] };
   tool_start: { step: number; tool: string; args_summary: string };
@@ -209,6 +239,8 @@ export interface SseEventMap {
     tool_call_count: number;
     degraded: boolean;
     degraded_reason?: string | null;
+    /** 终态可信执行范围；不表示任务成功，状态仍以 done.status 为准。 */
+    scope?: HistoryScope | null;
   } & AnswerTrustFields;
 }
 
