@@ -136,6 +136,9 @@ def test_adapter_input_whitelist_prevents_answer_leakage(tmp_path: Path) -> None
     execution_plan = _execution_plan_for_adapter(normalized)
     assert execution_plan["retrieval_params"]["top_k"] == 5
     assert execution_plan["prompt_template_id"] == normalized["prompt_template_id"]
+    normalized["planner_prompt_template_id"] = "stage08-agent-planner-v1"
+    execution_plan = _execution_plan_for_adapter(normalized)
+    assert execution_plan["planner_prompt_template_id"] == normalized["planner_prompt_template_id"]
     for forbidden in (
         "dataset_dir",
         "runtime_input_dir",

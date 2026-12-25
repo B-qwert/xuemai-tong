@@ -865,6 +865,7 @@ def _execution_plan_for_adapter(plan: dict[str, Any]) -> dict[str, Any]:
         "retrieval_params",
         "generation_params",
         "prompt_template_id",
+        "planner_prompt_template_id",
         "seed",
         "split",
         "run_id",
