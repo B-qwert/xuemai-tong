@@ -219,4 +219,51 @@ describe('AgentTracePanel 公开执行轨迹', () => {
       screen.queryByText(/chain.of.thought|隐藏思考全文|system prompt/i),
     ).not.toBeInTheDocument();
   });
+
+  it('历史范围轨迹显示 scoped_retrieval_only 限制，并分开显示请求、可信范围与实际命中', async () => {
+    const scope = { include_history: true, version_ids: ['ver_history_only'] };
+    const run: AgentRun = {
+      id: 'run_history_trace',
+      session_id: 'ses_history_trace',
+      status: 'succeeded',
+      tool_call_count: 1,
+      retry_count: 0,
+      llm_call_count: 0,
+      total_tokens: 12,
+      total_latency_ms: 300,
+      created_at: '2026-12-25T00:00:00Z',
+      finished_at: '2026-12-25T00:00:01Z',
+      requested_scope: scope,
+      requested_filters: { semester_ids: [], course_ids: [], doc_types: [] },
+      scope,
+      retrieved_version_ids: ['ver_history_only'],
+      history_mode: 'scoped_retrieval_only',
+      steps: [],
+    };
+    render(
+      <AgentTracePanel
+        trace={run}
+        retrievalInfo={{
+          total: 1,
+          top_k: 10,
+          filters: {},
+          scope,
+          retrieved_version_ids: ['ver_history_only'],
+          history_mode: 'scoped_retrieval_only',
+        }}
+        openSignal={1}
+      />,
+    );
+    expect(await screen.findByText('历史范围能力限制：scoped_retrieval_only')).toBeInTheDocument();
+    expect(screen.getByText('AgentRun 执行范围记录')).toBeInTheDocument();
+    expect(
+      screen.getByText(/可信 scope：显式版本范围（1 个版本）：ver_history_only/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/实际命中版本：1 个：ver_history_only/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/本次检索 scope：显式版本范围（1 个版本）：ver_history_only/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/本次检索命中版本：1 个：ver_history_only/)).toBeInTheDocument();
+    expect(screen.getByText(/不返回版本化图谱关系、概念时间线或最早学期/)).toBeInTheDocument();
+  });
 });

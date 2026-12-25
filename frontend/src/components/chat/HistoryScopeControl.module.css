@@ -1,0 +1,273 @@
+.root {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.controlRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  min-width: 0;
+}
+
+.summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 240px;
+  min-width: 0;
+  color: #34516d;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.summary :global(.ant-tag) {
+  margin-inline-end: 0;
+  flex: none;
+}
+
+.summaryText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clearButton {
+  padding-inline: 4px !important;
+  font-size: 12px !important;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid #f1d69b;
+  border-radius: 6px;
+  background: #fffaf0;
+  color: #7a4a00;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.dismiss {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.drawer :global(.ant-drawer-header) {
+  border-bottom-color: #e5edf5;
+}
+
+.drawer :global(.ant-drawer-footer) {
+  padding-block: 10px;
+}
+
+.drawerContent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lead {
+  margin: 0;
+  color: #405b74;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.modeRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 11px 13px;
+  border: 1px solid #d8e4f0;
+  border-radius: 8px;
+  background: #f7fbff;
+}
+
+.modeRow strong {
+  color: var(--xm-ink);
+  font-size: 13px;
+}
+
+.modeRow p {
+  margin: 3px 0 0;
+  color: #62788d;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.modeRow :global(.ant-switch) {
+  flex: none;
+  margin-top: 3px;
+}
+
+.catalogSummary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: #526b82;
+  font-size: 12px;
+}
+
+.catalogSummary strong {
+  color: #0f5fbd;
+}
+
+.catalogSummary :global(.ant-btn) {
+  margin-left: auto;
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.group {
+  overflow: hidden;
+  border: 1px solid #dce7f2;
+  border-radius: 9px;
+  background: #ffffff;
+}
+
+.groupHead {
+  padding: 9px 12px;
+  border-bottom: 1px solid #e8eff6;
+  background: #f7fafd;
+}
+
+.groupHead h3 {
+  margin: 0;
+  color: var(--xm-ink);
+  font-size: 13.5px;
+  font-weight: 660;
+  overflow-wrap: anywhere;
+}
+
+.groupHead p {
+  margin: 2px 0 0;
+  color: #60768c;
+  font-size: 11.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 12px;
+  border-bottom: 1px solid #eef3f8;
+  cursor: pointer;
+}
+
+.option:last-child {
+  border-bottom: 0;
+}
+
+.option:hover {
+  background: #f8fbff;
+}
+
+.optionDisabled {
+  background: #fafbfc;
+  cursor: not-allowed;
+}
+
+.optionDisabled:hover {
+  background: #fafbfc;
+}
+
+.option :global(.ant-checkbox-wrapper),
+.option > :global(.ant-checkbox) {
+  flex: none;
+  margin-top: 2px;
+}
+
+.optionBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.optionTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: #203d58;
+  font-size: 12.5px;
+}
+
+.optionTitle :global(.ant-tag) {
+  margin-inline-end: 0;
+}
+
+.fileName {
+  color: #2d4a66;
+  font-size: 12.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.optionMeta {
+  color: #61788e;
+  font-size: 11.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.reason {
+  color: #9a5b00;
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+.footnote {
+  margin: 0;
+  color: #6a7f93;
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.drawerFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: #526b82;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.drawerFooter :global(.ant-btn) {
+  flex: none;
+}
+
+@media (max-width: 720px) {
+  .drawerFooter {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

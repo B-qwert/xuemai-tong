@@ -11,6 +11,8 @@ interface ChatInputProps {
   onStop: () => void;
   streaming: boolean;
   disabled?: boolean;
+  /** 仅禁用发送（仍允许编辑草稿）；例如显式历史范围未选择任何版本。 */
+  sendDisabled?: boolean;
   hint?: string;
 }
 
@@ -21,10 +23,11 @@ export function ChatInput({
   onStop,
   streaming,
   disabled = false,
+  sendDisabled = false,
   hint,
 }: ChatInputProps): React.ReactElement {
   const locked = disabled || streaming;
-  const canSend = !locked && value.trim().length > 0 && value.length <= 1000;
+  const canSend = !locked && !sendDisabled && value.trim().length > 0 && value.length <= 1000;
 
   const submit = (): void => {
     if (!canSend) return;

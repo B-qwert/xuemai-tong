@@ -251,6 +251,68 @@ describe('问答终态与信任展示', () => {
       '流式响应异常结束',
     );
   });
+
+  it('阶段八第二轮按最终 VALIDATION_ERROR+reason_code 与实际错误码区分标题，不依赖临时 HISTORY_*', () => {
+    const validation = (reasonCode: string, message = '请求参数校验失败') =>
+      streamErrorTitle({
+        code: 'VALIDATION_ERROR',
+        message,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message,
+          status: 400,
+          details: { field: 'version_ids', reason_code: reasonCode },
+        },
+      });
+    expect(validation('version_not_ready')).toBe('所选版本尚未就绪');
+    expect(validation('version_index_invalid')).toBe('所选版本索引不完整');
+    expect(validation('version_out_of_scope')).toBe('所选版本与检索范围冲突');
+    expect(validation('scope_id_not_found')).toBe('检索范围包含无效标识');
+    expect(validation('request_validation_error', 'version_ids 格式错误')).toBe('历史范围参数无效');
+    expect(validation('other_reason')).toBe('请求参数校验失败');
+    expect(
+      streamErrorTitle({
+        code: 'HTTP_422',
+        message: '请求参数校验失败：Extra inputs are not permitted',
+        error: { code: 'HTTP_422', message: '', status: 422 },
+      }),
+    ).toBe('后端可能尚未支持历史范围字段');
+    expect(streamErrorTitle({ code: 'CLIENT_HISTORY_SCOPE_INVALID', message: '' })).toBe(
+      '历史范围参数无效',
+    );
+    expect(
+      streamErrorTitle({
+        code: 'VERSION_NOT_FOUND',
+        message: '',
+        error: { code: 'VERSION_NOT_FOUND', message: '', status: 404 },
+      }),
+    ).toBe('历史版本不存在或不可访问');
+    expect(streamErrorTitle({ code: 'DOCUMENT_NOT_FOUND', message: '' })).toBe(
+      '资料不存在或不可访问',
+    );
+    expect(streamErrorTitle({ code: 'FILE_MISSING', message: '' })).toBe('来源文件缺失');
+    expect(streamErrorTitle({ code: 'RUN_NOT_FOUND', message: '' })).toBe(
+      '执行记录不存在或不可访问',
+    );
+    expect(streamErrorTitle({ code: 'CITATION_NOT_FOUND', message: '' })).toBe(
+      '引用不存在或不可访问',
+    );
+    expect(streamErrorTitle({ code: 'LLM_UNAVAILABLE', message: '' })).toBe('模型服务不可用');
+    expect(streamErrorTitle({ code: 'BUDGET_EXCEEDED', message: '' })).toContain('预算');
+    expect(streamErrorTitle({ code: 'TASK_TIMEOUT', message: '' })).toBe('请求超时');
+    expect(streamErrorTitle({ code: 'INTERNAL_ERROR', message: '' })).toBe('后端内部错误');
+    expect(streamErrorTitle({ code: 'SSE_NETWORK_ERROR', message: '' })).toBe('流式连接中断');
+    expect(streamErrorTitle({ code: 'NETWORK_ERROR', message: '' })).toBe('无法连接后端服务');
+    expect(streamErrorTitle({ code: 'ABORTED', message: '' })).toBe('已取消接收');
+    // 第一轮临时后端码不再被解释成最终范围错误。
+    expect(streamErrorTitle({ code: 'VERSION_NOT_READY', message: '' })).toBe('回答生成失败');
+    expect(
+      streamErrorTitle({
+        code: 'HISTORY_SCOPE_CONFLICT',
+        message: '',
+      }),
+    ).toBe('回答生成失败');
+  });
 });
 
 function timelineSemester(
