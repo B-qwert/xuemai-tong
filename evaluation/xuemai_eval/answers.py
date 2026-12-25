@@ -25,7 +25,9 @@ def _answer_point_rate(status_counts: dict[str, int]) -> float | None:
     total = sum(status_counts.values())
     if not total:
         return None
-    return (status_counts.get("covered", 0) + 0.5 * status_counts.get("partial", 0)) / total
+    return (
+        status_counts.get("covered", 0) + 0.5 * status_counts.get("partial", 0)
+    ) / total
 
 
 def evaluate_ambiguous_handling(
@@ -58,13 +60,15 @@ def evaluate_ambiguous_handling(
     validated: dict[str, dict[str, Any]] = {}
     for index, judgment in enumerate(judgments):
         if not isinstance(judgment, dict):
-            raise ValueError(f"歧义人工判定[{index}] 必须是对象")
+            raise ValueError(f"歧义人工判定[{index}] 必须是对象")  # noqa: TRY004
         query_id = str(judgment.get("query_id") or "").strip()
         query = by_id.get(query_id)
         if query is None:
             raise ValueError(f"歧义人工判定[{index}] 引用了未知 query_id={query_id!r}")
         if str(query.get("type")) != "ambiguous":
-            raise ValueError(f"歧义人工判定[{index}] 只能用于 ambiguous 题: {query_id!r}")
+            raise ValueError(
+                f"歧义人工判定[{index}] 只能用于 ambiguous 题: {query_id!r}"
+            )
         if query_id in validated:
             raise ValueError(f"歧义人工判定存在重复 query_id={query_id!r}")
         path = judgment.get("answer_path")
@@ -74,7 +78,9 @@ def evaluate_ambiguous_handling(
             )
         passed = judgment.get("handling_pass")
         if not isinstance(passed, bool):
-            raise ValueError(f"歧义人工判定[{index}] 的 handling_pass 必须是布尔值: {query_id!r}")
+            raise ValueError(  # noqa: TRY004
+                f"歧义人工判定[{index}] 的 handling_pass 必须是布尔值: {query_id!r}"
+            )
         evidence_supported = judgment.get("evidence_supported")
         if evidence_supported is not None and not isinstance(evidence_supported, bool):
             raise ValueError(
@@ -82,7 +88,9 @@ def evaluate_ambiguous_handling(
             )
         reviewer = str(judgment.get("reviewer") or "").strip()
         if not reviewer:
-            raise ValueError(f"歧义人工判定[{index}] 缺少可追溯的 reviewer: {query_id!r}")
+            raise ValueError(
+                f"歧义人工判定[{index}] 缺少可追溯的 reviewer: {query_id!r}"
+            )
         validated[query_id] = {
             "query_id": query_id,
             "answer_path": path,
@@ -95,7 +103,9 @@ def evaluate_ambiguous_handling(
     paths = dict.fromkeys(AMBIGUOUS_HANDLING_PATHS, 0)
     for row in rows:
         paths[row["answer_path"]] += 1
-    classification = [row for row in rows if row["answer_path"] == "algorithm_classification"]
+    classification = [
+        row for row in rows if row["answer_path"] == "algorithm_classification"
+    ]
     evidence_values = [
         row["evidence_supported"]
         for row in classification
@@ -108,7 +118,9 @@ def evaluate_ambiguous_handling(
         "judgment_count": len(judgments),
         "judged_count": len(rows),
         "pass_count": sum(1 for row in rows if row["handling_pass"]),
-        "pass_rate": (sum(1 for row in rows if row["handling_pass"]) / len(rows)) if rows else None,
+        "pass_rate": (sum(1 for row in rows if row["handling_pass"]) / len(rows))
+        if rows
+        else None,
         "human_review_coverage": (len(rows) / len(ambiguous)) if ambiguous else None,
         "path_counts": paths,
         "classification_evidence_supported_count": supported_count,
@@ -159,7 +171,8 @@ def run_answer_evaluation(
     result_records = results
     if result_records is None:
         result_records = [
-            {"query_id": str(query["id"]), "status": "not_executed"} for query in queries
+            {"query_id": str(query["id"]), "status": "not_executed"}
+            for query in queries
         ]
     by_id = {str(record["query_id"]): record for record in result_records}
     overall = base["results"]["overall"]
@@ -167,11 +180,19 @@ def run_answer_evaluation(
     point_summary: dict[str, Any]
     point_by_query: dict[str, dict[str, int]] = {}
     if judgments is None:
-        point_summary = {"status": "not_provided", "judgment_count": 0, "covered_rate": None}
+        point_summary = {
+            "status": "not_provided",
+            "judgment_count": 0,
+            "covered_rate": None,
+        }
     else:
-        point_summary = {"status": "provided", **evaluate_answer_points(queries, judgments)}
+        point_summary = {
+            "status": "provided",
+            **evaluate_answer_points(queries, judgments),
+        }
         point_by_query = {
-            item["query_id"]: item["status_counts"] for item in point_summary["per_query"]
+            item["query_id"]: item["status_counts"]
+            for item in point_summary["per_query"]
         }
     ambiguous_summary = evaluate_ambiguous_handling(queries, ambiguous_judgments)
 
@@ -184,7 +205,9 @@ def run_answer_evaluation(
             {
                 **row,
                 "answer_present": record.get("answer") is not None,
-                "answer_points_covered_rate": _answer_point_rate(counts) if counts else None,
+                "answer_points_covered_rate": _answer_point_rate(counts)
+                if counts
+                else None,
                 "answer_points_status_counts": counts,
             }
         )
@@ -202,19 +225,29 @@ def run_answer_evaluation(
         "citation_legal_rate": overall.get("citation_legal_rate"),
         "citation_count": overall.get("citation_count", 0),
         "no_answer_refusal_signal_rate": overall.get("no_answer_refusal_signal_rate"),
-        "no_answer_refusal_signal_count": overall.get("no_answer_refusal_signal_count", 0),
+        "no_answer_refusal_signal_count": overall.get(
+            "no_answer_refusal_signal_count", 0
+        ),
         "no_answer_answered_on_unanswerable_count": overall.get(
             "no_answer_answered_on_unanswerable_count", 0
         ),
         "no_answer_correct_refusal_rate": overall.get("no_answer_correct_refusal_rate"),
-        "no_answer_correct_refusal_count": overall.get("no_answer_correct_refusal_count", 0),
-        "no_answer_human_reviewed_count": overall.get("no_answer_human_reviewed_count", 0),
-        "no_answer_human_review_coverage": overall.get("no_answer_human_review_coverage"),
+        "no_answer_correct_refusal_count": overall.get(
+            "no_answer_correct_refusal_count", 0
+        ),
+        "no_answer_human_reviewed_count": overall.get(
+            "no_answer_human_reviewed_count", 0
+        ),
+        "no_answer_human_review_coverage": overall.get(
+            "no_answer_human_review_coverage"
+        ),
         "ambiguous_query_count": overall.get("ambiguous_query_count"),
         "ambiguous_judged_count": ambiguous_summary["judged_count"],
         "ambiguous_pass_rate": ambiguous_summary["pass_rate"],
         "ambiguous_human_review_coverage": ambiguous_summary["human_review_coverage"],
-        "cross_semester_all_required_rate": overall.get("cross_semester_all_required_rate"),
+        "cross_semester_all_required_rate": overall.get(
+            "cross_semester_all_required_rate"
+        ),
         "cross_semester_mean_semester_coverage": overall.get(
             "cross_semester_mean_semester_coverage"
         ),
@@ -257,7 +290,8 @@ def run_answer_evaluation(
         target = Path(output_json)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(
-            json.dumps(run_info, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8"
+            json.dumps(run_info, ensure_ascii=False, indent=2, sort_keys=True),
+            encoding="utf-8",
         )
     if output_csv:
         target = Path(output_csv)
@@ -269,7 +303,9 @@ def run_answer_evaluation(
             for row in per_query:
                 flat = dict(row)
                 flat["answer_points_status_counts"] = json.dumps(
-                    row["answer_points_status_counts"], ensure_ascii=False, sort_keys=True
+                    row["answer_points_status_counts"],
+                    ensure_ascii=False,
+                    sort_keys=True,
                 )
                 writer.writerow(flat)
     return run_info

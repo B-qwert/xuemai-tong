@@ -19,8 +19,20 @@ def test_ambiguous_and_no_answer_are_separate_from_standard_ranking_denominator(
         {"id": "noans", "type": "no_answer", "split": "test"},
     ]
     qrels = [
-        {"query_id": "answerable", "doc_id": "D1", "chunk_id": "c1", "grade": 2, "necessary": True},
-        {"query_id": "amb", "doc_id": "D2", "chunk_id": "c2", "grade": 2, "necessary": False},
+        {
+            "query_id": "answerable",
+            "doc_id": "D1",
+            "chunk_id": "c1",
+            "grade": 2,
+            "necessary": True,
+        },
+        {
+            "query_id": "amb",
+            "doc_id": "D2",
+            "chunk_id": "c2",
+            "grade": 2,
+            "necessary": False,
+        },
     ]
     results = [
         {"query_id": "answerable", "status": "ok", "ranked_chunk_ids": ["c1"]},
@@ -73,7 +85,11 @@ def test_ambiguous_handling_is_separate_optional_human_path_metric():
 
 @pytest.mark.parametrize(
     ("path", "passes", "reviewer"),
-    [("invalid_path", True, "x"), ("clarification", "yes", "x"), ("clarification", True, "")],
+    [
+        ("invalid_path", True, "x"),
+        ("clarification", "yes", "x"),
+        ("clarification", True, ""),
+    ],
 )
 def test_invalid_path_judgment_is_rejected(path, passes, reviewer):
     with pytest.raises(ValueError):
@@ -113,7 +129,10 @@ def test_v4_candidate_remains_unfrozen_and_all_required_decisions_are_recorded()
     assert qmap["q020"]["requires_multi_semester_evidence"] is True
     assert qmap["q028"]["requires_explicit_history"] is True
     assert qmap["q028"]["history_scope"]["version_ids"]
-    assert qmap["q013"]["query"] != "数据库原理 SQL 查询与程序设计基础中的循环、数组有什么关系？"
+    assert (
+        qmap["q013"]["query"]
+        != "数据库原理 SQL 查询与程序设计基础中的循环、数组有什么关系？"
+    )
     assert qmap["q040"]["answer_paths"][0]["path_id"] == "clarification"
     assert qmap["q040"]["answer_paths"][0]["citation_requirement"] == "none"
     assert qmap["q040"]["expected_evidence"][0]["grade"] == 2
@@ -122,7 +141,10 @@ def test_v4_candidate_remains_unfrozen_and_all_required_decisions_are_recorded()
     assert all(row["necessary"] is False for row in r if row["query_id"] == "q040")
     assert all(qmap[qid]["human_verified"] is False for qid in qmap)
     # D06 is only cited by the two explicitly history-scoped questions.
-    assert sorted({row["query_id"] for row in r if row["doc_id"] == "D06"}) == ["q014", "q028"]
+    assert sorted({row["query_id"] for row in r if row["doc_id"] == "D06"}) == [
+        "q014",
+        "q028",
+    ]
     # New and revised questions carry no inferred human confirmation marker.
     for qid in ("q003", "q007", "q011", "q020"):
         assert qmap[qid]["status"] == "leader_revision_draft_pending_reconfirmation"

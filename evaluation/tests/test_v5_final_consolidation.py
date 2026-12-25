@@ -67,7 +67,11 @@ def test_v5_second_round_and_central_decisions_are_accurately_counted():
     cov = meta["human_decision_coverage"]
     assert cov["round1_judgments"] == 15 and cov["round2_judgments"] == 10
     assert cov["total_judgments"] == 25 and cov["distinct_questions"] == 18
-    assert cov["overlap_7"] is True and cov["round2_newly_covered_ids"] == ["q016", "q028", "q029"]
+    assert cov["overlap_7"] is True and cov["round2_newly_covered_ids"] == [
+        "q016",
+        "q028",
+        "q029",
+    ]
     assert cov["covered_test_count"] == 8 and cov["covered_tune_count"] == 10
     assert cov["unreviewed_count"] == 22
     assert cov["central_decision_count"] == 6
@@ -88,8 +92,13 @@ def test_v5_second_round_and_central_decisions_are_accurately_counted():
     assert qm["q029"]["round2_human_decision_2026_12_24"]["decision"] == "B"
     # The six central decisions are recorded separately and are not counted as
     # six additional question-level human verifications.
-    assert len({x["id"] for x in qm.values() if x.get("central_decisions_2026_12_24")}) >= 6
-    assert sorted(x["id"] for x in qm.values() if x.get("requires_human_reconfirmation")) == [
+    assert (
+        len({x["id"] for x in qm.values() if x.get("central_decisions_2026_12_24")})
+        >= 6
+    )
+    assert sorted(
+        x["id"] for x in qm.values() if x.get("requires_human_reconfirmation")
+    ) == [
         "q009",
         "q029",
         "q032",
@@ -126,7 +135,8 @@ def test_v5_historical_snapshot_keeps_pre_correction_record_and_missing_approval
     }
     for qid, values in expected.items():
         assert [
-            (x["doc_id"], x["para_index"], x["grade"], x["necessary"]) for x in by_q[qid]
+            (x["doc_id"], x["para_index"], x["grade"], x["necessary"])
+            for x in by_q[qid]
         ] == values
         assert qm[qid]["requires_human_reconfirmation"] is True
         assert qm[qid]["human_verified"] is False
@@ -158,7 +168,10 @@ def test_v5_fresh_history_scope_and_current_only_markers():
     assert qm["q028"]["history_scope"]["version_ids"] == hist["q028_version_ids"]
     # D06 is referenced only by the two explicitly scoped questions; all other
     # logical qrels use current documents.
-    assert sorted({x["query_id"] for x in r if x["doc_id"] == "D06"}) == ["q014", "q028"]
+    assert sorted({x["query_id"] for x in r if x["doc_id"] == "D06"}) == [
+        "q014",
+        "q028",
+    ]
     assert all(hist[f"q{qid}_version_ids"] for qid in ("014", "028"))
     assert len(by_q["q014"]) == 4 and len(by_q["q028"]) == 1
 
@@ -188,7 +201,9 @@ def test_v5_multisemester_special_paths_and_residual_subsumption_are_visible():
     assert meta["quality_audit"]["validation_errors"] == []
     assert meta["quality_audit"]["unordered_pairs_audited"] == 780
     assert "q019/q033" in meta["quality_audit"]["unresolved_substantive_overlap"]
-    assert all(not by_q.get(x) for x in ("q034", "q035", "q036", "q037", "q038", "q039"))
+    assert all(
+        not by_q.get(x) for x in ("q034", "q035", "q036", "q037", "q038", "q039")
+    )
     assert qm["q040"]["type"] == "ambiguous" and len(by_q["q040"]) == 2
     assert all(x["necessary"] is False for x in by_q["q040"])
     assert all(x["grade"] == 2 for x in by_q["q040"])
@@ -198,5 +213,9 @@ def test_v5_multisemester_special_paths_and_residual_subsumption_are_visible():
     ]
     assert qm["q019"]["expected_answer_points"][0].startswith("数组栈、链栈、循环队列")
     assert "O(1)" in qm["q033"]["expected_answer_points"][0]
-    assert [(x["doc_id"], x["para_index"]) for x in qm["q019"]["expected_evidence"]] == [("D04", 7)]
-    assert [(x["doc_id"], x["para_index"]) for x in qm["q033"]["expected_evidence"]] == [("D04", 7)]
+    assert [
+        (x["doc_id"], x["para_index"]) for x in qm["q019"]["expected_evidence"]
+    ] == [("D04", 7)]
+    assert [
+        (x["doc_id"], x["para_index"]) for x in qm["q033"]["expected_evidence"]
+    ] == [("D04", 7)]

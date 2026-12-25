@@ -164,7 +164,8 @@ def build_inventory(
         duplicate_pairs=duplicate_pairs,
         paragraph_count=sum(int(item["paragraph_count"]) for item in documents_out),
         child_chunk_count=sum(
-            len((item.get("chunks") or {}).get("children", [])) for item in documents_out
+            len((item.get("chunks") or {}).get("children", []))
+            for item in documents_out
         ),
         parent_chunk_count=sum(
             len((item.get("chunks") or {}).get("parents", [])) for item in documents_out
@@ -182,7 +183,8 @@ def save_inventory(inventory: dict[str, Any], path: str | Path) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        json.dumps(inventory, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8"
+        json.dumps(inventory, ensure_ascii=False, indent=2, sort_keys=True),
+        encoding="utf-8",
     )
 
 

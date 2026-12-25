@@ -194,7 +194,9 @@ def experiment_status(dataset_dir: str | Path) -> dict[str, Any]:
     return {
         "schema_version": "stage07-experiment-status-v1",
         "generated_from_dataset": str(Path(dataset_dir)),
-        "dataset_version": meta.get("version") or meta.get("dataset_version") or meta.get("status"),
+        "dataset_version": meta.get("version")
+        or meta.get("dataset_version")
+        or meta.get("status"),
         "dataset_query_count": len(queries),
         "dataset_qrel_count": len(qrels),
         "type_split_counts": by_type,
@@ -212,12 +214,15 @@ def experiment_status(dataset_dir: str | Path) -> dict[str, Any]:
     }
 
 
-def write_experiment_status(dataset_dir: str | Path, output_path: str | Path) -> dict[str, Any]:
+def write_experiment_status(
+    dataset_dir: str | Path, output_path: str | Path
+) -> dict[str, Any]:
     """写入实验状态 JSON。"""
     status = experiment_status(dataset_dir)
     target = Path(output_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        json.dumps(status, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8"
+        json.dumps(status, ensure_ascii=False, indent=2, sort_keys=True),
+        encoding="utf-8",
     )
     return status

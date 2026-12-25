@@ -27,7 +27,9 @@ def _write_dataset(root: Path, *, queries: list[dict], qrels: list[dict]) -> Pat
     return root
 
 
-def _qrel(query_id: str, doc_id: str, *, chunk_id: str | None = None, **extra: object) -> dict:
+def _qrel(
+    query_id: str, doc_id: str, *, chunk_id: str | None = None, **extra: object
+) -> dict:
     row: dict[str, object] = {
         "query_id": query_id,
         "doc_id": doc_id,
@@ -69,7 +71,9 @@ def test_adapter_loads_answer_only_jsonl(tmp_path: Path) -> None:
     assert records[0]["answer"] == "答案"
 
 
-def test_answer_evaluation_counts_answers_citations_refusal_and_judgments(tmp_path: Path) -> None:
+def test_answer_evaluation_counts_answers_citations_refusal_and_judgments(
+    tmp_path: Path,
+) -> None:
     dataset = _write_dataset(
         tmp_path / "dataset",
         queries=[
@@ -140,7 +144,9 @@ def test_answer_evaluation_counts_answers_citations_refusal_and_judgments(tmp_pa
     assert "answer_points_status_counts" in output_csv.read_text(encoding="utf-8-sig")
 
 
-def test_answer_evaluation_without_results_is_explicitly_not_executed(tmp_path: Path) -> None:
+def test_answer_evaluation_without_results_is_explicitly_not_executed(
+    tmp_path: Path,
+) -> None:
     dataset = _write_dataset(
         tmp_path / "dataset",
         queries=[{"id": "q1", "query": "x", "type": "single_hop", "split": "tune"}],
@@ -153,7 +159,9 @@ def test_answer_evaluation_without_results_is_explicitly_not_executed(tmp_path: 
     assert info["answer_metrics"]["llm_calls"] == 0
 
 
-def test_answer_evaluation_reports_formal_no_answer_judgment_separately(tmp_path: Path) -> None:
+def test_answer_evaluation_reports_formal_no_answer_judgment_separately(
+    tmp_path: Path,
+) -> None:
     dataset = _write_dataset(
         tmp_path / "dataset",
         queries=[{"id": "q1", "query": "x", "type": "no_answer", "split": "test"}],
@@ -173,7 +181,9 @@ def test_answer_evaluation_reports_formal_no_answer_judgment_separately(tmp_path
         ],
     )
     assert info["answer_metrics"]["no_answer_refusal_signal_rate"] == pytest.approx(1.0)
-    assert info["answer_metrics"]["no_answer_correct_refusal_rate"] == pytest.approx(1.0)
+    assert info["answer_metrics"]["no_answer_correct_refusal_rate"] == pytest.approx(
+        1.0
+    )
     assert info["per_query"][0]["no_answer_reviewer"] == "human-auditor"
     assert info["retrieval_metrics"]["schema_version"] == "stage07-eval-metrics-v2"
 
@@ -181,7 +191,9 @@ def test_answer_evaluation_reports_formal_no_answer_judgment_separately(tmp_path
 def test_answer_only_cross_semester_does_not_fabricate_coverage(tmp_path: Path) -> None:
     dataset = _write_dataset(
         tmp_path / "dataset",
-        queries=[{"id": "q1", "query": "跨学期", "type": "cross_semester", "split": "test"}],
+        queries=[
+            {"id": "q1", "query": "跨学期", "type": "cross_semester", "split": "test"}
+        ],
         qrels=[
             _qrel("q1", "D1", semester="2024-2025-1"),
             _qrel("q1", "D2", semester="2025-2026-1"),

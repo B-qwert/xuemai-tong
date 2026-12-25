@@ -73,12 +73,16 @@ def test_non_real_runtime_is_rejected_by_default_but_preserved_when_allowed() ->
     )
     with pytest.raises(RuntimeQrelsError, match="real_runtime"):
         convert_runtime_qrels([_qrel()], [synthetic])
-    conversion = convert_runtime_qrels([_qrel()], [synthetic], require_real_runtime=False)
+    conversion = convert_runtime_qrels(
+        [_qrel()], [synthetic], require_real_runtime=False
+    )
     assert conversion.report["converted_count"] == 1
     assert conversion.rows[0]["runtime_map_provenance"] == "synthetic_fixture"
     assert conversion.rows[0]["verification_scope"] == "runtime_synthetic"
     assert conversion.rows[0]["chunk_id"] == "runtime-chunk-1"
-    assert any("不得标记为真实运行时映射" in item for item in conversion.report["warnings"])
+    assert any(
+        "不得标记为真实运行时映射" in item for item in conversion.report["warnings"]
+    )
 
 
 def test_ambiguous_mapping_is_rejected() -> None:
@@ -124,13 +128,20 @@ def test_missing_or_duplicate_mapping_is_rejected() -> None:
 
 def test_existing_ids_must_match_the_mapping() -> None:
     mismatch_chunk = convert_runtime_qrels([_qrel(chunk_id="old-chunk")], [_mapping()])
-    assert "原 qrel chunk_id 与新映射不一致" in mismatch_chunk.report["rejected"][0]["reason"]
+    assert (
+        "原 qrel chunk_id 与新映射不一致"
+        in mismatch_chunk.report["rejected"][0]["reason"]
+    )
     mismatch_version = convert_runtime_qrels(
         [_qrel(version_id="old-version")], [_mapping(version_id="new-version")]
     )
-    assert "原 qrel version_id 与新映射不一致" in mismatch_version.report["rejected"][0]["reason"]
+    assert (
+        "原 qrel version_id 与新映射不一致"
+        in mismatch_version.report["rejected"][0]["reason"]
+    )
     same = convert_runtime_qrels(
-        [_qrel(chunk_id="runtime-chunk-1", version_id="runtime-version-1")], [_mapping()]
+        [_qrel(chunk_id="runtime-chunk-1", version_id="runtime-version-1")],
+        [_mapping()],
     )
     assert same.report["converted_count"] == 1
 

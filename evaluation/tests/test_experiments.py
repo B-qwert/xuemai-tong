@@ -46,7 +46,9 @@ def test_experiment_status_counts_dataset_types_and_writes_json(tmp_path: Path) 
     assert status["dataset_version"] == "test-draft"
     assert status["dataset_query_count"] == 2
     assert status["type_split_counts"]["cross_semester"] == {"test": 1}
-    assert status["experiments"]["exp1_vector_hybrid"]["status"] == "prepared_not_executed"
+    assert (
+        status["experiments"]["exp1_vector_hybrid"]["status"] == "prepared_not_executed"
+    )
     loaded = json.loads(target.read_text(encoding="utf-8"))
     assert loaded["schema_version"] == "stage07-experiment-status-v1"
 

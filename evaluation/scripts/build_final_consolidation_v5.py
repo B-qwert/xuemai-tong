@@ -22,17 +22,22 @@ INV_PATH = EVAL / "reports" / "stage07-parser-inventory.json"
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [
-        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
     ]
 
 
 def write_json(path: Path, value: Any) -> None:
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     path.write_text(
-        "\n".join(json.dumps(row, ensure_ascii=False) for row in rows) + "\n", encoding="utf-8"
+        "\n".join(json.dumps(row, ensure_ascii=False) for row in rows) + "\n",
+        encoding="utf-8",
     )
 
 
@@ -48,7 +53,9 @@ RELS: dict[str, list[dict[str, Any]]] = defaultdict(list)
 for row in V4R:
     RELS[row["query_id"]].append(copy.deepcopy(row))
 V4_META = json.loads((BASE / "META.json").read_text(encoding="utf-8"))
-V4_ROUND1 = json.loads((BASE / "leader_decisions_2026_12_24.json").read_text(encoding="utf-8"))
+V4_ROUND1 = json.loads(
+    (BASE / "leader_decisions_2026_12_24.json").read_text(encoding="utf-8")
+)
 assert len(V4Q) == 40 and len(V4R) == 69
 assert [q["id"] for q in V4Q if q["split"] == "test"] == [
     "q005",
@@ -220,7 +227,11 @@ ROUND2 = [
         "decision": "A",
         "summary": "同意v4新题/答案/两条必要证据；不宣称DB哈希索引实现/复杂度等同哈希表；接受与q025/q026合理共享",
     },
-    {"query_id": "q013", "decision": "A", "summary": "同意v4题干、四个答案要点及四条必要证据"},
+    {
+        "query_id": "q013",
+        "decision": "A",
+        "summary": "同意v4题干、四个答案要点及四条必要证据",
+    },
     {
         "query_id": "q015",
         "decision": "A",
@@ -253,7 +264,8 @@ ROUND2 = [
     },
 ]
 ROUND2 = [
-    {**d, "round": 2, "decision_date": "2026-12-24", "no_additional_comment": True} for d in ROUND2
+    {**d, "round": 2, "decision_date": "2026-12-24", "no_additional_comment": True}
+    for d in ROUND2
 ]
 ROUND2_BY_Q = {d["query_id"]: d for d in ROUND2}
 assert len(ROUND2) == 10 and sum(1 for d in ROUND2 if d["decision"] == "A") == 9
@@ -498,7 +510,9 @@ assert type_count == {
     "no_answer": 6,
     "ambiguous": 1,
 }, type_count
-assert sorted(qid for qid, rows in RELS.items() if any(r["doc_id"] == "D06" for r in rows)) == [
+assert sorted(
+    qid for qid, rows in RELS.items() if any(r["doc_id"] == "D06" for r in rows)
+) == [
     "q014",
     "q028",
 ]
@@ -509,7 +523,8 @@ assert Q["q032"]["split"] == "tune" and Q["q032"]["type"] == "single_hop"
 assert Q["q009"]["split"] == "tune" and Q["q009"]["type"] == "cross_semester"
 assert all(q["human_verified"] is False for q in all_q)
 assert all(
-    q.get("requires_human_reconfirmation") is True for q in (Q["q009"], Q["q029"], Q["q032"])
+    q.get("requires_human_reconfirmation") is True
+    for q in (Q["q009"], Q["q029"], Q["q032"])
 )
 assert sum(1 for q in all_q if q.get("requires_human_reconfirmation") is True) == 3
 assert all(
@@ -525,7 +540,9 @@ new_cov = sorted(set(round2_ids) - set(round1_ids), key=lambda x: int(x[1:]))
 assert len(round1_ids) == 15 and len(round2_ids) == 10 and len(overlap) == 7
 assert new_cov == ["q016", "q028", "q029"]
 assert len(union_human) == 18
-assert sorted(q["id"] for q in all_q if q["id"] in union_human and q["split"] == "test") == [
+assert sorted(
+    q["id"] for q in all_q if q["id"] in union_human and q["split"] == "test"
+) == [
     "q005",
     "q010",
     "q015",
@@ -535,12 +552,16 @@ assert sorted(q["id"] for q in all_q if q["id"] in union_human and q["split"] ==
     "q035",
     "q040",
 ]
-covered_tune = [q["id"] for q in all_q if q["id"] in union_human and q["split"] == "tune"]
+covered_tune = [
+    q["id"] for q in all_q if q["id"] in union_human and q["split"] == "tune"
+]
 assert len(covered_tune) == 10
 unreviewed = sorted(set(Q) - set(union_human), key=lambda x: int(x[1:]))
 assert len(unreviewed) == 22
 
-req_cross_ids = [q["id"] for q in all_q if q.get("requires_multi_semester_evidence") is True]
+req_cross_ids = [
+    q["id"] for q in all_q if q.get("requires_multi_semester_evidence") is True
+]
 explicit_hist_ids = ["q014", "q028"]
 pending_ids = ["q009", "q029", "q032"]
 
@@ -571,7 +592,9 @@ for qid in substantive_ids:
             "qrels_before": copy.deepcopy([r for r in V4R if r["query_id"] == qid]),
             "qrels_after": copy.deepcopy(RELS[qid]),
             "human_verified": False,
-            "requires_final_human_confirmation": bool(aft.get("requires_human_reconfirmation")),
+            "requires_final_human_confirmation": bool(
+                aft.get("requires_human_reconfirmation")
+            ),
         }
     )
 
@@ -677,20 +700,26 @@ meta.update(
         "split_counts": {"tune": 32, "test": 8},
         "type_counts": dict(sorted(type_count.items())),
         "changed_query_ids": substantive_ids,
-        "decision_metadata_updated_query_ids": sorted(set(union_human) | set(pending_ids)),
+        "decision_metadata_updated_query_ids": sorted(
+            set(union_human) | set(pending_ids)
+        ),
         "requires_multi_semester_evidence_query_ids": req_cross_ids,
         "requires_multi_semester_evidence_count": len(req_cross_ids),
-        "primary_cross_semester_type_count": sum(1 for q in all_q if q["type"] == "cross_semester"),
+        "primary_cross_semester_type_count": sum(
+            1 for q in all_q if q["type"] == "cross_semester"
+        ),
         "primary_cross_semester_required_count": sum(
             1
             for q in all_q
-            if q["type"] == "cross_semester" and q.get("requires_multi_semester_evidence") is True
+            if q["type"] == "cross_semester"
+            and q.get("requires_multi_semester_evidence") is True
         ),
         "cross_semester_required_count": len(req_cross_ids),
         "secondary_cross_semester_multi_hop_ids": [
             q["id"]
             for q in all_q
-            if q["type"] == "multi_hop" and q.get("requires_multi_semester_evidence") is True
+            if q["type"] == "multi_hop"
+            and q.get("requires_multi_semester_evidence") is True
         ],
         "requires_explicit_history_query_ids": explicit_hist_ids,
         "requires_human_reconfirmation_query_ids": pending_ids,

@@ -155,7 +155,8 @@ def _rank_metrics(
         mrr = 1.0 / first_rank if first_rank else 0.0
         ideal_grades = sorted(relevance.values(), reverse=True)[:k]
         idcg = sum(
-            (2**grade - 1) / math.log2(rank + 1) for rank, grade in enumerate(ideal_grades, 1)
+            (2**grade - 1) / math.log2(rank + 1)
+            for rank, grade in enumerate(ideal_grades, 1)
         )
         ndcg = dcg / idcg if idcg > 0 else 0.0
     else:
@@ -216,23 +217,29 @@ def _validate_no_answer_judgments(
     validated: dict[str, dict[str, Any]] = {}
     for index, judgment in enumerate(judgments):
         if not isinstance(judgment, dict):
-            raise ValueError(f"无答案人工审核[{index}] 必须是对象")
+            raise ValueError(f"无答案人工审核[{index}] 必须是对象")  # noqa: TRY004
         query_id = str(judgment.get("query_id") or "").strip()
         query = query_by_id.get(query_id)
         if query is None:
-            raise ValueError(f"无答案人工审核[{index}] 引用了未知 query_id={query_id!r}")
+            raise ValueError(
+                f"无答案人工审核[{index}] 引用了未知 query_id={query_id!r}"
+            )
         if str(query.get("type")) != "no_answer":
-            raise ValueError(f"无答案人工审核[{index}] 只能用于 no_answer 题: {query_id!r}")
+            raise ValueError(
+                f"无答案人工审核[{index}] 只能用于 no_answer 题: {query_id!r}"
+            )
         if query_id in validated:
             raise ValueError(f"无答案人工审核存在重复 query_id={query_id!r}")
         correct = judgment.get("correct_refusal")
         if not isinstance(correct, bool):
-            raise ValueError(
+            raise ValueError(  # noqa: TRY004
                 f"无答案人工审核[{index}] 的 correct_refusal 必须是布尔值: {query_id!r}"
             )
         reviewer = str(judgment.get("reviewer") or "").strip()
         if not reviewer:
-            raise ValueError(f"无答案人工审核[{index}] 缺少可追溯的 reviewer: {query_id!r}")
+            raise ValueError(
+                f"无答案人工审核[{index}] 缺少可追溯的 reviewer: {query_id!r}"
+            )
         note = judgment.get("note")
         validated[query_id] = {
             "correct_refusal": correct,
@@ -281,8 +288,12 @@ def _empty_aggregate(queries: list[dict[str, Any]]) -> dict[str, Any]:
         "query_count": len(queries),
         "planned_count": len(queries),
         "ranking_query_count": sum(1 for query in queries if _answerable(query)),
-        "no_answer_query_count": sum(1 for query in queries if query.get("type") == "no_answer"),
-        "ambiguous_query_count": sum(1 for query in queries if query.get("type") == "ambiguous"),
+        "no_answer_query_count": sum(
+            1 for query in queries if query.get("type") == "no_answer"
+        ),
+        "ambiguous_query_count": sum(
+            1 for query in queries if query.get("type") == "ambiguous"
+        ),
         "attempted_count": 0,
         "successful_count": 0,
         "successful_empty_count": 0,
@@ -293,7 +304,9 @@ def _empty_aggregate(queries: list[dict[str, Any]]) -> dict[str, Any]:
         "success_rate_denominator": len(queries),
         "duplicate_recall_count": 0,
         "invalid_id_count": 0,
-        "ranking_metric_counts": {metric: {"doc": 0, "chunk": 0} for metric in RANKING_METRICS},
+        "ranking_metric_counts": {
+            metric: {"doc": 0, "chunk": 0} for metric in RANKING_METRICS
+        },
         "hit": {"doc": None, "chunk": None},
         "recall": {"doc": None, "chunk": None},
         "precision": {"doc": None, "chunk": None},
@@ -441,15 +454,20 @@ def evaluate_retrieval(
             chunk_norm = normalize_ranking(raw_chunks, k=k, valid_ids=valid_chunk_ids)
             doc_norm = normalize_ranking(raw_docs, k=k, valid_ids=valid_doc_ids)
             if doc_norm.raw_count == 0 and chunk_norm.ids and chunk_to_doc:
-                derived_docs = [chunk_to_doc.get(chunk_id, chunk_id) for chunk_id in chunk_norm.ids]
+                derived_docs = [
+                    chunk_to_doc.get(chunk_id, chunk_id) for chunk_id in chunk_norm.ids
+                ]
                 doc_norm = normalize_ranking(derived_docs, k=k, valid_ids=valid_doc_ids)
             if doc_to_logical:
                 doc_norm_ids = [
-                    doc_to_logical.get(identifier, identifier) for identifier in doc_norm.ids
+                    doc_to_logical.get(identifier, identifier)
+                    for identifier in doc_norm.ids
                 ]
                 doc_norm = normalize_ranking(doc_norm_ids, k=k, valid_ids=None)
             row_out["duplicate_recall"] = chunk_norm.duplicates + doc_norm.duplicates
-            row_out["invalid_id_count"] = len(chunk_norm.invalid) + len(doc_norm.invalid)
+            row_out["invalid_id_count"] = len(chunk_norm.invalid) + len(
+                doc_norm.invalid
+            )
             row_out["empty_result"] = not chunk_norm.ids and not doc_norm.ids
             if row_out["empty_result"]:
                 row_out["status"] = "empty"
@@ -460,7 +478,9 @@ def evaluate_retrieval(
 
             if necessary_rows:
                 necessary_chunks = {
-                    str(row["chunk_id"]) for row in necessary_rows if row.get("chunk_id")
+                    str(row["chunk_id"])
+                    for row in necessary_rows
+                    if row.get("chunk_id")
                 }
                 if necessary_chunks:
                     hit_count = len(necessary_chunks & set(chunk_norm.ids))
@@ -503,7 +523,8 @@ def evaluate_retrieval(
                         doc_id = doc_to_logical.get(doc_id, doc_id)
                     doc_id_match = doc_id in retrieved_docs
                     chunk_id_match = (
-                        bool(row.get("chunk_id")) and str(row.get("chunk_id")) in retrieved_chunks
+                        bool(row.get("chunk_id"))
+                        and str(row.get("chunk_id")) in retrieved_chunks
                     )
                     if doc_id_match or chunk_id_match:
                         hit_semesters.add(str(semester))
@@ -547,7 +568,9 @@ def evaluate_retrieval(
                         or "无法回答" in answer_text
                         or "资料库中没有" in answer_text
                     )
-                row_out["no_answer_refusal_signal"] = None if refused is None else bool(refused)
+                row_out["no_answer_refusal_signal"] = (
+                    None if refused is None else bool(refused)
+                )
 
         if query_type == "no_answer" and query_id in formal_no_answer:
             judgment = formal_no_answer[query_id]
@@ -595,7 +618,9 @@ def _zero_filled_ranking(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """对计划且有效 qrels 的题：失败/缺失/未执行补 0，与主排名指标分开呈现。"""
     zero_filled = _empty_zero_filled_ranking()
     for level in ("doc", "chunk"):
-        relevant = [row for row in rows if row["answerable"] and row[f"has_{level}_qrels"]]
+        relevant = [
+            row for row in rows if row["answerable"] and row[f"has_{level}_qrels"]
+        ]
         successful = [row for row in relevant if row["status"] in SUCCESS_STATUSES]
         successful_count = len(successful)
         zero_filled_count = len(relevant) - successful_count
@@ -625,13 +650,19 @@ def _aggregate(
         1 for row in rows if row["status"] in (*SUCCESS_STATUSES, "failed")
     )
     aggregate["successful_count"] = len(success_rows)
-    aggregate["successful_empty_count"] = sum(1 for row in rows if row["status"] == "empty")
+    aggregate["successful_empty_count"] = sum(
+        1 for row in rows if row["status"] == "empty"
+    )
     aggregate["failed_count"] = sum(1 for row in rows if row["status"] == "failed")
-    aggregate["not_executed_count"] = sum(1 for row in rows if row["status"] == "not_executed")
+    aggregate["not_executed_count"] = sum(
+        1 for row in rows if row["status"] == "not_executed"
+    )
     aggregate["missing_count"] = sum(1 for row in rows if row["status"] == "missing")
     aggregate["success_rate"] = len(success_rows) / len(queries) if queries else None
     aggregate["success_rate_denominator"] = len(queries)
-    aggregate["duplicate_recall_count"] = sum(int(row["duplicate_recall"]) for row in rows)
+    aggregate["duplicate_recall_count"] = sum(
+        int(row["duplicate_recall"]) for row in rows
+    )
     aggregate["invalid_id_count"] = sum(int(row["invalid_id_count"]) for row in rows)
 
     for level in ("doc", "chunk"):
@@ -684,7 +715,9 @@ def _aggregate(
     aggregate["citation_count"] = sum(int(row["citation_count"]) for row in rows)
 
     no_answer_rows = [
-        row for row in rows if row["type"] == "no_answer" and row["status"] in SUCCESS_STATUSES
+        row
+        for row in rows
+        if row["type"] == "no_answer" and row["status"] in SUCCESS_STATUSES
     ]
     signal_values = [
         bool(row["no_answer_refusal_signal"])
@@ -693,18 +726,28 @@ def _aggregate(
     ]
     aggregate["no_answer_refusal_signal_count"] = len(signal_values)
     if signal_values:
-        aggregate["no_answer_refusal_signal_rate"] = sum(signal_values) / len(signal_values)
+        aggregate["no_answer_refusal_signal_rate"] = sum(signal_values) / len(
+            signal_values
+        )
         aggregate["no_answer_answered_on_unanswerable_count"] = sum(
             1 for value in signal_values if not value
         )
-    reviewed_rows = [row for row in no_answer_rows if row["no_answer_correct_refusal"] is not None]
+    reviewed_rows = [
+        row for row in no_answer_rows if row["no_answer_correct_refusal"] is not None
+    ]
     aggregate["no_answer_human_reviewed_count"] = len(reviewed_rows)
     if reviewed_rows:
-        correct_rows = [row for row in reviewed_rows if row["no_answer_correct_refusal"] is True]
+        correct_rows = [
+            row for row in reviewed_rows if row["no_answer_correct_refusal"] is True
+        ]
         aggregate["no_answer_correct_refusal_count"] = len(correct_rows)
-        aggregate["no_answer_correct_refusal_rate"] = len(correct_rows) / len(reviewed_rows)
+        aggregate["no_answer_correct_refusal_rate"] = len(correct_rows) / len(
+            reviewed_rows
+        )
     if no_answer_rows:
-        aggregate["no_answer_human_review_coverage"] = len(reviewed_rows) / len(no_answer_rows)
+        aggregate["no_answer_human_review_coverage"] = len(reviewed_rows) / len(
+            no_answer_rows
+        )
 
     latencies = [
         float(row["latency_ms"])
@@ -755,7 +798,7 @@ def evaluate_answer_points(
     seen_points: set[tuple[str, str]] = set()
     for index, judgment in enumerate(judgments):
         if not isinstance(judgment, dict):
-            raise ValueError(f"答案审核[{index}] 必须是对象")
+            raise ValueError(f"答案审核[{index}] 必须是对象")  # noqa: TRY004
         query_id = str(judgment.get("query_id") or "").strip()
         if query_id not in query_by_id:
             raise ValueError(f"答案审核引用了未知 query_id={query_id!r}")
@@ -773,7 +816,9 @@ def evaluate_answer_points(
             )
         reviewer = str(judgment.get("reviewer") or "").strip()
         if not reviewer:
-            raise ValueError(f"答案审核[{index}] 缺少可追溯的 reviewer: {query_id!r}/{point_id!r}")
+            raise ValueError(
+                f"答案审核[{index}] 缺少可追溯的 reviewer: {query_id!r}/{point_id!r}"
+            )
         by_query[query_id][status] += 1
     total: Counter[str] = Counter()
     per_query: list[dict[str, Any]] = []

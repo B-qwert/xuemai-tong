@@ -98,7 +98,14 @@ def test_duplicate_ids_do_not_increase_recall_and_missing_necessary_is_not_true(
             {"query_id": "q1", "doc_id": "D1", "chunk_id": "c1", "grade": 2},
             {"query_id": "q1", "doc_id": "D2", "chunk_id": "c2", "grade": 2},
         ],
-        [{"query_id": "q1", "status": "ok", "doc_ids": ["D1", "D1"], "chunk_ids": ["c1", "c1"]}],
+        [
+            {
+                "query_id": "q1",
+                "status": "ok",
+                "doc_ids": ["D1", "D1"],
+                "chunk_ids": ["c1", "c1"],
+            }
+        ],
         k=5,
     )
     row = summary.per_query[0]
@@ -143,5 +150,8 @@ def test_cross_semester_attribute_uses_necessary_evidence_only_not_primary_type(
     assert rows["q007_like"]["cross_semester"] is None
     # q007 is still counted in primary type but excluded from required-attribute stats.
     assert summary.by_type["cross_semester"]["query_count"] == 2
-    assert summary.overall["cross_semester_evaluated_query_ids"] == ["q020_like", "q001_like"]
+    assert summary.overall["cross_semester_evaluated_query_ids"] == [
+        "q020_like",
+        "q001_like",
+    ]
     assert summary.overall["cross_semester_attribute_count"] == 2

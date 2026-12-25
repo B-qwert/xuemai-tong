@@ -11,7 +11,7 @@ EVALUATION_ROOT = Path(__file__).resolve().parents[1]
 if str(EVALUATION_ROOT) not in sys.path:
     sys.path.insert(0, str(EVALUATION_ROOT))
 
-from xuemai_eval.experiments import write_experiment_status  # noqa: E402
+from xuemai_eval.experiments import write_experiment_status
 
 
 def main() -> int:

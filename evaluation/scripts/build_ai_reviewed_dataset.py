@@ -21,7 +21,7 @@ REPO_ROOT = EVALUATION_ROOT.parent
 WORK7_ROOT = REPO_ROOT.parent
 sys.path.insert(0, str(EVALUATION_ROOT))
 
-from xuemai_eval.dataset import load_dataset, write_jsonl  # noqa: E402
+from xuemai_eval.dataset import load_dataset, write_jsonl
 
 REVIEWED_ON = "2026-12-22"
 REVIEW_STATUS = "ai_reviewed_pending_human_confirmation"
@@ -48,12 +48,16 @@ REVIEW_NOTES: dict[str, str] = {
         "修订为由函数特征引向栈的调用管理，并补充函数特征要点。"
     ),
     "q007": "D02 p15 为非必要补充证据；D07 p17 直接支持两个要点。",
-    "q011": ("D07 p15 扩为完整段并增加 D07 p17，把查找算法与索引/查询优化的联系纳入证据。"),
+    "q011": (
+        "D07 p15 扩为完整段并增加 D07 p17，把查找算法与索引/查询优化的联系纳入证据。"
+    ),
     "q012": (
         "D09 与 D01 同属 2024-2025-1，原 cross_semester 分类不成立；改为 multi_hop "
         "对比题，删除无关的 D02 p13 和未受支持的第二要点。"
     ),
-    "q013": ("D01 p8 替换 p7，D07 p4 替换未确认版本 D06 p4；补全循环/数组与 SQL 子句要点。"),
+    "q013": (
+        "D01 p8 替换 p7，D07 p4 替换未确认版本 D06 p4；补全循环/数组与 SQL 子句要点。"
+    ),
     "q014": "题干依赖 D06/D07 为先后两版的关系；该关系仍为待确认候选。",
     "q015": "D06 p10/p11 已足够回答；D08 p7 仅补充，标为非必要证据。",
     "q020": "证据跨学期且需要多跳；保留测试集原有 multi_hop 标注，分类口径待队长确认。",
@@ -70,8 +74,10 @@ QUERY_OVERRIDES: dict[str, dict[str, Any]] = {
         ),
         "expected_answer_points": [
             "冒泡排序平均时间复杂度 O(n^2)",
-            "数据结构第3章列出的内部排序包括插入排序、冒泡排序、选择排序、"
-            "快速排序、归并排序和堆排序",
+            (
+                "数据结构第3章列出的内部排序包括插入排序、冒泡排序、选择排序、"
+                "快速排序、归并排序和堆排序"
+            ),
         ],
         "expected_concepts": [
             "冒泡排序",
@@ -124,8 +130,10 @@ QUERY_OVERRIDES: dict[str, dict[str, Any]] = {
     "q013": {
         "expected_answer_points": [
             "程序设计基础的循环与数组是理解数据库查询执行过程的基础",
-            "SQL 是关系数据库的标准查询语言，常用查询由 SELECT、FROM、WHERE、"
-            "GROUP BY、ORDER BY 等子句组成",
+            (
+                "SQL 是关系数据库的标准查询语言，常用查询由 SELECT、FROM、WHERE、"
+                "GROUP BY、ORDER BY 等子句组成"
+            ),
         ],
     },
 }
@@ -487,7 +495,11 @@ def _diff_changes(
                 continue
             if before is not None and after is None:
                 qrel_changes.append(
-                    {"change": "removed", "key": list(key), "before": _projection(before)}
+                    {
+                        "change": "removed",
+                        "key": list(key),
+                        "before": _projection(before),
+                    }
                 )
                 continue
             if before is None or after is None:
@@ -500,7 +512,10 @@ def _diff_changes(
                     "before": before_projection["grade"],
                     "after": after_projection["grade"],
                 }
-            if before_projection["evidence_quote"] != after_projection["evidence_quote"]:
+            if (
+                before_projection["evidence_quote"]
+                != after_projection["evidence_quote"]
+            ):
                 changed["evidence_quote"] = {
                     "before": before_projection["evidence_quote"],
                     "after": after_projection["evidence_quote"],
@@ -509,16 +524,23 @@ def _diff_changes(
                 after_projection["necessary"] is False
                 and before_projection["necessary"] is not False
             ):
-                changed["necessary"] = {"before": before_projection["necessary"], "after": False}
+                changed["necessary"] = {
+                    "before": before_projection["necessary"],
+                    "after": False,
+                }
             if changed:
-                qrel_changes.append({"change": "modified", "key": list(key), "fields": changed})
+                qrel_changes.append(
+                    {"change": "modified", "key": list(key), "fields": changed}
+                )
         if query_fields or qrel_changes:
             qid = query_id
             changes.append(
                 {
                     "query_id": qid,
                     "recommendation": "revise" if qid in REVISE_IDS else "keep",
-                    "reason": REVIEW_NOTES.get(qid, "证据/元数据补齐，题干与答案要点未改。"),
+                    "reason": REVIEW_NOTES.get(
+                        qid, "证据/元数据补齐，题干与答案要点未改。"
+                    ),
                     "query_fields": query_fields,
                     "qrel_changes": qrel_changes,
                 }
@@ -530,7 +552,9 @@ def _diff_changes(
 
 
 def _review_audit(queries: list[dict[str, Any]]) -> dict[str, Any]:
-    decisions = Counter("revise" if query["id"] in REVISE_IDS else "keep" for query in queries)
+    decisions = Counter(
+        "revise" if query["id"] in REVISE_IDS else "keep" for query in queries
+    )
     return {
         "schema_version": "stage07-dataset-ai-review-v2",
         "reviewed_on": REVIEWED_ON,
@@ -573,7 +597,9 @@ def _validate_output_target(output_dir: Path) -> None:
         (EVALUATION_ROOT / "datasets/v1-candidate").resolve(),
     }
     if resolved in forbidden:
-        raise ValueError("禁止覆盖 v1-draft 或 v1-candidate；输出必须是 v2-candidate 或更新版本")
+        raise ValueError(
+            "禁止覆盖 v1-draft 或 v1-candidate；输出必须是 v2-candidate 或更新版本"
+        )
     if resolved != (EVALUATION_ROOT / "datasets/v2-candidate").resolve():
         raise ValueError("本轮只允许写入 evaluation/datasets/v2-candidate")
 
@@ -593,13 +619,21 @@ def _write_dataset(
 
     qrels: list[dict[str, Any]] = []
     for source_qrel in source_qrels:
-        key = (source_qrel["query_id"], source_qrel["doc_id"], source_qrel["para_index"])
+        key = (
+            source_qrel["query_id"],
+            source_qrel["doc_id"],
+            source_qrel["para_index"],
+        )
         if key in REMOVALS:
             continue
-        para = _paragraph(documents, str(source_qrel["doc_id"]), int(source_qrel["para_index"]))
+        para = _paragraph(
+            documents, str(source_qrel["doc_id"]), int(source_qrel["para_index"])
+        )
         qrel = dict(source_qrel)
         qrel.update(
-            _qrel_meta(documents, str(source_qrel["doc_id"]), int(source_qrel["para_index"]))
+            _qrel_meta(
+                documents, str(source_qrel["doc_id"]), int(source_qrel["para_index"])
+            )
         )
         if key in QUOTE_EXTENSIONS:
             qrel["evidence_quote"] = para["text"]
@@ -637,7 +671,9 @@ def _write_dataset(
         query.update(QUERY_OVERRIDES.get(query_id, {}))
         query_qrels = qrels_by_query.get(query_id, [])
         query["expected_evidence"] = _expected_evidence(documents, query_qrels)
-        query["relevant_doc_ids"] = sorted({str(qrel["doc_id"]) for qrel in query_qrels})
+        query["relevant_doc_ids"] = sorted(
+            {str(qrel["doc_id"]) for qrel in query_qrels}
+        )
         query["status"] = REVIEW_STATUS
         query["review_method"] = REVIEW_METHOD
         query["reviewer_type"] = REVIEWER_TYPE
@@ -651,8 +687,12 @@ def _write_dataset(
     if len(new_queries) != 40:
         raise ValueError(f"v2-candidate 题数 {len(new_queries)}，预期 40")
 
-    type_counts = dict(sorted(Counter(str(query["type"]) for query in new_queries).items()))
-    split_counts = dict(sorted(Counter(str(query["split"]) for query in new_queries).items()))
+    type_counts = dict(
+        sorted(Counter(str(query["type"]) for query in new_queries).items())
+    )
+    split_counts = dict(
+        sorted(Counter(str(query["split"]) for query in new_queries).items())
+    )
     if type_counts != {
         "ambiguous": 1,
         "cross_semester": 12,
@@ -685,7 +725,9 @@ def _write_dataset(
             "query_count": len(new_queries),
             "type_counts": type_counts,
             "split_counts": split_counts,
-            "cross_semester_ratio": round(type_counts["cross_semester"] / len(new_queries), 3),
+            "cross_semester_ratio": round(
+                type_counts["cross_semester"] / len(new_queries), 3
+            ),
             "no_answer_ratio": round(type_counts["no_answer"] / len(new_queries), 3),
             "review_summary": {
                 "keep": decision_counts["keep"],
@@ -701,18 +743,28 @@ def _write_dataset(
                 "不得用于正式实验或对外报告正式指标。"
             ),
             "notes": [
-                "审核方式为 ai_assisted；reviewer_type=ai；human_verified=false；"
-                "未进行双人独立人工标注，不计算 Kappa。",
-                "全部 40 题和 71 条 qrel 已补齐 review_method、reviewer_type、human_verified、"
-                "reviewed_on；qrel 增加 necessary/page/section/课程/学期/版本元数据。",
-                "q012 由 cross_semester 改为 multi_hop；测试集仍为 q005/q010/q015/q020/q025/"
-                "q030/q035/q040，tune/test=32/8。",
+                (
+                    "审核方式为 ai_assisted；reviewer_type=ai；human_verified=false；"
+                    "未进行双人独立人工标注，不计算 Kappa。"
+                ),
+                (
+                    "全部 40 题和 71 条 qrel 已补齐 review_method、reviewer_type、human_verified、"
+                    "reviewed_on；qrel 增加 necessary/page/section/课程/学期/版本元数据。"
+                ),
+                (
+                    "q012 由 cross_semester 改为 multi_hop；测试集仍为 q005/q010/q015/q020/q025/"
+                    "q030/q035/q040，tune/test=32/8。"
+                ),
                 "q014 的 D06/D07 版本关系、q020 的类别口径、q035 的无答案口径仍待队长明确决定。",
                 "q007 D02 p15 与 q015 D08 p7 仅标为非必要证据，题干和答案要点未改。",
-                "expected_evidence 为原文段落级（含完整 quote）；chunk_id 仍为 null、"
-                "relevant_chunk_ids 仍为空数组。",
-                "D02/D03、D09/D10 为完全重复文件，未作为独立证据重复引用；D08 是"
-                "similar_not_version，不并入 D06/D07 版本比较。",
+                (
+                    "expected_evidence 为原文段落级（含完整 quote）；chunk_id 仍为 null、"
+                    "relevant_chunk_ids 仍为空数组。"
+                ),
+                (
+                    "D02/D03、D09/D10 为完全重复文件，未作为独立证据重复引用；D08 是"
+                    "similar_not_version，不并入 D06/D07 版本比较。"
+                ),
                 "候选数据集必须等待队长确认后才能正式冻结；本文件不构成人工审核通过记录。",
             ],
         }
@@ -802,7 +854,8 @@ def _write_dataset(
         encoding="utf-8",
     )
     (output_dir / "candidate_changes.json").write_text(
-        json.dumps(change_document, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        json.dumps(change_document, ensure_ascii=False, indent=2, sort_keys=True)
+        + "\n",
         encoding="utf-8",
     )
     audit_path.parent.mkdir(parents=True, exist_ok=True)

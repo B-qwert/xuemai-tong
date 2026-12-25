@@ -11,7 +11,7 @@ EVALUATION_ROOT = Path(__file__).resolve().parents[1]
 if str(EVALUATION_ROOT) not in sys.path:
     sys.path.insert(0, str(EVALUATION_ROOT))
 
-from xuemai_eval.inventory import build_inventory, save_inventory  # noqa: E402
+from xuemai_eval.inventory import build_inventory, save_inventory
 
 
 def main() -> int:
@@ -49,7 +49,9 @@ def main() -> int:
         reference_prefix=args.reference_prefix,
     )
     save_inventory(inventory, args.output)
-    print(json.dumps(inventory["summary"], ensure_ascii=False, indent=2, sort_keys=True))
+    print(
+        json.dumps(inventory["summary"], ensure_ascii=False, indent=2, sort_keys=True)
+    )
     return 0
 
 

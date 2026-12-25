@@ -19,7 +19,7 @@ EVALUATION_ROOT = Path(__file__).resolve().parents[1]
 if str(EVALUATION_ROOT) not in sys.path:
     sys.path.insert(0, str(EVALUATION_ROOT))
 
-from xuemai_eval.dataset import load_dataset, write_jsonl  # noqa: E402
+from xuemai_eval.dataset import load_dataset, write_jsonl
 
 # (query_id, doc_id, para_index) -> 删除；用于纠正无效片段或合并同段重复证据。
 REMOVALS: set[tuple[str, str, int]] = {
@@ -141,7 +141,9 @@ def _paragraph(doc: dict[str, Any], para_index: int) -> dict[str, Any]:
     return paragraph
 
 
-def _qrel(doc: dict[str, Any], query_id: str, para_index: int, grade: int) -> dict[str, Any]:
+def _qrel(
+    doc: dict[str, Any], query_id: str, para_index: int, grade: int
+) -> dict[str, Any]:
     paragraph = _paragraph(doc, para_index)
     return {
         "query_id": query_id,
@@ -155,7 +157,9 @@ def _qrel(doc: dict[str, Any], query_id: str, para_index: int, grade: int) -> di
     }
 
 
-def _expected_evidence(doc: dict[str, Any], para_index: int, grade: int) -> dict[str, Any]:
+def _expected_evidence(
+    doc: dict[str, Any], para_index: int, grade: int
+) -> dict[str, Any]:
     paragraph = _paragraph(doc, para_index)
     return {
         "doc_id": doc["file_id"],
@@ -170,12 +174,14 @@ def _expected_evidence(doc: dict[str, Any], para_index: int, grade: int) -> dict
     }
 
 
-def build_candidate(repo_root: Path, dataset_dir: Path, output_dir: Path) -> dict[str, Any]:
+def build_candidate(
+    repo_root: Path, dataset_dir: Path, output_dir: Path
+) -> dict[str, Any]:
     queries, qrels, meta = load_dataset(dataset_dir)
     inventory = json.loads(
-        (repo_root / "evaluation" / "reports" / "stage07-parser-inventory.json").read_text(
-            encoding="utf-8"
-        )
+        (
+            repo_root / "evaluation" / "reports" / "stage07-parser-inventory.json"
+        ).read_text(encoding="utf-8")
     )
     docs = {str(doc["file_id"]): doc for doc in inventory["documents"]}
 
@@ -230,7 +236,9 @@ def build_candidate(repo_root: Path, dataset_dir: Path, output_dir: Path) -> dic
                 {
                     "query_id": query_id,
                     **CHANGE_NOTES[query_id],
-                    "qrel_before": len([row for row in qrels if row["query_id"] == query_id]),
+                    "qrel_before": len(
+                        [row for row in qrels if row["query_id"] == query_id]
+                    ),
                     "qrel_after": len(rows),
                 }
             )

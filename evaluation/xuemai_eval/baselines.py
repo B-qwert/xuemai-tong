@@ -69,7 +69,9 @@ def fixed_chunks_from_document(
                         logical_doc_id=logical_doc_id,
                         page_start=min(pages) if pages else None,
                         page_end=max(pages) if pages else None,
-                        para_start=min(paragraph_indices) if paragraph_indices else None,
+                        para_start=min(paragraph_indices)
+                        if paragraph_indices
+                        else None,
                         para_end=max(paragraph_indices) if paragraph_indices else None,
                         char_offset_start=start,
                         char_offset_end=end,
@@ -98,9 +100,15 @@ def rrf_fuse(
 
     ``rrf_k`` 合法范围 [1, 1000]；非法参数返回空列表（与生产 RRF 的降级语义一致）。
     """
-    if not isinstance(rrf_k, int) or isinstance(rrf_k, bool) or not (1 <= rrf_k <= 1000):
+    if (
+        not isinstance(rrf_k, int)
+        or isinstance(rrf_k, bool)
+        or not (1 <= rrf_k <= 1000)
+    ):
         return []
-    if top_k is not None and (not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0):
+    if top_k is not None and (
+        not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0
+    ):
         return []
     scores: dict[str, float] = {}
     sources: dict[str, dict[str, int]] = {}

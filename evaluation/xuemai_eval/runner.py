@@ -102,7 +102,9 @@ def _markdown_summary(summary: EvaluationSummary) -> str:
     lines: list[str] = []
     lines.append(f"# 检索评估结果（K={summary.k}）")
     lines.append("")
-    lines.append("> 本表只表示所提供检索结果的指标。若 provenance 不是 `real_retrieval`，")
+    lines.append(
+        "> 本表只表示所提供检索结果的指标。若 provenance 不是 `real_retrieval`，"
+    )
     lines.append("> 不得写成真实检索实验结果。无答案题不进入排名指标分母。")
     lines.append("")
 
@@ -130,10 +132,15 @@ def _markdown_summary(summary: EvaluationSummary) -> str:
 
     groups: list[tuple[str, dict[str, Any]]] = [("overall", summary.overall)]
     groups.extend(
-        (f"type:{query_type}", aggregate) for query_type, aggregate in summary.by_type.items()
+        (f"type:{query_type}", aggregate)
+        for query_type, aggregate in summary.by_type.items()
     )
-    groups.extend((f"split:{split}", aggregate) for split, aggregate in summary.by_split.items())
-    groups = [(name, aggregate) for name, aggregate in groups if aggregate["query_count"]]
+    groups.extend(
+        (f"split:{split}", aggregate) for split, aggregate in summary.by_split.items()
+    )
+    groups = [
+        (name, aggregate) for name, aggregate in groups if aggregate["query_count"]
+    ]
     group_rows("## 执行状态（分母为计划查询数）", groups)
 
     lines.append("## 主排名指标（仅成功执行且有有效 qrels）")
@@ -143,7 +150,9 @@ def _markdown_summary(summary: EvaluationSummary) -> str:
         "Recall@K(chunk) | Precision@K(doc) | Precision@K(chunk) | MRR@K(doc) | "
         "MRR@K(chunk) | nDCG@K(doc) | nDCG@K(chunk) |"
     )
-    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    lines.append(
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+    )
     for name, aggregate in groups:
         counts = aggregate["ranking_metric_counts"]["hit"]
         values = [
@@ -199,8 +208,14 @@ def _markdown_summary(summary: EvaluationSummary) -> str:
     overall = summary.overall
     extra_rows = [
         ("必要证据覆盖率", _fmt(overall.get("necessary_recall"))),
-        ("跨学期：全部必要学期覆盖比例", _fmt(overall.get("cross_semester_all_required_rate"))),
-        ("跨学期：平均学期覆盖率", _fmt(overall.get("cross_semester_mean_semester_coverage"))),
+        (
+            "跨学期：全部必要学期覆盖比例",
+            _fmt(overall.get("cross_semester_all_required_rate")),
+        ),
+        (
+            "跨学期：平均学期覆盖率",
+            _fmt(overall.get("cross_semester_mean_semester_coverage")),
+        ),
         ("引用合法率（不等于事实正确率）", _fmt(overall.get("citation_legal_rate"))),
         ("引用数", overall.get("citation_count", 0)),
         (
@@ -208,8 +223,14 @@ def _markdown_summary(summary: EvaluationSummary) -> str:
             _fmt(overall.get("no_answer_refusal_signal_rate")),
         ),
         ("无答案拒答信号样本数", overall.get("no_answer_refusal_signal_count", 0)),
-        ("无答案题被回答数量（信号）", overall.get("no_answer_answered_on_unanswerable_count", 0)),
-        ("无答案正确拒答率（仅真实人工审核）", _fmt(overall.get("no_answer_correct_refusal_rate"))),
+        (
+            "无答案题被回答数量（信号）",
+            overall.get("no_answer_answered_on_unanswerable_count", 0),
+        ),
+        (
+            "无答案正确拒答率（仅真实人工审核）",
+            _fmt(overall.get("no_answer_correct_refusal_rate")),
+        ),
         ("无答案人工审核样本数", overall.get("no_answer_human_reviewed_count", 0)),
         (
             "无答案人工审核覆盖率（/成功执行无答案题）",
@@ -316,7 +337,11 @@ def run_retrieval_evaluation(
     dataset_validation = validate_dataset(queries, qrels, docs=docs)
     if results is None:
         results = [
-            {"query_id": str(query["id"]), "status": "not_executed", "error": "未提供检索结果"}
+            {
+                "query_id": str(query["id"]),
+                "status": "not_executed",
+                "error": "未提供检索结果",
+            }
             for query in queries
         ]
         if provenance != "not_executed":
@@ -326,7 +351,9 @@ def run_retrieval_evaluation(
     extras = sorted(set(result_ids) - known_ids)
     if extras:
         raise ValueError(f"结果包含未知 query_id: {extras}")
-    duplicates = sorted({query_id for query_id in result_ids if result_ids.count(query_id) > 1})
+    duplicates = sorted(
+        {query_id for query_id in result_ids if result_ids.count(query_id) > 1}
+    )
     if duplicates:
         raise ValueError(f"结果包含重复 query_id: {duplicates}")
     for result in results:
@@ -345,7 +372,9 @@ def run_retrieval_evaluation(
     run_info = {
         "schema_version": "stage07-run-record-v2",
         "generated_at_utc": datetime.now(UTC).isoformat(),
-        "run_status": "not_executed" if provenance == "not_executed" else "results_provided",
+        "run_status": "not_executed"
+        if provenance == "not_executed"
+        else "results_provided",
         "provenance": provenance,
         "note": (
             "本文件未执行真实检索调用；结果来自外部提供。"
@@ -354,7 +383,9 @@ def run_retrieval_evaluation(
         ),
         "k": k,
         "dataset_dir": str(root),
-        "dataset_version": meta.get("version") or meta.get("dataset_version") or meta.get("status"),
+        "dataset_version": meta.get("version")
+        or meta.get("dataset_version")
+        or meta.get("status"),
         "dataset_meta": meta,
         "dataset_validation": dataset_validation.to_dict(),
         "results_source": results_source,
@@ -373,7 +404,8 @@ def run_retrieval_evaluation(
         target = Path(output_json)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(
-            json.dumps(run_info, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8"
+            json.dumps(run_info, ensure_ascii=False, indent=2, sort_keys=True),
+            encoding="utf-8",
         )
     if output_csv:
         target = Path(output_csv)
