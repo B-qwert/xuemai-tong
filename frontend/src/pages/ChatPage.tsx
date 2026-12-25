@@ -1,6 +1,6 @@
 /** 智能问答工作台：消息、SSE 状态、引用抽屉、执行轨迹、检索范围与隐私首次提示。 */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Modal, Result, Select } from 'antd';
 import {
   ArrowRight,
@@ -17,16 +17,20 @@ import { listCourses } from '@/api/courses';
 import { listSemesters } from '@/api/semesters';
 import { AgentTracePanel } from '@/components/chat/AgentTracePanel';
 import { ChatInput } from '@/components/chat/ChatInput';
+import { HistoryScopeControl } from '@/components/chat/HistoryScopeControl';
 import { MessageList } from '@/components/chat/MessageList';
 import { CitationDrawer } from '@/components/citations/CitationDrawer';
 import { PrivacyNotice } from '@/components/common/PrivacyNotice';
 import { ErrorState, LoadingState } from '@/components/common/StateViews';
 import { ChatLayout } from '@/layouts/ChatLayout';
+import { useHistoryScope } from '@/hooks/useHistoryScope';
 import { useAppStore } from '@/stores/appStore';
 import { useChatStore } from '@/stores/chatStore';
 import type { ChatFilters, CitationSummary } from '@/types/chat';
+import type { RequestedHistoryScope } from '@/types/history';
 import type { Course, DocType, Semester } from '@/types/library';
 import { streamErrorTitle } from '@/utils/chatTrust';
+import { isHistoryScopeRejection } from '@/utils/historyScope';
 import { DOC_TYPE_LABEL } from '@/utils/labels';
 
 import styles from './ChatPage.module.css';
@@ -45,6 +49,7 @@ export function ChatPage(): React.ReactElement {
   const acknowledgePrivacy = useAppStore((state) => state.acknowledgePrivacy);
   const {
     activeSessionId,
+    conversationEpoch,
     messages,
     messagesLoading,
     messagesError,
@@ -56,6 +61,9 @@ export function ChatPage(): React.ReactElement {
     retrievalInfo,
     degradedReason,
     streamError,
+    historyScopeNotice,
+    retryBlockedNotice,
+    lastRequestScopeKnown,
     trace,
     traceLoading,
     traceError,
@@ -78,6 +86,7 @@ export function ChatPage(): React.ReactElement {
   const [scopeError, setScopeError] = useState<ApiError | null>(null);
   const [scopeReloadKey, setScopeReloadKey] = useState(0);
   const [traceOpenSignal, setTraceOpenSignal] = useState(0);
+  const sendLockRef = useRef(false);
 
   // 路由参数决定当前会话；新建会话刚发起流式回答时不要重新 GET 覆盖流式状态。
   useEffect(() => {
@@ -97,16 +106,6 @@ export function ChatPage(): React.ReactElement {
       navigate(`/chat/${activeSessionId}`, { replace: true });
     }
   }, [sessionId, activeSessionId, navigate]);
-
-  useEffect(() => {
-    if (!useChatStore.getState().streaming) {
-      setScopeSemesterId(null);
-      setScopeCourseId(null);
-      setScopeDocTypes([]);
-    }
-    setSelectedCitation(null);
-    setTraceOpenSignal(0);
-  }, [sessionId]);
 
   // 离开问答页面时停止本地流式接收并释放读取器。
   useEffect(
@@ -155,10 +154,51 @@ export function ChatPage(): React.ReactElement {
     return next;
   }, [scopeSemesterId, scopeCourseId, scopeDocTypes]);
 
+  const historyScope = useHistoryScope(filters);
+  const resetHistoryScope = historyScope.reset;
+  const historyScopeRef = useRef(historyScope);
+  historyScopeRef.current = historyScope;
+
+  // conversationEpoch 只在真正切换/新建会话时递增；新会话刚发送时 URL 同步不触发重置。
+  useEffect(() => {
+    setScopeSemesterId(null);
+    setScopeCourseId(null);
+    setScopeDocTypes([]);
+    setSelectedCitation(null);
+    setTraceOpenSignal(0);
+    resetHistoryScope();
+  }, [conversationEpoch, resetHistoryScope]);
+
+  // 后端拒绝版本/范围后只刷新候选并撤销失效选项，不重试、不改用 current-only。
+  useEffect(() => {
+    if (
+      !streamError ||
+      !historyScopeRef.current.enabled ||
+      !isHistoryScopeRejection(streamError.code, streamError.error?.details)
+    ) {
+      return;
+    }
+    void historyScopeRef.current.refresh();
+  }, [streamError]);
+
   const handleSend = (question: string): void => {
-    if (streaming) return;
-    setDraft('');
-    void sendMessage(question, filters);
+    if (streaming || historyScope.validating || sendLockRef.current) return;
+    sendLockRef.current = true;
+    void (async () => {
+      try {
+        let explicitHistory: RequestedHistoryScope | undefined;
+        if (historyScope.enabled) {
+          const validation = await historyScope.validateForSubmit();
+          if (!validation.scope) return;
+          explicitHistory = validation.scope;
+        }
+        if (useChatStore.getState().streaming) return;
+        setDraft('');
+        void sendMessage(question, filters, { history: explicitHistory });
+      } finally {
+        sendLockRef.current = false;
+      }
+    })();
   };
 
   const startNewChat = (): void => {
@@ -168,12 +208,35 @@ export function ChatPage(): React.ReactElement {
 
   const handleSemesterChange = (value?: string): void => {
     const next = value ?? null;
+    if (historyScope.enabled || historyScope.selectedIds.length > 0) {
+      historyScope.reset('检索学期范围已变化，已关闭历史版本范围并清空版本选择。');
+    }
     setScopeSemesterId(next);
     if (scopeCourseId) {
       const selected = scopeCourses.find((course) => course.id === scopeCourseId);
       if (next && selected && selected.semester_id !== next) setScopeCourseId(null);
     }
   };
+
+  const handleCourseChange = (value?: string): void => {
+    if (historyScope.enabled || historyScope.selectedIds.length > 0) {
+      historyScope.reset('检索课程范围已变化，已关闭历史版本范围并清空版本选择。');
+    }
+    setScopeCourseId(value ?? null);
+  };
+
+  const handleDocTypesChange = (values: DocType[]): void => {
+    if (
+      (historyScope.enabled || historyScope.selectedIds.length > 0) &&
+      (values.length !== scopeDocTypes.length ||
+        values.some((value) => !scopeDocTypes.includes(value)))
+    ) {
+      historyScope.reset('检索资料类型范围已变化，已关闭历史版本范围并清空版本选择。');
+    }
+    setScopeDocTypes(values);
+  };
+
+  const scopeLocked = streaming || messagesLoading || historyScope.validating;
 
   const renderContent = (): React.ReactElement => {
     if (sessionNotFound) {
@@ -281,7 +344,7 @@ export function ChatPage(): React.ReactElement {
                   setTraceOpenSignal((value) => value + 1);
                 }
           }
-          onRetry={() => void retryLast()}
+          onRetry={lastRequestScopeKnown ? () => void retryLast() : undefined}
           retryDisabled={streaming}
           retryLabel={stopped ? '重新生成' : '重试'}
         />
@@ -304,6 +367,17 @@ export function ChatPage(): React.ReactElement {
   };
 
   const showScopeBar = !sessionNotFound;
+  const inputHint = historyScope.blockedByEmptySelection
+    ? '历史版本范围尚未选择版本：已阻止发送；请选择至少一个版本，或关闭历史模式恢复默认仅当前版本。'
+    : historyScope.blockedByUnavailableCatalog
+      ? '版本列表刷新失败，无法核验所选版本；请打开版本范围重试，当前不会发送历史请求。'
+      : historyScope.validating
+        ? '正在从资料与版本接口核验所选版本；核验完成前不会发送历史请求。'
+        : historyScope.enabled
+          ? `将显式请求 ${historyScope.selectedIds.length} 个版本；后端仍负责最终权限与范围校验，失败时不会自动改用当前版本。`
+          : mode === 'mock'
+            ? 'Mock 固定剧本回放：回答与输入无实时对应关系，仅用于交互演示。'
+            : undefined;
 
   return (
     <>
@@ -324,6 +398,7 @@ export function ChatPage(): React.ReactElement {
                 optionFilterProp="label"
                 value={scopeSemesterId ?? undefined}
                 loading={scopeLoading}
+                disabled={scopeLocked}
                 onChange={handleSemesterChange}
                 options={scopeSemesters.map((semester) => ({
                   value: semester.id,
@@ -339,8 +414,8 @@ export function ChatPage(): React.ReactElement {
                 optionFilterProp="label"
                 value={scopeCourseId ?? undefined}
                 loading={scopeLoading}
-                disabled={scopeCourses.length === 0}
-                onChange={(value) => setScopeCourseId(value ?? null)}
+                disabled={scopeCourses.length === 0 || scopeLocked}
+                onChange={handleCourseChange}
                 options={scopedCourses.map((course) => ({
                   value: course.id,
                   label: course.semester_name
@@ -357,7 +432,8 @@ export function ChatPage(): React.ReactElement {
                 placeholder="全部资料类型"
                 optionFilterProp="label"
                 value={scopeDocTypes}
-                onChange={(values) => setScopeDocTypes(values)}
+                disabled={scopeLocked}
+                onChange={handleDocTypesChange}
                 options={(Object.keys(DOC_TYPE_LABEL) as DocType[]).map((type) => ({
                   value: type,
                   label: DOC_TYPE_LABEL[type],
@@ -368,6 +444,10 @@ export function ChatPage(): React.ReactElement {
                   ? '后续提问只检索所选范围；范围随请求发送给后端。'
                   : '未限定范围时检索全部可用资料。'}
               </span>
+              <HistoryScopeControl
+                controller={historyScope}
+                disabled={streaming || messagesLoading}
+              />
             </div>
           )}
           {scopeError && showScopeBar && (
@@ -395,12 +475,27 @@ export function ChatPage(): React.ReactElement {
                   message="已停止生成"
                   description="已保留已接收到的内容。停止操作只终止本地接收，不代表后端已停止生成或撤销已保存的消息。"
                   action={
-                    <Button
-                      size="small"
-                      icon={<RotateCcw size={13} aria-hidden="true" />}
-                      onClick={() => void retryLast()}
-                    >
-                      重新生成
+                    lastRequestScopeKnown ? (
+                      <Button
+                        size="small"
+                        icon={<RotateCcw size={13} aria-hidden="true" />}
+                        onClick={() => void retryLast()}
+                      >
+                        重新生成
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              )}
+              {retryBlockedNotice && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="无法按原范围自动重试"
+                  description={retryBlockedNotice}
+                  action={
+                    <Button size="small" onClick={historyScope.openPicker}>
+                      重新选择范围
                     </Button>
                   }
                 />
@@ -411,6 +506,14 @@ export function ChatPage(): React.ReactElement {
                   showIcon
                   message="回答已安全降级"
                   description={degradedReason}
+                />
+              )}
+              {!stopped && historyScopeNotice && historyScopeNotice !== degradedReason && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="终态执行范围未确认或与请求不一致"
+                  description={historyScopeNotice}
                 />
               )}
               {!stopped && !degradedReason && streamError && (
@@ -426,7 +529,7 @@ export function ChatPage(): React.ReactElement {
                       : ''
                   }`}
                   action={
-                    !streaming ? (
+                    !streaming && lastRequestScopeKnown ? (
                       <Button
                         size="small"
                         icon={<RotateCcw size={13} aria-hidden="true" />}
@@ -456,12 +559,11 @@ export function ChatPage(): React.ReactElement {
               onSend={handleSend}
               onStop={stopStreaming}
               streaming={streaming}
-              disabled={messagesLoading}
-              hint={
-                mode === 'mock'
-                  ? 'Mock 固定剧本回放：回答与输入无实时对应关系，仅用于交互演示。'
-                  : undefined
+              disabled={messagesLoading || historyScope.validating}
+              sendDisabled={
+                historyScope.blockedByEmptySelection || historyScope.blockedByUnavailableCatalog
               }
+              hint={inputHint}
             />
           )}
         </div>

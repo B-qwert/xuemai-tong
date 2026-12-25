@@ -2,7 +2,8 @@
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { TypedSseEvent } from '@/types/chat';
+import type { ChatFilters, ChatRequest, TypedSseEvent } from '@/types/chat';
+import type { HistoryScope, RequestedHistoryScope } from '@/types/history';
 
 const streamMock = vi.hoisted(() => vi.fn());
 
@@ -68,20 +69,59 @@ function deltaEvent(delta: string): TypedSseEvent {
   return { event: 'answer_delta', data: { delta } };
 }
 
+function startEventWithScope(scope: HistoryScope, runId = 'run_new'): TypedSseEvent {
+  return {
+    event: 'agent_start',
+    data: {
+      run_id: runId,
+      session_id: 'ses_new',
+      user_message_id: 'msg_user_new',
+      degraded_mode: false,
+      scope,
+    },
+  };
+}
+
+function retrievalEvent(
+  scope: HistoryScope,
+  retrievedVersionIds: string[] | null | undefined,
+): TypedSseEvent {
+  return {
+    event: 'retrieval_result',
+    data: {
+      total: 1,
+      top_k: 10,
+      filters: {},
+      scope,
+      ...(retrievedVersionIds !== undefined ? { retrieved_version_ids: retrievedVersionIds } : {}),
+    },
+  };
+}
+
 /** 模拟一个等待手动推送事件的可取消流。 */
-async function startPendingStream(question = '梯度下降的本质是什么？'): Promise<{
+async function startPendingStream(
+  question = '梯度下降的本质是什么？',
+  options?: {
+    appendUser?: boolean;
+    history?: RequestedHistoryScope | null;
+    filters?: ChatFilters;
+  },
+): Promise<{
   sendPromise: Promise<void>;
   onEvent: (event: TypedSseEvent) => void;
   finish: (event?: TypedSseEvent) => void;
+  capturedRequest: () => ChatRequest | null;
 }> {
   const pending = deferred();
   let capturedOnEvent: ((event: TypedSseEvent) => void) | null = null;
+  let capturedRequest: ChatRequest | null = null;
   streamMock.mockImplementationOnce(
     (
-      _request: unknown,
+      request: ChatRequest,
       onEvent: (event: TypedSseEvent) => void,
       signal?: AbortSignal,
     ): Promise<void> => {
+      capturedRequest = request;
       capturedOnEvent = onEvent;
       signal?.addEventListener(
         'abort',
@@ -91,7 +131,7 @@ async function startPendingStream(question = '梯度下降的本质是什么？'
       return pending.promise;
     },
   );
-  const sendPromise = useChatStore.getState().sendMessage(question);
+  const sendPromise = useChatStore.getState().sendMessage(question, options?.filters, options);
   await vi.waitFor(() => expect(streamMock).toHaveBeenCalledTimes(1));
   await vi.waitFor(() => expect(useChatStore.getState().activeAssistantId).not.toBeNull());
   return {
@@ -101,6 +141,7 @@ async function startPendingStream(question = '梯度下降的本质是什么？'
       capturedOnEvent?.(event);
       pending.resolve();
     },
+    capturedRequest: () => capturedRequest,
   };
 }
 
@@ -459,5 +500,586 @@ describe('chatStore 阶段七请求生命周期', () => {
     expect(state.messages.at(-1)?.content).toBe('只引用后端给出的 [2] 与 [5]。');
     expect(state.messages.at(-1)?.citations?.map((item) => item.citation_index)).toEqual([2, 5]);
     expect(state.citations.map((item) => item.citation_index)).toEqual([2, 5]);
+  });
+});
+
+function fixtureHistoryScope(versionIds: string[]): RequestedHistoryScope {
+  return {
+    include_history: true,
+    version_ids: versionIds,
+    versions: versionIds.map((versionId, index) => ({
+      version_id: versionId,
+      document_id: 'doc_fixture',
+      document_title: '测试资料',
+      course_name: '数据结构',
+      semester_name: '2026-2027学年第一学期',
+      version_no: index + 1,
+      file_name: `测试资料-v${index + 1}.pdf`,
+      file_ext: 'pdf',
+      created_at: '2026-12-24T08:00:00Z',
+      ready_at: '2026-12-24T08:05:00Z',
+    })),
+  };
+}
+
+describe('chatStore 阶段八第二轮最终 scope 与恢复', () => {
+  const V1 = 'ver_01HQ0000000000000000001';
+  const V2 = 'ver_01HQ0000000000000000002';
+  const STRUCTURE_DOC_ID = 'doc_01HQ0000000000000000001';
+  const STRUCTURE_COURSE_ID = 'crs_01HQ0000000000000000001';
+  const DEFAULT_SCOPE: HistoryScope = { include_history: false, version_ids: [] };
+
+  it('默认请求不带历史字段；显式请求发送去重后的实际选择，终态 scope/命中/最终引用分别保存', async () => {
+    let stream = await startPendingStream('普通问题', { filters: { doc_types: ['note'] } });
+    const plainRequest = stream.capturedRequest();
+    expect(plainRequest).not.toBeNull();
+    expect(plainRequest && 'include_history' in plainRequest).toBe(false);
+    expect(plainRequest && 'version_ids' in plainRequest).toBe(false);
+    stream.onEvent(startEventWithScope(DEFAULT_SCOPE, 'run_plain'));
+    stream.onEvent(deltaEvent('普通回答'));
+    stream.finish(doneEvent({ run_id: 'run_plain', scope: DEFAULT_SCOPE }));
+    await stream.sendPromise;
+    let state = useChatStore.getState();
+    expect(state.messages.at(-1)).toMatchObject({
+      status: 'completed',
+      run_scope: {
+        requested_scope: DEFAULT_SCOPE,
+        requested_filters: { semester_ids: [], course_ids: [], doc_types: ['note'] },
+        scope: DEFAULT_SCOPE,
+        retrieved_version_ids: [],
+        state: 'loaded',
+        source: 'sse',
+        warning: null,
+      },
+    });
+    expect(state.confirmedHistoryScope).toEqual(DEFAULT_SCOPE);
+    expect(state.historyScopeNotice).toBeNull();
+    expect(state.lastFilters).toEqual({
+      semester_ids: [],
+      course_ids: [],
+      doc_types: ['note'],
+    });
+
+    streamMock.mockReset();
+    const requested = fixtureHistoryScope([V1, V2]);
+    requested.version_ids = [V1, V2, V1];
+    stream = await startPendingStream('比较这两个版本', {
+      history: requested,
+      filters: { course_ids: [STRUCTURE_COURSE_ID], doc_types: ['slide'] },
+    });
+    expect(stream.capturedRequest()).toMatchObject({
+      question: '比较这两个版本',
+      include_history: true,
+      version_ids: [V1, V2],
+      course_ids: [STRUCTURE_COURSE_ID],
+      doc_types: ['slide'],
+      semester_ids: null,
+    });
+    expect(useChatStore.getState().lastHistoryScope).toEqual({
+      include_history: true,
+      version_ids: [V1, V2],
+    });
+
+    const scope: HistoryScope = { include_history: true, version_ids: [V1, V2] };
+    stream.onEvent(startEventWithScope(scope, 'run_history'));
+    expect(useChatStore.getState().confirmedHistoryScope).toBeNull();
+    stream.onEvent(retrievalEvent(scope, [V1, V2]));
+    stream.onEvent({
+      event: 'citation',
+      data: {
+        citation_index: 1,
+        citation_id: 'cit_fixture_v1',
+        document_title: '测试资料',
+        document_id: STRUCTURE_DOC_ID,
+        version_id: V1,
+        is_current: false,
+        is_valid: true,
+        file_available: false,
+        semantic_support: 'not_checked',
+      },
+    });
+    stream.onEvent(deltaEvent('只命中并引用了 v1。'));
+    stream.finish(doneEvent({ run_id: 'run_history', scope }));
+    await stream.sendPromise;
+    state = useChatStore.getState();
+    expect(state.messages.at(-1)).toMatchObject({
+      status: 'completed',
+      run_scope: {
+        requested_scope: { include_history: true, version_ids: [V1, V2] },
+        requested_filters: {
+          semester_ids: [],
+          course_ids: [STRUCTURE_COURSE_ID],
+          doc_types: ['slide'],
+        },
+        scope,
+        retrieved_version_ids: [V1, V2],
+        state: 'loaded',
+        source: 'sse',
+        warning: null,
+      },
+    });
+    expect(state.messages.at(-1)?.run_scope?.requested_scope?.versions).toHaveLength(2);
+    expect(state.messages.at(-1)?.citations?.map((item) => item.version_id)).toEqual([V1]);
+    expect(state.confirmedHistoryScope).toEqual(scope);
+    expect(state.retrievedVersionIds).toEqual([V1, V2]);
+    expect(state.historyScopeNotice).toBeNull();
+    expect(streamMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('显式空/非法历史范围在 store 即拒绝；关闭历史且 version_ids=[] 正常发送 current-only', async () => {
+    await useChatStore.getState().sendMessage('空历史列表', undefined, {
+      history: { include_history: true, version_ids: [], versions: [] },
+    });
+    expect(streamMock).not.toHaveBeenCalled();
+    expect(useChatStore.getState().streamError?.code).toBe('CLIENT_HISTORY_SCOPE_INVALID');
+    expect(useChatStore.getState().streamError?.message).toContain('至少一个有效');
+    expect(useChatStore.getState().messages).toEqual([]);
+
+    await useChatStore.getState().sendMessage('错误携带版本', undefined, {
+      history: { include_history: false, version_ids: [V1], versions: [] },
+    });
+    expect(streamMock).not.toHaveBeenCalled();
+    expect(useChatStore.getState().streamError?.message).toContain('历史模式已关闭');
+    expect(useChatStore.getState().messages).toEqual([]);
+
+    const stream = await startPendingStream('关闭且空数组', {
+      history: { include_history: false, version_ids: [], versions: [] },
+    });
+    const request = stream.capturedRequest();
+    expect(request && 'include_history' in request).toBe(false);
+    expect(request && 'version_ids' in request).toBe(false);
+    stream.onEvent(startEventWithScope(DEFAULT_SCOPE, 'run_disabled_empty'));
+    stream.onEvent(deltaEvent('关闭历史后的普通回答。'));
+    stream.finish(doneEvent({ run_id: 'run_disabled_empty', scope: DEFAULT_SCOPE }));
+    await stream.sendPromise;
+    expect(useChatStore.getState().messages.at(-1)?.status).toBe('completed');
+  });
+
+  it('显式历史只有启动 scope 不能代替终态确认；current-only 旧响应缺 scope 仍未知但不强制降级', async () => {
+    const intended: HistoryScope = { include_history: true, version_ids: [V1] };
+    const requested = fixtureHistoryScope([V1]);
+    let stream = await startPendingStream('历史请求没有 done.scope', { history: requested });
+    stream.onEvent(startEventWithScope(intended, 'run_no_final'));
+    stream.onEvent(deltaEvent('正文仍可阅读，但不能视为历史范围的结果。'));
+    stream.finish(doneEvent({ run_id: 'run_no_final' }));
+    await stream.sendPromise;
+    let state = useChatStore.getState();
+    expect(state.messages.at(-1)?.status).toBe('degraded');
+    expect(state.messages.at(-1)?.content).toContain('正文仍可阅读');
+    expect(state.messages.at(-1)?.run_scope).toMatchObject({
+      scope: null,
+      startup_scope: intended,
+      retrieved_version_ids: null,
+      source: 'sse',
+    });
+    expect(state.messages.at(-1)?.run_scope?.warning).toContain('终态 done.scope');
+    expect(state.historyScopeNotice).toContain('终态 done.scope');
+    expect(state.confirmedHistoryScope).toBeNull();
+    expect(streamMock).toHaveBeenCalledTimes(1);
+    expect(stream.capturedRequest()).toMatchObject({
+      include_history: true,
+      version_ids: [V1],
+    });
+
+    streamMock.mockReset();
+    stream = await startPendingStream('默认旧服务无 scope');
+    stream.onEvent(startEvent('run_old_plain'));
+    stream.onEvent(deltaEvent('旧服务普通回答。'));
+    stream.finish(doneEvent({ run_id: 'run_old_plain' }));
+    await stream.sendPromise;
+    state = useChatStore.getState();
+    expect(state.messages.at(-1)).toMatchObject({
+      status: 'completed',
+      run_scope: {
+        requested_scope: DEFAULT_SCOPE,
+        scope: null,
+        retrieved_version_ids: null,
+        warning: null,
+      },
+    });
+    expect(state.confirmedHistoryScope).toBeNull();
+    expect(state.historyScopeNotice).toBeNull();
+  });
+
+  it('done scope 与请求不一致、start/done 冲突或检索事件 scope 冲突时授权异常并安全降级', async () => {
+    const requested = fixtureHistoryScope([V1, V2]);
+    const requestedScope: HistoryScope = { include_history: true, version_ids: [V1, V2] };
+    let stream = await startPendingStream('done 范围不一致', { history: requested });
+    stream.onEvent(startEventWithScope(requestedScope, 'run_mismatch'));
+    stream.onEvent(deltaEvent('后端返回了范围不同的结果。'));
+    stream.finish(
+      doneEvent({
+        run_id: 'run_mismatch',
+        scope: { include_history: true, version_ids: [V1] },
+      }),
+    );
+    await stream.sendPromise;
+    let state = useChatStore.getState();
+    expect(state.messages.at(-1)).toMatchObject({ status: 'degraded' });
+    expect(state.messages.at(-1)?.run_scope?.requested_scope).toMatchObject({
+      version_ids: [V1, V2],
+    });
+    expect(state.messages.at(-1)?.run_scope?.scope).toEqual({
+      include_history: true,
+      version_ids: [V1],
+    });
+    expect(state.messages.at(-1)?.run_scope?.warning).toContain('不一致');
+    expect(state.historyScopeNotice).toContain('不一致');
+    expect(state.confirmedHistoryScope).toEqual({ include_history: true, version_ids: [V1] });
+    expect(streamMock).toHaveBeenCalledTimes(1);
+
+    streamMock.mockReset();
+    stream = await startPendingStream('启动与终态不同', { history: requested });
+    stream.onEvent(
+      startEventWithScope({ include_history: true, version_ids: [V1] }, 'run_start_conflict'),
+    );
+    stream.onEvent(deltaEvent('启动与终态范围不同。'));
+    stream.finish(doneEvent({ run_id: 'run_start_conflict', scope: requestedScope }));
+    await stream.sendPromise;
+    state = useChatStore.getState();
+    expect(state.messages.at(-1)?.status).toBe('degraded');
+    expect(state.messages.at(-1)?.run_scope?.warning).toContain('agent_start.scope');
+    expect(state.messages.at(-1)?.run_scope?.scope).toEqual(requestedScope);
+
+    streamMock.mockReset();
+    stream = await startPendingStream('检索事件范围不同', { history: requested });
+    stream.onEvent(startEventWithScope(requestedScope, 'run_retrieval_conflict'));
+    stream.onEvent(retrievalEvent({ include_history: true, version_ids: [V1] }, [V1]));
+    stream.onEvent(deltaEvent('检索事件与终态范围不一致。'));
+    stream.finish(doneEvent({ run_id: 'run_retrieval_conflict', scope: requestedScope }));
+    await stream.sendPromise;
+    state = useChatStore.getState();
+    expect(state.messages.at(-1)?.status).toBe('degraded');
+    expect(state.messages.at(-1)?.run_scope?.warning).toContain('retrieval_result.scope');
+  });
+
+  it('done.scope 存在不代表成功：degraded/failed 终态独立按 done.status 处理', async () => {
+    const requested = fixtureHistoryScope([V1]);
+    const scope: HistoryScope = { include_history: true, version_ids: [V1] };
+    let stream = await startPendingStream('已确认范围但安全降级', { history: requested });
+    stream.onEvent(startEventWithScope(scope, 'run_degraded'));
+    stream.onEvent(deltaEvent('安全降级但范围已确认。'));
+    stream.finish(
+      doneEvent({
+        run_id: 'run_degraded',
+        status: 'degraded',
+        degraded: true,
+        degraded_reason: 'fallback_uncited_answer',
+        scope,
+      }),
+    );
+    await stream.sendPromise;
+    let state = useChatStore.getState();
+    expect(state.messages.at(-1)).toMatchObject({
+      status: 'degraded',
+      run_scope: { scope, warning: null },
+    });
+    expect(state.confirmedHistoryScope).toEqual(scope);
+    expect(state.historyScopeNotice).toBeNull();
+
+    streamMock.mockReset();
+    stream = await startPendingStream('有 scope 但失败', { history: requested });
+    stream.onEvent(startEventWithScope(scope, 'run_failed'));
+    stream.onEvent(deltaEvent('失败终态下不能显示成功。'));
+    stream.finish(doneEvent({ run_id: 'run_failed', status: 'failed', scope }));
+    await stream.sendPromise;
+    state = useChatStore.getState();
+    expect(state.messages.at(-1)?.status).toBe('failed');
+    expect(state.messages.at(-1)?.run_scope?.scope).toEqual(scope);
+    expect(state.streamStatus).toBe('error');
+  });
+
+  it('多次检索累计 distinct 实际命中版本；缺 retrieved_version_ids 为未知而非 0', async () => {
+    const requested = fixtureHistoryScope([V1, V2]);
+    const scope: HistoryScope = { include_history: true, version_ids: [V1, V2] };
+    let stream = await startPendingStream('多工具命中聚合', { history: requested });
+    stream.onEvent(startEventWithScope(scope, 'run_hit_union'));
+    stream.onEvent(retrievalEvent(scope, [V1]));
+    stream.onEvent(retrievalEvent(scope, [V2, V1]));
+    expect(useChatStore.getState().retrievedVersionIds).toEqual([V1, V2]);
+    stream.onEvent(deltaEvent('多次工具结果。'));
+    stream.finish(doneEvent({ run_id: 'run_hit_union', scope }));
+    await stream.sendPromise;
+    expect(useChatStore.getState().messages.at(-1)?.run_scope?.retrieved_version_ids).toEqual([
+      V1,
+      V2,
+    ]);
+
+    streamMock.mockReset();
+    stream = await startPendingStream('命中字段缺失', { history: requested });
+    stream.onEvent(startEventWithScope(scope, 'run_hits_unknown'));
+    stream.onEvent(retrievalEvent(scope, undefined));
+    stream.onEvent(deltaEvent('无法知道实际命中了哪些版本。'));
+    stream.finish(doneEvent({ run_id: 'run_hits_unknown', scope }));
+    await stream.sendPromise;
+    expect(useChatStore.getState().messages.at(-1)?.run_scope?.retrieved_version_ids).toBeNull();
+  });
+
+  it('后端以最终错误码拒绝时不回退；手动重试保留原始范围与过滤器', async () => {
+    const requested = fixtureHistoryScope([V1]);
+    const filters = { course_ids: [STRUCTURE_COURSE_ID], doc_types: ['slide' as const] };
+    streamMock.mockRejectedValueOnce({
+      code: 'VALIDATION_ERROR',
+      message: '所选版本超出当前检索范围',
+      status: 400,
+      details: { field: 'version_ids', reason_code: 'version_out_of_scope' },
+    });
+    await useChatStore.getState().sendMessage('无法执行的历史请求', filters, {
+      history: requested,
+    });
+    let state = useChatStore.getState();
+    expect(streamMock).toHaveBeenCalledTimes(1);
+    expect(streamMock.mock.calls[0]?.[0]).toMatchObject({
+      include_history: true,
+      version_ids: [V1],
+      course_ids: [STRUCTURE_COURSE_ID],
+      doc_types: ['slide'],
+      semester_ids: null,
+    });
+    expect(state.messages.at(-1)).toMatchObject({
+      status: 'failed',
+      run_scope: {
+        requested_scope: { include_history: true, version_ids: [V1] },
+        scope: null,
+        state: 'error',
+      },
+    });
+    expect(state.streamError?.code).toBe('VALIDATION_ERROR');
+    expect(state.streamError?.error?.details).toMatchObject({
+      reason_code: 'version_out_of_scope',
+    });
+    expect(state.historyScopeNotice).toContain('未自动改用当前版本');
+    expect(state.lastRequestScopeKnown).toBe(true);
+    expect(state.lastFilters).toEqual({
+      semester_ids: [],
+      course_ids: [STRUCTURE_COURSE_ID],
+      doc_types: ['slide'],
+    });
+
+    const retryPending = deferred();
+    let retryRequest: ChatRequest | null = null;
+    streamMock.mockReset();
+    streamMock.mockImplementationOnce(
+      (request: ChatRequest, _onEvent: (event: TypedSseEvent) => void, signal?: AbortSignal) => {
+        retryRequest = request;
+        signal?.addEventListener(
+          'abort',
+          () => retryPending.reject({ code: 'ABORTED', message: '请求已取消。' }),
+          { once: true },
+        );
+        return retryPending.promise;
+      },
+    );
+    const retryPromise = useChatStore.getState().retryLast();
+    await vi.waitFor(() => expect(streamMock).toHaveBeenCalledTimes(1), { timeout: 5000 });
+    expect(retryRequest).toMatchObject({
+      question: '无法执行的历史请求',
+      include_history: true,
+      version_ids: [V1],
+      course_ids: [STRUCTURE_COURSE_ID],
+      doc_types: ['slide'],
+      semester_ids: null,
+    });
+    expect(useChatStore.getState().messages.filter((item) => item.role === 'user')).toHaveLength(1);
+    expect(
+      useChatStore.getState().messages.at(-1)?.run_scope?.requested_scope?.versions,
+    ).toHaveLength(1);
+    useChatStore.getState().stopStreaming();
+    await retryPromise;
+    state = useChatStore.getState();
+    expect(state.lastHistoryScope?.version_ids).toEqual([V1]);
+    expect(state.lastFilters?.course_ids).toEqual([STRUCTURE_COURSE_ID]);
+  });
+
+  it('原请求版本已失效时阻止自动重试并要求重新确认范围，不退化为 current-only', async () => {
+    const requested = fixtureHistoryScope([V1]);
+    streamMock.mockRejectedValueOnce({
+      code: 'VERSION_NOT_FOUND',
+      message: '历史版本不存在或不可访问',
+      status: 404,
+      details: { reason_code: 'version_not_found' },
+    });
+    await useChatStore.getState().sendMessage('版本随后被删除', undefined, {
+      history: requested,
+    });
+    const { deleteDocument } = await import('@/api/documents');
+    await deleteDocument(STRUCTURE_DOC_ID);
+    streamMock.mockReset();
+    await useChatStore.getState().retryLast();
+    const state = useChatStore.getState();
+    expect(streamMock).not.toHaveBeenCalled();
+    expect(state.retryBlockedNotice).toContain('原请求的历史版本已失效');
+    expect(state.retryBlockedNotice).toContain('重新选择版本范围');
+    expect(state.lastRequestScopeKnown).toBe(false);
+    expect(state.messages.at(-1)?.status).toBe('failed');
+  });
+
+  it('旧 AgentRun 缺范围字段加载为 legacy 未知并禁用重试；执行记录请求失败有独立 traceError', async () => {
+    await useChatStore.getState().loadSession(SESSION_ID);
+    let state = useChatStore.getState();
+    const assistant = state.messages.find((item) => item.role === 'assistant');
+    expect(assistant?.run_scope).toMatchObject({
+      state: 'loaded',
+      source: 'agent_run',
+      legacy: true,
+      requested_scope: null,
+      requested_filters: null,
+      scope: null,
+      retrieved_version_ids: null,
+    });
+    expect(assistant?.run_scope?.warning).toContain('旧执行记录未提供');
+    expect(state.lastRequestScopeKnown).toBe(false);
+    expect(state.lastHistoryScope).toBeNull();
+    expect(state.lastFilters).toBeNull();
+    await useChatStore.getState().retryLast();
+    expect(streamMock).not.toHaveBeenCalled();
+    expect(useChatStore.getState().retryBlockedNotice).toContain('原始请求范围');
+
+    const messagesBefore = useChatStore.getState().messages;
+    await useChatStore.getState().loadTrace('run_missing_fixture');
+    state = useChatStore.getState();
+    expect(state.trace).toBeNull();
+    expect(state.traceError?.code).toBe('RUN_NOT_FOUND');
+    expect(state.messages).toBe(messagesBefore);
+    expect(state.lastRequestScopeKnown).toBe(false);
+  });
+
+  it('显式历史实际命中或最终引用超出可信 scope 白名单时安全降级并清空引用，不当作可信来源', async () => {
+    const requested = fixtureHistoryScope([V1]);
+    const scope: HistoryScope = { include_history: true, version_ids: [V1] };
+    const stream = await startPendingStream('越界范围证据', { history: requested });
+    stream.onEvent(startEventWithScope(scope, 'run_scope_violation'));
+    stream.onEvent(retrievalEvent(scope, [V1, V2]));
+    stream.onEvent({
+      event: 'citation',
+      data: {
+        citation_index: 1,
+        citation_id: 'cit_in_scope',
+        document_title: '范围内容器',
+        document_id: STRUCTURE_DOC_ID,
+        version_id: V1,
+        is_current: false,
+        is_valid: true,
+        file_available: false,
+        semantic_support: 'not_checked',
+      },
+    });
+    stream.onEvent({
+      event: 'citation',
+      data: {
+        citation_index: 2,
+        citation_id: 'cit_out_of_scope',
+        document_title: '越界容器',
+        document_id: STRUCTURE_DOC_ID,
+        version_id: V2,
+        is_current: true,
+        is_valid: true,
+        file_available: false,
+        semantic_support: 'not_checked',
+      },
+    });
+    stream.onEvent(deltaEvent('越界引用正文[1][2]。'));
+    stream.finish(
+      doneEvent({
+        run_id: 'run_scope_violation',
+        scope,
+        status: 'succeeded',
+        citation_status: 'valid',
+        evidence_supported: true,
+        semantic_support: 'not_checked',
+      }),
+    );
+    await stream.sendPromise;
+    const state = useChatStore.getState();
+    const message = state.messages.at(-1);
+    expect(message?.status).toBe('degraded');
+    expect(message?.degraded_reason).toBe('scope_mismatch');
+    expect(message?.content).toContain('越界引用正文');
+    expect(message?.citations).toEqual([]);
+    expect(state.citations).toEqual([]);
+    expect(message?.run_scope?.scope).toEqual(scope);
+    expect(message?.run_scope?.retrieved_version_ids).toEqual([V1, V2]);
+    expect(message?.run_scope?.warning).toContain('实际命中版本超出可信执行范围');
+    expect(message?.run_scope?.warning).toContain('最终引用 [2]');
+    expect(message?.run_scope?.warning).toContain('不能作为可信来源');
+    expect(state.historyScopeNotice).toContain('不能作为可信来源');
+    expect(state.degradedReason).toContain('实际命中版本超出可信执行范围');
+    expect(state.streamStatus).toBe('degraded');
+    expect(streamMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('显式历史引用缺少 version_id 无法验证白名单时同样降级并撤回可信引用展示', async () => {
+    const requested = fixtureHistoryScope([V1]);
+    const scope: HistoryScope = { include_history: true, version_ids: [V1] };
+    const stream = await startPendingStream('缺少引用版本', { history: requested });
+    stream.onEvent(startEventWithScope(scope, 'run_citation_missing_version'));
+    stream.onEvent(retrievalEvent(scope, [V1]));
+    stream.onEvent({
+      event: 'citation',
+      data: {
+        citation_index: 1,
+        citation_id: 'cit_missing_version',
+        document_title: '版本未知引用',
+        document_id: STRUCTURE_DOC_ID,
+        is_valid: true,
+        file_available: false,
+        semantic_support: 'not_checked',
+      },
+    });
+    stream.onEvent(deltaEvent('引用版本缺失的正文[1]。'));
+    stream.finish(
+      doneEvent({
+        run_id: 'run_citation_missing_version',
+        scope,
+        status: 'succeeded',
+        citation_status: 'valid',
+        evidence_supported: true,
+      }),
+    );
+    await stream.sendPromise;
+    const state = useChatStore.getState();
+    const message = state.messages.at(-1);
+    expect(message?.status).toBe('degraded');
+    expect(message?.citations).toEqual([]);
+    expect(state.citations).toEqual([]);
+    expect(message?.run_scope?.warning).toContain('最终引用 [1] 未提供 version_id');
+    expect(state.historyScopeNotice).toContain('不能作为可信来源');
+  });
+
+  it('current-only 的 scope.version_ids=[] 不是白名单：普通当前版本命中/引用仍为 completed', async () => {
+    const stream = await startPendingStream('当前版本正常命中');
+    stream.onEvent(startEventWithScope(DEFAULT_SCOPE, 'run_current_only_ok'));
+    stream.onEvent(retrievalEvent(DEFAULT_SCOPE, [V1, V2]));
+    stream.onEvent({
+      event: 'citation',
+      data: {
+        citation_index: 1,
+        citation_id: 'cit_current_ok',
+        document_title: '当前版本引用',
+        document_id: STRUCTURE_DOC_ID,
+        version_id: V1,
+        is_current: true,
+        is_valid: true,
+        file_available: true,
+        semantic_support: 'not_checked',
+      },
+    });
+    stream.onEvent(deltaEvent('普通当前版本回答[1]。'));
+    stream.finish(
+      doneEvent({
+        run_id: 'run_current_only_ok',
+        scope: DEFAULT_SCOPE,
+        status: 'succeeded',
+        citation_status: 'valid',
+        evidence_supported: true,
+      }),
+    );
+    await stream.sendPromise;
+    const state = useChatStore.getState();
+    const message = state.messages.at(-1);
+    expect(message?.status).toBe('completed');
+    expect(message?.citations).toHaveLength(1);
+    expect(message?.run_scope?.warning).toBeNull();
+    expect(message?.run_scope?.retrieved_version_ids).toEqual([V1, V2]);
   });
 });

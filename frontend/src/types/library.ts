@@ -93,6 +93,9 @@ export interface DocumentVersionSummary {
    *   只反映本版本的任务，不使用其他版本的历史任务。
    */
   current_task_status?: TaskStatus | null;
+  /** 可选防御字段：若后端将来返回，已删除/不可用版本不得成为历史范围候选。 */
+  deleted_at?: ISODateTime | null;
+  is_available?: boolean | null;
 }
 
 export interface DocumentListItem {
@@ -206,6 +209,9 @@ export interface DocumentCitationItem {
   page_no?: number | null;
   is_valid: boolean;
   created_at?: ISODateTime;
+  /** 最终契约新增：引用的版本身份与读取时版本角色。 */
+  version_id?: string | null;
+  is_current?: boolean | null;
 }
 
 export type Page<T> = Paginated<T>;

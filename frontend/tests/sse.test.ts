@@ -534,3 +534,215 @@ describe('阶段七 · SSE 分帧与运行时协议边界', () => {
     expect(String(vi.mocked(fetchImpl).mock.calls[0]?.[0])).toContain('/chat/stream');
   });
 });
+
+describe('阶段八第二轮 · 最终 scope、命中版本与请求载荷', () => {
+  const scope = { include_history: true, version_ids: ['ver_fixture_v1', 'ver_fixture_v2'] };
+  const defaultScope = { include_history: false, version_ids: [] };
+
+  it('只解码最终 scope；忽略旧 history_scope 别名和未知字段；citation.is_current 从顶层读取', () => {
+    const decoded = decodeChatSseMessage({
+      event: 'done',
+      data: JSON.stringify({
+        ...JSON.parse(DONE_OK),
+        scope,
+        future_event_field: { nested: true },
+        future_string: 'ignored',
+      }),
+    });
+    expect(decoded?.event === 'done' && decoded.data.scope).toEqual(scope);
+    expect(decoded && 'future_event_field' in decoded.data).toBe(false);
+    expect(decoded && 'future_string' in decoded.data).toBe(false);
+
+    const started = decodeChatSseMessage({
+      event: 'agent_start',
+      data: JSON.stringify({
+        ...JSON.parse(AGENT_START),
+        scope: defaultScope,
+        future_start_field: 42,
+      }),
+    });
+    expect(started?.event === 'agent_start' && started.data.scope).toEqual(defaultScope);
+    expect(started && 'future_start_field' in started.data).toBe(false);
+
+    const legacyAliasOnly = decodeChatSseMessage({
+      event: 'done',
+      data: JSON.stringify({ ...JSON.parse(DONE_OK), history_scope: scope }),
+    });
+    expect(
+      legacyAliasOnly?.event === 'done' ? legacyAliasOnly.data.scope : 'unexpected',
+    ).toBeUndefined();
+    expect(legacyAliasOnly && 'history_scope' in legacyAliasOnly.data).toBe(false);
+
+    const cited = decodeChatSseMessage({
+      event: 'citation',
+      data: JSON.stringify({
+        citation_index: 1,
+        citation_id: 'cit_fixture',
+        document_title: '测试资料',
+        is_current: false,
+      }),
+    });
+    expect(cited?.event === 'citation' && cited.data.is_current).toBe(false);
+  });
+
+  it('scope=null 或缺失保持未知，不当作 current-only；非法 scope 结构被拒绝', () => {
+    const nullScope = decodeChatSseMessage({
+      event: 'done',
+      data: JSON.stringify({ ...JSON.parse(DONE_OK), scope: null, status: 'degraded' }),
+    });
+    expect(nullScope?.event === 'done' && nullScope.data.scope).toBeNull();
+    expect(nullScope?.event === 'done' && nullScope.data.status).toBe('degraded');
+
+    const missing = decodeChatSseMessage({ event: 'done', data: DONE_OK });
+    expect(missing?.event === 'done' && 'scope' in missing.data).toBe(false);
+
+    for (const invalidScope of [
+      { include_history: true, version_ids: [] },
+      { include_history: true, version_ids: null },
+      { include_history: false, version_ids: ['ver_fixture_v1'] },
+      { include_history: true, version_ids: 'ver_fixture_v1' },
+      'not-an-object',
+    ]) {
+      expect(() =>
+        decodeChatSseMessage({
+          event: 'agent_start',
+          data: JSON.stringify({ ...JSON.parse(AGENT_START), scope: invalidScope }),
+        }),
+      ).toThrow(expect.objectContaining({ code: 'SSE_PROTOCOL_ERROR' }));
+    }
+  });
+
+  it('retrieval_result 解码本次 scope、实际 retrieved_version_ids 与可选 history_mode', () => {
+    const base = { total: 2, top_k: 10, filters: { include_history: true } };
+    const decoded = decodeChatSseMessage({
+      event: 'retrieval_result',
+      data: JSON.stringify({
+        ...base,
+        scope,
+        retrieved_version_ids: ['ver_fixture_v2', 'ver_fixture_v1', 'ver_fixture_v2'],
+        history_mode: 'scoped_retrieval_only',
+      }),
+    });
+    expect(decoded?.event).toBe('retrieval_result');
+    if (!decoded || decoded.event !== 'retrieval_result') throw new Error('缺少检索事件');
+    expect(decoded.data.scope).toEqual(scope);
+    expect(decoded.data.retrieved_version_ids).toEqual(['ver_fixture_v2', 'ver_fixture_v1']);
+    expect(decoded.data.history_mode).toBe('scoped_retrieval_only');
+
+    const empty = decodeChatSseMessage({
+      event: 'retrieval_result',
+      data: JSON.stringify({ ...base, retrieved_version_ids: [] }),
+    });
+    expect(empty?.event === 'retrieval_result' && empty.data.retrieved_version_ids).toEqual([]);
+    const unknown = decodeChatSseMessage({
+      event: 'retrieval_result',
+      data: JSON.stringify({ ...base, retrieved_version_ids: null }),
+    });
+    expect(unknown?.event === 'retrieval_result' && unknown.data.retrieved_version_ids).toBeNull();
+    const missing = decodeChatSseMessage({ event: 'retrieval_result', data: JSON.stringify(base) });
+    expect(
+      missing?.event === 'retrieval_result' &&
+        Object.prototype.hasOwnProperty.call(missing.data, 'retrieved_version_ids'),
+    ).toBe(false);
+    expect(() =>
+      decodeChatSseMessage({
+        event: 'retrieval_result',
+        data: JSON.stringify({ ...base, retrieved_version_ids: [1] }),
+      }),
+    ).toThrow(expect.objectContaining({ code: 'SSE_PROTOCOL_ERROR' }));
+  });
+
+  it('真实传输显式请求规范化重复 version_ids 且不带旧别名；普通请求不带历史字段', async () => {
+    const responseText =
+      eventBlock('agent_start', JSON.stringify({ ...JSON.parse(AGENT_START), scope })) +
+      eventBlock(
+        'retrieval_result',
+        JSON.stringify({
+          total: 1,
+          top_k: 10,
+          filters: {},
+          scope,
+          retrieved_version_ids: ['ver_fixture_v2'],
+        }),
+      ) +
+      eventBlock('answer_delta', JSON.stringify({ delta: '仅范围演示回答[1]。' })) +
+      eventBlock('done', JSON.stringify({ ...JSON.parse(DONE_OK), scope }));
+    const historyFetch = vi.fn(async () => fakeResponse(responseText)) as unknown as typeof fetch;
+    const historyEvents: TypedSseEvent[] = [];
+    await streamChat(
+      {
+        session_id: 'ses_test',
+        question: '显式历史测试',
+        include_history: true,
+        version_ids: ['ver_fixture_v1', 'ver_fixture_v2', 'ver_fixture_v1'],
+      },
+      (event) => historyEvents.push(event),
+      undefined,
+      { mode: 'real', fetchImpl: historyFetch },
+    );
+    const historyBody = JSON.parse(
+      String(vi.mocked(historyFetch).mock.calls[0]?.[1]?.body),
+    ) as Record<string, unknown>;
+    expect(historyBody).toMatchObject({ ...scope, question: '显式历史测试', stream: true });
+    expect(historyBody).not.toHaveProperty('history_scope');
+    expect(historyBody).not.toHaveProperty('scope');
+    expect(historyEvents[0]?.event === 'agent_start' && historyEvents[0].data.scope).toEqual(scope);
+    expect(historyEvents.at(-1)?.event === 'done' && historyEvents.at(-1)).toBeTruthy();
+
+    const plainFetch = vi.fn(async () =>
+      fakeResponse(
+        eventBlock(
+          'agent_start',
+          JSON.stringify({ ...JSON.parse(AGENT_START), scope: defaultScope }),
+        ) + eventBlock('done', JSON.stringify({ ...JSON.parse(DONE_OK), scope: defaultScope })),
+      ),
+    ) as unknown as typeof fetch;
+    await streamChat({ session_id: 'ses_test', question: '普通测试' }, vi.fn(), undefined, {
+      mode: 'real',
+      fetchImpl: plainFetch,
+    });
+    const plainBody = JSON.parse(String(vi.mocked(plainFetch).mock.calls[0]?.[1]?.body)) as Record<
+      string,
+      unknown
+    >;
+    expect('include_history' in plainBody).toBe(false);
+    expect('version_ids' in plainBody).toBe(false);
+    expect(plainBody.stream).toBe(true);
+
+    const emptyDisabledFetch = vi.fn(async () =>
+      fakeResponse(eventBlock('agent_start', AGENT_START) + eventBlock('done', DONE_OK)),
+    ) as unknown as typeof fetch;
+    await streamChat(
+      { question: '关闭历史且空数组', include_history: false, version_ids: [] },
+      vi.fn(),
+      undefined,
+      { mode: 'real', fetchImpl: emptyDisabledFetch },
+    );
+    const disabledBody = JSON.parse(
+      String(vi.mocked(emptyDisabledFetch).mock.calls[0]?.[1]?.body),
+    ) as Record<string, unknown>;
+    expect('include_history' in disabledBody).toBe(false);
+    expect('version_ids' in disabledBody).toBe(false);
+  });
+
+  it('传输层拒绝空版本、关闭历史却带版本、空白/超长 ID，并使用本地错误码而不发 fetch', async () => {
+    const invalidRequests = [
+      { question: '空列表', include_history: true, version_ids: [] },
+      { question: '空值', include_history: true, version_ids: null },
+      {
+        question: '关闭历史却带版本',
+        include_history: false,
+        version_ids: ['ver_fixture_v1'],
+      },
+      { question: '空白 ID', include_history: true, version_ids: [' ver_fixture_v1'] },
+      { question: '空字符串', include_history: true, version_ids: [''] },
+    ];
+    for (const request of invalidRequests) {
+      const fetchImpl = vi.fn() as unknown as typeof fetch;
+      await expect(
+        streamChat(request, vi.fn(), undefined, { mode: 'real', fetchImpl }),
+      ).rejects.toMatchObject({ code: 'CLIENT_HISTORY_SCOPE_INVALID' });
+      expect(fetchImpl).not.toHaveBeenCalled();
+    }
+  });
+});

@@ -9,6 +9,7 @@ import type {
   MessageStatus,
   StreamErrorNotice,
 } from '@/types/chat';
+import { reasonCodeFromDetails } from '@/utils/historyScope';
 
 export type SourceAvailability = 'available' | 'unavailable' | 'unknown';
 
@@ -26,6 +27,8 @@ export function deriveFinalMessageOutcome(input: {
   content: string;
   trust: AnswerTrustFields;
   streamError?: StreamErrorNotice | null;
+  /** 后端确认范围与请求不一致/显式历史请求未获确认时，不能把回答标为完整成功。 */
+  scopeProblem?: string | null;
 }): FinalMessageOutcome {
   const trustWarning =
     input.trust.citation_status === 'mixed' ||
@@ -71,6 +74,9 @@ export function deriveFinalMessageOutcome(input: {
   } else if (status === 'completed' && input.trust.evidence_supported === false) {
     status = 'degraded';
     degradedReasonHint = '后端证据支持标记为 false：回答未通过证据检查';
+  } else if (status === 'completed' && input.scopeProblem) {
+    status = 'degraded';
+    degradedReasonHint = input.scopeProblem;
   }
 
   return { status, notice, degradedReasonHint, trustWarning };
@@ -171,17 +177,51 @@ export function findMissingCitationMarkers(
 export function streamErrorTitle(notice: StreamErrorNotice): string {
   const code = notice.code.toUpperCase();
   const status = notice.error?.status;
+  const reasonCode = reasonCodeFromDetails(notice.error?.details);
   if (code === 'SSE_PROTOCOL_ERROR') return '流式响应异常结束';
+  if (code === 'CLIENT_HISTORY_SCOPE_INVALID') return '历史范围参数无效';
+  if (code === 'VALIDATION_ERROR') {
+    if (reasonCode === 'version_not_ready') return '所选版本尚未就绪';
+    if (reasonCode === 'version_index_invalid') return '所选版本索引不完整';
+    if (reasonCode === 'version_out_of_scope') return '所选版本与检索范围冲突';
+    if (reasonCode === 'scope_id_not_found') return '检索范围包含无效标识';
+    if (
+      reasonCode === 'request_validation_error' &&
+      /include_history|version_ids|历史/i.test(notice.message)
+    ) {
+      return '历史范围参数无效';
+    }
+    return '请求参数校验失败';
+  }
+  if (code === 'VERSION_NOT_FOUND') return '历史版本不存在或不可访问';
+  if (code === 'DOCUMENT_NOT_FOUND') return '资料不存在或不可访问';
+  if (code === 'FILE_MISSING') return '来源文件缺失';
+  if (code === 'SESSION_NOT_FOUND') return '会话不存在或不可访问';
+  if (code === 'RUN_NOT_FOUND') return '执行记录不存在或不可访问';
+  if (code === 'CITATION_NOT_FOUND') return '引用不存在或不可访问';
+  if (code === 'FORBIDDEN') return '资源不可访问或无权访问';
+  if (code === 'LLM_UNAVAILABLE' || code === 'MODEL_UNAVAILABLE' || code === 'NO_API_KEY') {
+    return '模型服务不可用';
+  }
+  if (code.includes('BUDGET') || code === 'RATE_LIMITED') return '调用预算已用尽或受限';
+  if (code.includes('TIMEOUT')) return '请求超时';
+  if (code === 'INTERNAL_ERROR') return '后端内部错误';
+  if (code === 'SSE_NETWORK_ERROR') return '流式连接中断';
+  if (code === 'NETWORK_ERROR') return '无法连接后端服务';
+  if (code === 'ABORTED') return '已取消接收';
+  if (
+    (status === 400 || status === 422) &&
+    /include_history|version_ids|extra[_ ]inputs|extra_forbidden|未知字段|不支持历史/i.test(
+      notice.message,
+    )
+  ) {
+    return '后端可能尚未支持历史范围字段';
+  }
   if (
     status === 404 &&
     (code === 'HTTP_404' || code === 'ENDPOINT_NOT_FOUND' || code === 'NOT_FOUND')
   ) {
     return '后端 AI 接口尚未接入';
-  }
-  if (code.includes('BUDGET') || code === 'RATE_LIMITED') return '调用预算已用尽或受限';
-  if (code.includes('TIMEOUT')) return '请求超时';
-  if (code === 'LLM_UNAVAILABLE' || code === 'MODEL_UNAVAILABLE' || code === 'NO_API_KEY') {
-    return '模型服务不可用';
   }
   if (code.includes('RETRIEVAL') || code.includes('EMBEDDING') || code.includes('VECTOR')) {
     return '检索不可用';
