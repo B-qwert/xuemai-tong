@@ -230,8 +230,10 @@ def _statistics(
         f"- 建议保留：{decisions['keep']} 题（{', '.join(keep_ids)}）。",
         f"- 建议修订：{decisions['revise']} 题（{', '.join(revise_ids)}）。",
         "- 建议排除：0 题。",
-        f"- 类型分布：`{audit.get('type_counts', {})}`；tune/test："
-        f"{audit.get('split_unchanged', {})}。",
+        (
+            f"- 类型分布：`{audit.get('type_counts', {})}`；tune/test："
+            f"{audit.get('split_unchanged', {})}。"
+        ),
     ]
     return summaries, keep_ids
 
@@ -254,8 +256,10 @@ def _test_table(queries: list[dict[str, Any]], audit: dict[str, Any]) -> list[st
 
 def _render_change_section(changes: dict[str, Any]) -> list[str]:
     lines = [
-        "说明：以下是 v1-candidate 与 v2-candidate 在实际内容字段上的全部差异；"
-        "通用 review 元数据与 expected_evidence 的全文重建不在每一题重复列出。"
+        (
+            "说明：以下是 v1-candidate 与 v2-candidate 在实际内容字段上的全部差异；"
+            "通用 review 元数据与 expected_evidence 的全文重建不在每一题重复列出。"
+        )
     ]
     for change in changes["content_changes"]:
         query_id = change["query_id"]
@@ -338,22 +342,34 @@ def _review_report(
         f"> **审核日期**：{REVIEWED_ON}",
         "> **审核对象**：`v1-draft`、`v1-candidate`，审核结果写入 `v2-candidate`",
         "",
-        "**重要声明**：本报告是 AI 助手基于原文证据和盘点所做的审核记录，不是人工审核记录。"
-        "未模拟或伪造队长、成员 B 的人工意见，未进行双人独立标注，不计算 Cohen's Kappa；"
-        "候选数据集在队长确认前不得冻结用于正式实验。",
+        (
+            "**重要声明**：本报告是 AI 助手基于原文证据和盘点所做的审核记录，不是人工审核记录。"
+            "未模拟或伪造队长、成员 B 的人工意见，未进行双人独立标注，不计算 Cohen's Kappa；"
+            "候选数据集在队长确认前不得冻结用于正式实验。"
+        ),
         "",
         "## 1. 审核依据与范围",
         "",
-        "- 原始资料：`sample-data/public` 下 10 份合成资料（PDF/MD/TXT/DOCX 共 8 个唯一内容、"
-        "2 个完全重复副本）。",
-        "- 盘点：`evaluation/reports/stage07-parser-inventory.json`；共 123 个解析段落，"
-        "所有定位均按该盘点复核。",
-        "- 数据集：`evaluation/datasets/v1-draft`、`v1-candidate` 与 `v2-candidate`；"
-        "v1-draft/v1-candidate 未被覆盖。",
-        "- 逐题复核证据：读取每题 qrel 对应的盘点原文段落；qrel quote 逐字回查；"
-        "对 no_answer 题执行全数据集关键词/短语探针；对 D05 DOCX 额外检查 OOXML 包。",
-        "- 本轮审核未使用未来模型实验结果，也未根据实验表现反向修改题目或答案；"
-        "v1 的 32/8 调参集/测试集划分保持不变。",
+        (
+            "- 原始资料：`sample-data/public` 下 10 份合成资料（PDF/MD/TXT/DOCX 共 8 个唯一内容、"
+            "2 个完全重复副本）。"
+        ),
+        (
+            "- 盘点：`evaluation/reports/stage07-parser-inventory.json`；共 123 个解析段落，"
+            "所有定位均按该盘点复核。"
+        ),
+        (
+            "- 数据集：`evaluation/datasets/v1-draft`、`v1-candidate` 与 `v2-candidate`；"
+            "v1-draft/v1-candidate 未被覆盖。"
+        ),
+        (
+            "- 逐题复核证据：读取每题 qrel 对应的盘点原文段落；qrel quote 逐字回查；"
+            "对 no_answer 题执行全数据集关键词/短语探针；对 D05 DOCX 额外检查 OOXML 包。"
+        ),
+        (
+            "- 本轮审核未使用未来模型实验结果，也未根据实验表现反向修改题目或答案；"
+            "v1 的 32/8 调参集/测试集划分保持不变。"
+        ),
         "",
         "## 2. 整体结果统计",
         "",
@@ -362,24 +378,42 @@ def _review_report(
         "",
         "## 3. 重点审核结论",
         "",
-        "- **独立测试集 8 题**（q005、q010、q015、q020、q025、q030、q035、q040）："
-        "逐题检查；q005 建议修订，其余建议保留；测试集划分仍为 8 题。",
-        "- **q005 与 q040 的歧义**：q005 原题干把 D01 p11 误写成“函数调用”，修订后只问"
-        "函数特征与栈的调用管理；q040 是设计好的歧义题，不强行改成单一答案。",
-        "- **q012 与 q020 的类别**：q012 证据同属 2024-2025-1，改为 `multi_hop`；"
-        "q020 同时跨学期并需要多跳，保留测试集原 `multi_hop` 标注，口径待队长确认。",
-        "- **q038 的 DOCX 原文完整性**：D05 DOCX 包包含 9 段 + 1 表，zip 无 `word/media`，"
-        "解析 warnings 为空；资料仍未给出第三范式分解例题的答案，no_answer 保留。",
-        "- **跨学期题目**：12 道 `cross_semester` 均有至少两个真实学期证据；q012 移出该类别。"
-        "q020 保留 `multi_hop`（跨学期同时成立），属于类别重叠待确认。",
-        "- **多跳题目**：8 道 `multi_hop` 均需要至少两个证据共同支持；q005、q012 在修订后"
-        "仍为多跳结构，q020 的跨学期/多跳重叠已在报告披露。",
-        "- **无答案题目**：6 道 `no_answer`（q034–q039）均无 qrel；q035 的“快照读”和"
-        "q038 的“分解例题答案”已单独复核，口径仍待确认。",
-        "- **D06/D07 版本关系**：D06/D07 均为 `version_candidate_pending_confirmation`，"
-        "不作为已确认的第1版/第2版；q014 比较题保留但待确认。D08 为 `similar_not_version`。",
-        "- **完全重复资料**：D03 是 D02 的完全重复副本，D10 是 D09 的完全重复副本；"
-        "候选 qrel 未把 D03/D10 计为独立证据。",
+        (
+            "- **独立测试集 8 题**（q005、q010、q015、q020、q025、q030、q035、q040）："
+            "逐题检查；q005 建议修订，其余建议保留；测试集划分仍为 8 题。"
+        ),
+        (
+            "- **q005 与 q040 的歧义**：q005 原题干把 D01 p11 误写成“函数调用”，修订后只问"
+            "函数特征与栈的调用管理；q040 是设计好的歧义题，不强行改成单一答案。"
+        ),
+        (
+            "- **q012 与 q020 的类别**：q012 证据同属 2024-2025-1，改为 `multi_hop`；"
+            "q020 同时跨学期并需要多跳，保留测试集原 `multi_hop` 标注，口径待队长确认。"
+        ),
+        (
+            "- **q038 的 DOCX 原文完整性**：D05 DOCX 包包含 9 段 + 1 表，zip 无 `word/media`，"
+            "解析 warnings 为空；资料仍未给出第三范式分解例题的答案，no_answer 保留。"
+        ),
+        (
+            "- **跨学期题目**：12 道 `cross_semester` 均有至少两个真实学期证据；q012 移出该类别。"
+            "q020 保留 `multi_hop`（跨学期同时成立），属于类别重叠待确认。"
+        ),
+        (
+            "- **多跳题目**：8 道 `multi_hop` 均需要至少两个证据共同支持；q005、q012 在修订后"
+            "仍为多跳结构，q020 的跨学期/多跳重叠已在报告披露。"
+        ),
+        (
+            "- **无答案题目**：6 道 `no_answer`（q034–q039）均无 qrel；q035 的“快照读”和"
+            "q038 的“分解例题答案”已单独复核，口径仍待确认。"
+        ),
+        (
+            "- **D06/D07 版本关系**：D06/D07 均为 `version_candidate_pending_confirmation`，"
+            "不作为已确认的第1版/第2版；q014 比较题保留但待确认。D08 为 `similar_not_version`。"
+        ),
+        (
+            "- **完全重复资料**：D03 是 D02 的完全重复副本，D10 是 D09 的完全重复副本；"
+            "候选 qrel 未把 D03/D10 计为独立证据。"
+        ),
         "",
         "## 4. 逐题审核（40 题）",
         "",
@@ -398,34 +432,50 @@ def _review_report(
         [
             "## 5. 候选修订摘要",
             "",
-            "建议修订题：q001（证据引文扩到完整段）、q003（删除未支撑的退化表述）、"
-            "q005（题干与答案要点改写）、q011（补全索引优化证据）、"
-            "q012（类别/课程/学期与证据修订）、q013（替换 D06/过泛段落并改写 SQL 要点）。",
+            (
+                "建议修订题：q001（证据引文扩到完整段）、q003（删除未支撑的退化表述）、"
+                "q005（题干与答案要点改写）、q011（补全索引优化证据）、"
+                "q012（类别/课程/学期与证据修订）、q013（替换 D06/过泛段落并改写 SQL 要点）。"
+            ),
             "",
             "另对 q007 D02 p15、q015 D08 p7 标注 `necessary=false`，题干与答案要点不变。",
-            "完整的前后对照见外部 `stage-07-dataset-review-confirmation.md` 第 5 节和"
-            "`evaluation/datasets/v2-candidate/candidate_changes.json`。",
+            (
+                "完整的前后对照见外部 `stage-07-dataset-review-confirmation.md` 第 5 节和"
+                "`evaluation/datasets/v2-candidate/candidate_changes.json`。"
+            ),
             "",
             "## 6. 数据集仍存在的局限",
             "",
-            "- AI 辅助全量审核不等于人工逐题核验；`human_verified=false`，不得宣称双人独立"
-            "标注、人工一致率或 Kappa。",
+            (
+                "- AI 辅助全量审核不等于人工逐题核验；`human_verified=false`，不得宣称双人独立"
+                "标注、人工一致率或 Kappa。"
+            ),
             "- 人工重点抽查尚未执行；本报告只整理了需要队长决定/抽查的重点事项，不伪造抽查记录。",
-            "- D06/D07 版本关系、q020 类别口径、q035 no_answer 口径未最终确认；"
-            "确认前 v2-candidate 不得用于正式实验。",
-            "- `chunk_id` 仍为 null、`relevant_chunk_ids` 仍为空数组；MD/TXT 的 page 为 null，"
-            "D05 DOCX 无页码；本报告的段落定位不是运行时数据库 chunk 定位。",
-            "- 语义支持性（semantic support）只做了原文与答案要点的逐条人工式阅读判断，"
-            "未做模型检索/答题实验；不能把“有证据”当作“模型一定会正确回答”。",
+            (
+                "- D06/D07 版本关系、q020 类别口径、q035 no_answer 口径未最终确认；"
+                "确认前 v2-candidate 不得用于正式实验。"
+            ),
+            (
+                "- `chunk_id` 仍为 null、`relevant_chunk_ids` 仍为空数组；MD/TXT 的 page 为 null，"
+                "D05 DOCX 无页码；本报告的段落定位不是运行时数据库 chunk 定位。"
+            ),
+            (
+                "- 语义支持性（semantic support）只做了原文与答案要点的逐条人工式阅读判断，"
+                "未做模型检索/答题实验；不能把“有证据”当作“模型一定会正确回答”。"
+            ),
             "- 样本资料全部为合成资料，不能直接外推到真实个人课程资料。",
             "",
             "## 7. 复核与使用边界",
             "",
-            "- 审核元数据：`review_method=ai_assisted`、`reviewer_type=ai`、"
-            "`human_verified=false`；候选状态为 `ai_reviewed_pending_human_confirmation`。",
+            (
+                "- 审核元数据：`review_method=ai_assisted`、`reviewer_type=ai`、"
+                "`human_verified=false`；候选状态为 `ai_reviewed_pending_human_confirmation`。"
+            ),
             "- 必须等待队长确认后，才能冻结 v2-candidate 或用于正式调参、对照实验和对外报告。",
-            "- 旧的双人独立人工审核表保留为历史材料，不作为本轮批准依据；本轮不要求"
-            "队长填写 40 题表，只需对确认报告的有限事项作决定。",
+            (
+                "- 旧的双人独立人工审核表保留为历史材料，不作为本轮批准依据；本轮不要求"
+                "队长填写 40 题表，只需对确认报告的有限事项作决定。"
+            ),
             "",
             f"报告生成日期：{REVIEWED_ON}；完整逐题报告与原文依据见本文件。",
         ]
@@ -446,18 +496,26 @@ def _confirmation_report(
     lines = [
         "# 阶段七评估数据集审核确认报告（供队长快速确认）",
         "",
-        "> **审核方式**：AI 全量审核（`ai_assisted`）；`reviewer_type=ai`；"
-        "`human_verified=false`。候选必须等待队长确认。",
-        f"> **日期**：{REVIEWED_ON}；**候选**：v2-candidate（来自 v1-candidate）；"
-        f"**数据规模**：{len(queries)} 题 / {len(qrels)} qrel。",
+        (
+            "> **审核方式**：AI 全量审核（`ai_assisted`）；`reviewer_type=ai`；"
+            "`human_verified=false`。候选必须等待队长确认。"
+        ),
+        (
+            f"> **日期**：{REVIEWED_ON}；**候选**：v2-candidate（来自 v1-candidate）；"
+            f"**数据规模**：{len(queries)} 题 / {len(qrels)} qrel。"
+        ),
         "",
         "## 1. 整体审核结果",
         "",
-        f"- 建议保留 **{decisions['keep']}** 题，建议修订 **{decisions['revise']}** 题，"
-        f"建议排除 **0** 题。",
+        (
+            f"- 建议保留 **{decisions['keep']}** 题，建议修订 **{decisions['revise']}** 题，"
+            f"建议排除 **0** 题。"
+        ),
         f"- 建议修订：{', '.join(revise_ids)}。测试集仍为 8 题：{', '.join(TEST_IDS)}。",
-        f"- 类型：`{meta['type_counts']}`；划分：`{meta['split_counts']}`；"
-        "32/8 的 tune/test 划分未变。",
+        (
+            f"- 类型：`{meta['type_counts']}`；划分：`{meta['split_counts']}`；"
+            "32/8 的 tune/test 划分未变。"
+        ),
         f"- 待队长明确决定：{', '.join(PENDING_DECISION_IDS)}。",
         "- 候选仍为 `ai_reviewed_pending_human_confirmation`，尚未批准用于正式实验。",
         "",
@@ -474,24 +532,42 @@ def _confirmation_report(
         "",
         "## 4. 重大争议或证据不足题",
         "",
-        "- **q014**：题干要比较 D06“第1版”和 D07“第2版”，但 D06/D07 的关系是"
-        "`version_candidate_pending_confirmation`。若不能确认是先后两版，应改写或排除本题。",
-        "- **q020**：证据跨 2024-2025-2 / 2025-2026-1，又需要平衡/退化比较和 B+ 范围查询；"
-        "属于跨学期和多跳重叠，需确定类别口径（是否保留测试集原 multi_hop 标注）。",
-        "- **q035**：资料只出现“多版本并发控制”术语，没有“快照读”的实现细节；"
-        "no_answer 判定成立，但“快照读”措辞是否合适需确认。",
-        "- **q012**：证据同属 2024-2025-1；原 cross_semester 分类和不相关的 D02 p13 "
-        "已修订，需确认改为 multi_hop 及课程/学期元数据。",
-        "- **q005**：原题干假设 D01 讲“函数调用”，实际 D01 p11 只讲函数封装/参数/返回；"
-        "题干和答案要点已改写，需确认。",
-        "- **q013**：原 SQL 证据来自 D06，但 D06/D07 版本关系待确认；已改用 D07 p4 和"
-        "D01 p8，并改写 SQL/循环/数组要点，需确认。",
-        "- **q038**：DOCX 包完整（9 段 + 1 表，无 word/media），但资料确实没有分解例题答案，"
-        "no_answer 保留；不因“文件完整”误判为可回答。",
-        "- **q040**：故意歧义题；保留 ambiguous，回答要求澄清或列出多种排序复杂度，不建议"
-        "改成单一答案。",
-        "- **D06/D07/D08 与重复资料**：D06/D07 版本候选未确认；D08 是相似资料而非版本；"
-        "D02/D03、D09/D10 是完全重复，未作为独立证据重复计数。",
+        (
+            "- **q014**：题干要比较 D06“第1版”和 D07“第2版”，但 D06/D07 的关系是"
+            "`version_candidate_pending_confirmation`。若不能确认是先后两版，应改写或排除本题。"
+        ),
+        (
+            "- **q020**：证据跨 2024-2025-2 / 2025-2026-1，又需要平衡/退化比较和 B+ 范围查询；"
+            "属于跨学期和多跳重叠，需确定类别口径（是否保留测试集原 multi_hop 标注）。"
+        ),
+        (
+            "- **q035**：资料只出现“多版本并发控制”术语，没有“快照读”的实现细节；"
+            "no_answer 判定成立，但“快照读”措辞是否合适需确认。"
+        ),
+        (
+            "- **q012**：证据同属 2024-2025-1；原 cross_semester 分类和不相关的 D02 p13 "
+            "已修订，需确认改为 multi_hop 及课程/学期元数据。"
+        ),
+        (
+            "- **q005**：原题干假设 D01 讲“函数调用”，实际 D01 p11 只讲函数封装/参数/返回；"
+            "题干和答案要点已改写，需确认。"
+        ),
+        (
+            "- **q013**：原 SQL 证据来自 D06，但 D06/D07 版本关系待确认；已改用 D07 p4 和"
+            "D01 p8，并改写 SQL/循环/数组要点，需确认。"
+        ),
+        (
+            "- **q038**：DOCX 包完整（9 段 + 1 表，无 word/media），但资料确实没有分解例题答案，"
+            "no_answer 保留；不因“文件完整”误判为可回答。"
+        ),
+        (
+            "- **q040**：故意歧义题；保留 ambiguous，回答要求澄清或列出多种排序复杂度，不建议"
+            "改成单一答案。"
+        ),
+        (
+            "- **D06/D07/D08 与重复资料**：D06/D07 版本候选未确认；D08 是相似资料而非版本；"
+            "D02/D03、D09/D10 是完全重复，未作为独立证据重复计数。"
+        ),
         "",
         "## 5. 建议修改的前后对照",
         "",
@@ -514,20 +590,26 @@ def _confirmation_report(
         "- 本轮是 AI 辅助全量审核，不是双人独立人工标注；未计算 Kappa，也不得宣称人工一致率。",
         "- 人工重点抽查尚未执行；本报告未伪造抽查记录。",
         "- D06/D07 版本关系、q020 类别、q035 no_answer 口径仍有待确认项。",
-        "- `chunk_id=null`、`relevant_chunk_ids=[]`；MD/TXT 页码为 null，DOCX 无页码；"
-        "这不是运行时 chunk 映射。",
+        (
+            "- `chunk_id=null`、`relevant_chunk_ids=[]`；MD/TXT 页码为 null，DOCX 无页码；"
+            "这不是运行时 chunk 映射。"
+        ),
         "- 资料为合成资料；尚无模型检索/答题实验来验证语义支持或指标。",
         "- 在队长确认前，v2-candidate 不得冻结、不得用于正式实验或对外报告正式指标。",
         "",
         "## 8. 是否建议批准候选数据集用于后续实验",
         "",
-        "**有条件建议批准**：若队长确认第 6 节事项（尤其是 D06/D07 版本关系、q020 类别、"
-        "q035 口径和 6 题修订），并批准 q007/q015 的必要性标注，则建议把 v2-candidate "
-        "作为下一版实验数据集；在此之前必须保持候选状态。",
+        (
+            "**有条件建议批准**：若队长确认第 6 节事项（尤其是 D06/D07 版本关系、q020 类别、"
+            "q035 口径和 6 题修订），并批准 q007/q015 的必要性标注，则建议把 v2-candidate "
+            "作为下一版实验数据集；在此之前必须保持候选状态。"
+        ),
         "",
-        "本报告不构成人工审核通过记录，也不替代队长确认。完整 40 题逐项依据见"
-        "`stage-07-dataset-ai-review.md`；变更明细见"
-        "`evaluation/datasets/v2-candidate/candidate_changes.json`。",
+        (
+            "本报告不构成人工审核通过记录，也不替代队长确认。完整 40 题逐项依据见"
+            "`stage-07-dataset-ai-review.md`；变更明细见"
+            "`evaluation/datasets/v2-candidate/candidate_changes.json`。"
+        ),
     ]
     return "\n".join(lines) + "\n"
 

@@ -1,0 +1,91 @@
+{
+  "schema_version": "stage08-v6-frozen-audit-v1",
+  "dataset_version": "v6-frozen",
+  "dataset_dir": "evaluation/datasets/v6-frozen",
+  "ok": true,
+  "issues": [],
+  "checks": [
+    {
+      "id": "files_present",
+      "ok": true,
+      "detail": "META/queries/qrels/FREEZE_RECEIPT/docs_manifest/parser_inventory present"
+    },
+    {
+      "id": "pinned_file_sha256",
+      "ok": true,
+      "detail": "8 pinned file SHA-256 values match"
+    },
+    {
+      "id": "parse_files",
+      "ok": true,
+      "detail": "queries=40 qrels=68"
+    },
+    {
+      "id": "freeze_status_and_receipt",
+      "ok": true,
+      "detail": "frozen=true, G1 authorized, receipt hashes match pinned values"
+    },
+    {
+      "id": "dataset_counts_and_manifest",
+      "ok": true,
+      "detail": "40 queries / 68 qrels / tune32:test8 / fixed test IDs / type counts"
+    },
+    {
+      "id": "human_review_real_scope",
+      "ok": true,
+      "detail": "28 per-question judgments / 20 distinct / 12 tune + 8 test / human_verified false"
+    },
+    {
+      "id": "history_scope_only_q014_q028",
+      "ok": true,
+      "detail": "history_scope only q014 (D06+D07) and q028 (D06), bound to v6 build/version IDs"
+    },
+    {
+      "id": "logical_qrels_portable",
+      "ok": true,
+      "detail": "68 logical qrels, chunk_id=null (portable, not runtime IDs)"
+    },
+    {
+      "id": "q029_bcnf_correction",
+      "ok": true,
+      "detail": "q029 uses D07 p8 corrected superkey text and correct answer points"
+    },
+    {
+      "id": "q033_final_minimal_revision",
+      "ok": true,
+      "detail": "q033 uses D04 p4 final minimal revision with array/linked-list complexity points"
+    },
+    {
+      "id": "q015_q018_multi_hop_limitation_disclosed",
+      "ok": true,
+      "detail": "q015/q018 按逻辑证据段分类为 multi_hop，但 v6 实际单 child 覆盖完整答案，一次 child 命中即可取得完整证据；不得夸大为复杂链式推理或必定多次检索。"
+    },
+    {
+      "id": "corpus_fingerprint_and_runtime_binding",
+      "ok": true,
+      "detail": "10 files / 8 unique SHA / 8 actual corpus files match META / runtime binding pinned"
+    }
+  ],
+  "summary": {
+    "query_count": 40,
+    "qrel_count": 68,
+    "test_ids": [
+      "q005",
+      "q010",
+      "q015",
+      "q020",
+      "q025",
+      "q030",
+      "q035",
+      "q040"
+    ],
+    "history_scope_ids": [
+      "q014",
+      "q028"
+    ],
+    "human_verified": false,
+    "human_judgments": 28,
+    "human_distinct_questions": 20,
+    "limitation_disclosure": "q015/q018 按逻辑证据段分类为 multi_hop，但 v6 实际单 child 覆盖完整答案，一次 child 命中即可取得完整证据；不得夸大为复杂链式推理或必定多次检索。"
+  }
+}

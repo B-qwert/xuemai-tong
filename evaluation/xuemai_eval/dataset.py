@@ -157,7 +157,11 @@ def validate_dataset(
             report.errors.append(f"{query_id}: 非法 type={query_type!r}")
         if query.get("split") not in VALID_SPLITS:
             report.errors.append(f"{query_id}: 非法 split={query.get('split')!r}")
-        for list_field in ("relevant_doc_ids", "relevant_chunk_ids", "expected_evidence"):
+        for list_field in (
+            "relevant_doc_ids",
+            "relevant_chunk_ids",
+            "expected_evidence",
+        ):
             if list_field in query and not isinstance(query[list_field], list):
                 report.errors.append(f"{query_id}: {list_field} 必须是数组")
 

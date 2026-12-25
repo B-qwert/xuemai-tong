@@ -111,7 +111,8 @@ def main() -> int:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     write_mapping_rows(mapped_rows, args.output_dir / f"{args.prefix}-evidence-map.jsonl")
     (args.output_dir / f"{args.prefix}-evidence-map-summary.json").write_text(
-        json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8"
+        json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True),
+        encoding="utf-8",
     )
     _write_manual_csv(
         mapped_rows, args.output_dir / f"{args.prefix}-evidence-map-manual-review.csv"
