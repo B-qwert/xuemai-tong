@@ -59,6 +59,41 @@ def _git(repo_root: Path, *args: str) -> str:
     return completed.stdout.strip()
 
 
+def _tracked_source_fingerprint(repo_root: Path) -> tuple[str, int]:
+    """Recompute the clean-commit tracked-source fingerprint from actual files."""
+    names = [
+        part.decode("utf-8")
+        for part in subprocess.run(
+            ["git", "ls-files", "-z"],
+            cwd=repo_root,
+            check=True,
+            capture_output=True,
+        ).stdout.split(b"\0")
+        if part
+    ]
+    digest = hashlib.sha256()
+    for name in sorted(names):
+        digest.update(name.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(hashlib.sha256((repo_root / name).read_bytes()).digest())
+    return digest.hexdigest(), len(names)
+
+
+def _verify_formal_source_fingerprint(
+    provenance: dict[str, Any], export: dict[str, Any], repo_root: Path
+) -> str:
+    expected = provenance.get("source_fingerprint_sha256")
+    assert isinstance(expected, str) and len(expected) == 64, (
+        "formal provenance missing source_fingerprint_sha256"
+    )
+    assert export.get("source_fingerprint_sha256") == expected, (
+        "provenance/export source_fingerprint_sha256 mismatch"
+    )
+    actual, tracked_count = _tracked_source_fingerprint(repo_root)
+    assert actual == expected, f"source fingerprint mismatch: provenance={expected} actual={actual}"
+    return f"source fingerprint={actual[:16]}… across {tracked_count} tracked files"
+
+
 def _mapping_entries(mapping: dict[str, Any]) -> list[dict[str, Any]]:
     """Flatten runtime chunk map (documents -> chunks) into row entries."""
     entries: list[dict[str, Any]] = []
@@ -303,7 +338,15 @@ def verify_source_binding(
                 assert export.get("git_dirty") is False
         assert provenance.get("schema_version") == PROVENANCE_SCHEMA_VERSION
         assert export.get("schema_version") == RUNTIME_EXPORT_SCHEMA_VERSION
-        return f"provenance={mode} export={export_mode} read_only={export.get('read_only')}"
+        fingerprint_detail = ""
+        if not allow_fixture and not allow_engineering:
+            fingerprint_detail = " " + _verify_formal_source_fingerprint(
+                provenance, export, repo_root
+            )
+        return (
+            f"provenance={mode} export={export_mode} "
+            f"read_only={export.get('read_only')}{fingerprint_detail}"
+        )
 
     run("provenance_mode_and_export_trust", provenance_mode)
 

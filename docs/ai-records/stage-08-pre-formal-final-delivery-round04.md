@@ -8,6 +8,7 @@
   - `evaluation/xuemai_eval/leader_adapter.py`：隔离 marker 升级 v2，保存并复用实际向量内容摘要；恢复前执行真实 SQLite/Chroma 内容完整性校验；初次隔离在目录就位后验证，失败不留未验证目标。
   - `evaluation/xuemai_eval/source_binding.py`：来源守卫核对向量内容摘要键集、格式和聚合指纹。
   - `backend/app/agent/production.py` 与 `backend/app/experiments/stage08_adapter.py`：普通产品默认仍保留一次瞬态重试；正式实验 Agent 显式关闭未知结果重试（无状态码网络/解析异常及可能已转发的 502/504 网关结果），仅保留既有受预算约束的显式瞬时状态重试。
+  - `evaluation/xuemai_eval/source_binding.py`：正式来源守卫在 `provenance_mode_and_export_trust` 中按实际 tracked 文件重算 source fingerprint 并与 provenance/export 比对，补上“同步篡改标记并重签包 manifest 仍拒绝”的负向缺口；检查总数保持 13。
 - 新增/更新确定性测试：runtime 完整性负向、ProductionAgent 正式重试策略、Stage08 adapter 真实接线、runtime binding 新导出向量摘要断言。
 - 人工修改：无。所有修改为本代理按 D5 实施并等待总协调复核。
 - 验证方式（最终代码状态）：Backend 全量 1814 tests（1783 passed、31 skipped）；Ollama 专项 15 passed；Evaluation 160 passed；Frontend 241 passed 与静态检查；OpenAPI 7/7；Mock 17/17；本地真实 loopback HTTP 异常/重试/预算探针 23/23；隔离 runtime 内容恢复正向与 10 项负向全部符合预期；受影响 G13 十二场景真实 loopback HTTP 矩阵 12/12 PASS。冻结数据和原始 runtime 哈希保持不变；原工作区真实 DB/项目计划书未由本代理写入。真实 DeepSeek 调用与正式实验均为 0。

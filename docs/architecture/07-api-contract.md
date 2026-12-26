@@ -2299,6 +2299,10 @@ version 的完整标识（不再用 8 字符截断占位）；同一轮仅修前
   原 TaskBudget `max_retries` 限制重试一次。每次重试仍独立经过 guard/batch/task 预留，
   批量上限 16 对所有真实 HTTP 发起（含允许的重试）硬约束；B 的 32 仅预检。
   所有相关 HTTP 探针均为 loopback `SYNTHETIC_TEST_ONLY`，不是真实 DeepSeek 质检。
+- **正式来源指纹实算**：`verify_source_binding` 的 formal 路径（非 fixture/engineering）
+  在已有 `provenance_mode_and_export_trust` 检查中额外核对 provenance/export 的
+  `source_fingerprint_sha256` 一致，并按实际 tracked 文件内容重算 source fingerprint
+  比对；篡改两处标记并同步重签 package manifest 仍会失败关闭。检查总数保持 13。
 
 ## 11. 相关文档
 

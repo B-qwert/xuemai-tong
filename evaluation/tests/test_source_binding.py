@@ -14,6 +14,8 @@ from xuemai_eval.formal_runner import REAL_ADAPTER_ID, execute_formal_plan
 from xuemai_eval.source_binding import (
     PROVENANCE_SCHEMA_VERSION,
     RUNTIME_EXPORT_SCHEMA_VERSION,
+    _tracked_source_fingerprint,
+    _verify_formal_source_fingerprint,
     verify_source_binding,
 )
 
@@ -219,6 +221,26 @@ def test_fixture_binding_ok(tmp_path: Path) -> None:
     assert report["ok"] is True, report["blockers"]
     assert len(report["checks"]) == 13  # load_inputs + 12 validation checks
     assert all(item["ok"] for item in report["checks"])
+
+
+def test_formal_source_fingerprint_is_recomputed_and_mismatch_rejected():
+    actual, tracked_count = _tracked_source_fingerprint(REPO_ROOT)
+    assert len(actual) == 64 and tracked_count > 100
+    provenance = {"source_fingerprint_sha256": actual}
+    export = {"source_fingerprint_sha256": actual}
+    detail = _verify_formal_source_fingerprint(provenance, export, REPO_ROOT)
+    assert actual[:16] in detail and str(tracked_count) in detail
+
+    export["source_fingerprint_sha256"] = "0" * 64
+    with pytest.raises(AssertionError, match="provenance/export"):
+        _verify_formal_source_fingerprint(provenance, export, REPO_ROOT)
+    export["source_fingerprint_sha256"] = actual
+    provenance["source_fingerprint_sha256"] = "0" * 64
+    export["source_fingerprint_sha256"] = "0" * 64
+    with pytest.raises(AssertionError, match="source fingerprint mismatch"):
+        _verify_formal_source_fingerprint(provenance, export, REPO_ROOT)
+    with pytest.raises(AssertionError, match="missing source_fingerprint"):
+        _verify_formal_source_fingerprint({}, export, REPO_ROOT)
 
 
 def test_real_mode_rejects_fixture_markers(tmp_path: Path) -> None:
