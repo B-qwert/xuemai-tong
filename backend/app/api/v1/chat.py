@@ -17,7 +17,12 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 def _client() -> Any | None:
     # Test boundary may override this dependency; the real gate is off unless
     # both environment authorization and a real key are explicitly present.
-    return chat_service.paid_client_if_authorized_else_none()
+    paid = chat_service.paid_client_if_authorized_else_none()
+    if paid is not None:
+        return paid
+    # Separate engineering-only gate: explicit loopback HTTP model stand-in,
+    # never enabled by the paid/formal flags. All default runs still get None.
+    return chat_service.local_standin_client_if_authorized_else_none()
 
 
 @router.post("", response_model=ChatResponse, summary="智能问答（非流式，真实持久化）")
@@ -52,6 +57,9 @@ def chat_stream(db: DbSession, user: CurrentUserDep, payload: ChatRequest) -> St
         chat_service.get_session_detail(
             db, user_id=user.id, session_id=payload.session_id, include_messages=False
         )
+    # Reject malformed/foreign/non-ready explicit-history scopes before the
+    # StreamingResponse begins, so callers receive the normal JSON error body.
+    chat_service.validate_chat_request_scope(db, user_id=user.id, payload=payload)
     client = _client()
     # In API tests get_db is overridden to a temporary engine while the global
     # factory is unset. Use the request session's bound factory for the private

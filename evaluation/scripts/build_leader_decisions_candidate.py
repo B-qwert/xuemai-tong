@@ -26,7 +26,9 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
 
 def _write_json(path: Path, payload: Any) -> None:
     path.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
 
 
@@ -139,7 +141,13 @@ def build_v3_candidate(
         "B+ 树非叶子节点只存储键和指针，所有数据记录存储在叶子节点，叶子节点通过指针连接形成有序链表",
         "B+ 树适合范围查询和排序",
     ]
-    q010["expected_concepts"] = ["二叉搜索树", "B+ 树", "时间复杂度", "有序链表", "范围查询"]
+    q010["expected_concepts"] = [
+        "二叉搜索树",
+        "B+ 树",
+        "时间复杂度",
+        "有序链表",
+        "范围查询",
+    ]
     q010["notes"] = "跨学期：退化问题与 B+ 树结构、适用范围；不能仅凭 D02 p10 完成全部要点"
     q010["review_recommendation"] = "leader_revised"
     q010["review_note"] = (
@@ -323,7 +331,10 @@ def build_v3_candidate(
             action="modify_evidence_grade",
             summary="D01 p11 直接支持新增的必要要点“函数封装/参数/返回”，grade 1→2。",
             before={"D01_p11_grade": q005_grade_before},
-            after={"D01_p11_grade": 2, "expected_answer_points": q005["expected_answer_points"]},
+            after={
+                "D01_p11_grade": 2,
+                "expected_answer_points": q005["expected_answer_points"],
+            },
         ),
         _decision_entry(
             "q007",
@@ -535,7 +546,18 @@ def _write_human_spotcheck(
         "## 必看题目（队长决策相关）",
         "",
     ]
-    for qid in ("q005", "q007", "q010", "q011", "q012", "q013", "q014", "q020", "q035", "q040"):
+    for qid in (
+        "q005",
+        "q007",
+        "q010",
+        "q011",
+        "q012",
+        "q013",
+        "q014",
+        "q020",
+        "q035",
+        "q040",
+    ):
         q = q_by_id[qid]
         lines.extend(
             [
@@ -569,7 +591,9 @@ def main() -> int:
     parser.add_argument("--source", type=Path, default=Path("evaluation/datasets/v2-candidate"))
     parser.add_argument("--output", type=Path, default=Path("evaluation/datasets/v3-candidate"))
     parser.add_argument(
-        "--inventory", type=Path, default=Path("evaluation/reports/stage07-parser-inventory.json")
+        "--inventory",
+        type=Path,
+        default=Path("evaluation/reports/stage07-parser-inventory.json"),
     )
     args = parser.parse_args()
     build_v3_candidate(

@@ -97,7 +97,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* 内容高于可用聊天区时按起始边对齐，避免带历史范围栏后的 1366×768 顶部被裁切。 */
+  justify-content: flex-start;
+  justify-content: safe center;
   padding: 22px clamp(22px, 5vw, 58px);
   text-align: center;
   background:

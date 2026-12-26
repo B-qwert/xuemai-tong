@@ -167,9 +167,16 @@ def run_answer_evaluation(
     point_summary: dict[str, Any]
     point_by_query: dict[str, dict[str, int]] = {}
     if judgments is None:
-        point_summary = {"status": "not_provided", "judgment_count": 0, "covered_rate": None}
+        point_summary = {
+            "status": "not_provided",
+            "judgment_count": 0,
+            "covered_rate": None,
+        }
     else:
-        point_summary = {"status": "provided", **evaluate_answer_points(queries, judgments)}
+        point_summary = {
+            "status": "provided",
+            **evaluate_answer_points(queries, judgments),
+        }
         point_by_query = {
             item["query_id"]: item["status_counts"] for item in point_summary["per_query"]
         }
@@ -257,7 +264,8 @@ def run_answer_evaluation(
         target = Path(output_json)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(
-            json.dumps(run_info, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8"
+            json.dumps(run_info, ensure_ascii=False, indent=2, sort_keys=True),
+            encoding="utf-8",
         )
     if output_csv:
         target = Path(output_csv)
@@ -269,7 +277,9 @@ def run_answer_evaluation(
             for row in per_query:
                 flat = dict(row)
                 flat["answer_points_status_counts"] = json.dumps(
-                    row["answer_points_status_counts"], ensure_ascii=False, sort_keys=True
+                    row["answer_points_status_counts"],
+                    ensure_ascii=False,
+                    sort_keys=True,
                 )
                 writer.writerow(flat)
     return run_info

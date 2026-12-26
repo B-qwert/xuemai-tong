@@ -9,11 +9,14 @@ import { fixtures } from '@/mock/fixtures';
 import type { ApiError, Paginated } from '@/types/api';
 import type {
   AgentRun,
+  ChatRequest,
   ChatMessage,
   CitationDetail,
+  CitationSummary,
   SessionDetail,
   SessionSummary,
 } from '@/types/chat';
+import type { HistoryScope } from '@/types/history';
 import type {
   Concept,
   ConceptDetail,
@@ -61,6 +64,24 @@ export interface MockStreamRecord {
   userMessage: ChatMessage;
   assistantMessage: ChatMessage;
   run: AgentRun;
+  citations?: CitationDetail[];
+}
+
+export interface MockSelectedHistoryVersion {
+  document_id: string;
+  document_title: string;
+  course_id: string;
+  course_name: string | null;
+  semester_id: string | null;
+  semester_name: string | null;
+  doc_type: DocType;
+  version_id: string;
+  version_no: number;
+  file_name: string;
+  file_ext: string;
+  created_at: string | null;
+  ready_at: string | null;
+  is_current: boolean;
 }
 
 const DOC_TYPES: DocType[] = ['slide', 'note', 'paper', 'exercise', 'other'];
@@ -285,6 +306,11 @@ export class MockDatabase {
       if (Array.isArray(parsed.runs)) {
         this.runs = new Map(parsed.runs as Array<[string, AgentRun]>);
       }
+      if (Array.isArray(parsed.citations)) {
+        // 历史范围 Mock 场景生成的新引用也属于当前标签页的模拟会话；
+        // 不持久化它会让刷新后的旧消息引用 404，看起来像真实引用失效。
+        this.citations = new Map(parsed.citations as Array<[string, CitationDetail]>);
+      }
       if (typeof parsed.counter === 'number' && Number.isFinite(parsed.counter)) {
         this.counter = Math.max(this.counter, Math.floor(parsed.counter));
       }
@@ -308,6 +334,7 @@ export class MockDatabase {
           sessions: this.sessions,
           sessionMessages: Array.from(this.sessionMessages.entries()),
           runs: Array.from(this.runs.entries()),
+          citations: Array.from(this.citations.entries()),
           counter: this.counter,
         }),
       );
@@ -977,7 +1004,15 @@ export class MockDatabase {
     params: Record<string, unknown> | undefined,
   ): Paginated<DocumentCitationItem> {
     this.findDocument(id);
-    let items = this.documentCitations.get(id) ?? [];
+    let items = (this.documentCitations.get(id) ?? []).map((item) => {
+      const detail = this.citations.get(item.citation_id);
+      const versionId = item.version_id ?? detail?.version?.id ?? null;
+      return {
+        ...clone(item),
+        version_id: versionId,
+        is_current: this.citationIsCurrent(id, versionId),
+      };
+    });
     if (queryBoolean(params, 'valid_only')) items = items.filter((item) => item.is_valid);
     return paginate(items, params);
   }
@@ -1055,6 +1090,48 @@ export class MockDatabase {
     return clone(session);
   }
 
+  /** Mock 的 is_current **每次读取时**按当前文档版本关系计算，不缓存旧角色。 */
+  private citationIsCurrent(
+    documentId: string | null | undefined,
+    versionId: string | null | undefined,
+  ): boolean | null {
+    if (!documentId || !versionId) return null;
+    const doc = this.documents.find((item) => item.id === documentId);
+    if (!doc) return null;
+    const versions = this.versionsByDoc.get(doc.id) ?? [];
+    if (!versions.some((item) => item.id === versionId)) return null;
+    const currentId = doc.current_version?.id ?? null;
+    return currentId ? versionId === currentId : null;
+  }
+
+  private enrichCitationDetail(citation: CitationDetail): CitationDetail {
+    const result = clone(citation);
+    if (result.version) {
+      result.version.is_current = this.citationIsCurrent(result.document?.id, result.version.id);
+    }
+    return result;
+  }
+
+  private enrichCitationSummary(citation: CitationSummary): CitationSummary {
+    return {
+      ...clone(citation),
+      is_current: this.citationIsCurrent(citation.document_id, citation.version_id),
+    };
+  }
+
+  private enrichMessageCitations(message: ChatMessage): ChatMessage {
+    return {
+      ...clone(message),
+      ...(message.citations
+        ? { citations: message.citations.map((item) => this.enrichCitationSummary(item)) }
+        : {}),
+    };
+  }
+
+  enrichCitationEvent(citation: CitationSummary): CitationSummary {
+    return this.enrichCitationSummary(citation);
+  }
+
   getSession(id: string, params: Record<string, unknown> | undefined): SessionDetail {
     const session = clone(this.findSession(id));
     const includeMessages = queryBoolean(params, 'include_messages') !== false;
@@ -1063,7 +1140,12 @@ export class MockDatabase {
       Math.max(1, Math.trunc(queryNumber(params, 'message_limit') ?? 50)),
     );
     const messages = this.sessionMessages.get(id) ?? [];
-    return includeMessages ? { ...session, messages: clone(messages.slice(-limit)) } : session;
+    return includeMessages
+      ? {
+          ...session,
+          messages: messages.slice(-limit).map((message) => this.enrichMessageCitations(message)),
+        }
+      : session;
   }
 
   updateSession(id: string, payload: Record<string, unknown>): SessionSummary {
@@ -1090,7 +1172,9 @@ export class MockDatabase {
     params: Record<string, unknown> | undefined,
   ): Paginated<ChatMessage> {
     this.findSession(id);
-    let messages = this.sessionMessages.get(id) ?? [];
+    let messages = (this.sessionMessages.get(id) ?? []).map((message) =>
+      this.enrichMessageCitations(message),
+    );
     if (queryString(params, 'order') === 'desc') messages = [...messages].reverse();
     return paginate(messages, params);
   }
@@ -1098,7 +1182,7 @@ export class MockDatabase {
   getCitation(id: string): CitationDetail {
     const citation = this.citations.get(id);
     if (!citation) fail(404, 'CITATION_NOT_FOUND', '引用不存在或不可访问。', { citation_id: id });
-    return clone(citation);
+    return this.enrichCitationDetail(citation);
   }
 
   getAgentRun(id: string): AgentRun {
@@ -1107,6 +1191,161 @@ export class MockDatabase {
     return clone(run);
   }
 
+  /**
+   * 阶段八临时 Mock 校验：只实现本轮约定的 include_history/version_ids 请求语义。
+   * 真实权限与最终范围仍由后端负责，此方法只用于前端交互与失败路径验证。
+   */
+  resolveChatHistoryScope(
+    request: ChatRequest,
+  ): { scope: HistoryScope; versions: MockSelectedHistoryVersion[] } | null {
+    if (request.include_history !== undefined && typeof request.include_history !== 'boolean') {
+      fail(400, 'VALIDATION_ERROR', 'include_history 必须为布尔值。', {
+        field: 'include_history',
+        reason: 'request_validation_error',
+        reason_code: 'request_validation_error',
+      });
+    }
+    const includeHistory = request.include_history === true;
+    const rawIds = request.version_ids;
+    if (!includeHistory) {
+      if (rawIds == null) return null;
+      if (!Array.isArray(rawIds)) {
+        fail(400, 'VALIDATION_ERROR', 'version_ids 必须为数组或 null。', {
+          field: 'version_ids',
+          reason: 'request_validation_error',
+          reason_code: 'request_validation_error',
+        });
+      }
+      if (rawIds.length === 0) return null;
+      fail(400, 'VALIDATION_ERROR', '未启用历史模式时不能携带 version_ids。', {
+        field: 'version_ids',
+        reason: 'request_validation_error',
+        reason_code: 'request_validation_error',
+      });
+    }
+    if (!Array.isArray(rawIds) || rawIds.length === 0) {
+      fail(400, 'VALIDATION_ERROR', '显式历史范围必须包含非空 version_ids。', {
+        field: 'version_ids',
+        reason: 'request_validation_error',
+        reason_code: 'request_validation_error',
+      });
+    }
+    const ids: string[] = [];
+    for (const item of rawIds) {
+      if (
+        typeof item !== 'string' ||
+        item.length === 0 ||
+        item.length > 200 ||
+        item.trim() !== item
+      ) {
+        fail(400, 'VALIDATION_ERROR', 'version_ids 含空白、超长项或非字符串。', {
+          field: 'version_ids',
+          reason: 'request_validation_error',
+          reason_code: 'request_validation_error',
+        });
+      }
+      // 最终契约：重复 ID 可接受，按首次出现顺序去重。
+      if (!ids.includes(item)) ids.push(item);
+    }
+
+    for (const semesterId of request.semester_ids ?? []) {
+      if (
+        typeof semesterId !== 'string' ||
+        !this.semesters.some((item) => item.id === semesterId)
+      ) {
+        fail(400, 'VALIDATION_ERROR', '检索学期范围包含无效标识。', {
+          field: 'semester_ids',
+          reason: 'scope_id_not_found',
+          reason_code: 'scope_id_not_found',
+        });
+      }
+    }
+    for (const courseId of request.course_ids ?? []) {
+      if (typeof courseId !== 'string' || !this.courses.some((item) => item.id === courseId)) {
+        fail(400, 'VALIDATION_ERROR', '检索课程范围包含无效标识。', {
+          field: 'course_ids',
+          reason: 'scope_id_not_found',
+          reason_code: 'scope_id_not_found',
+        });
+      }
+    }
+    if ((request.doc_types ?? []).some((item) => !DOC_TYPES.includes(item))) {
+      fail(400, 'VALIDATION_ERROR', '检索资料类型包含无效枚举。', {
+        field: 'doc_types',
+        reason: 'request_validation_error',
+        reason_code: 'request_validation_error',
+      });
+    }
+
+    const selected: MockSelectedHistoryVersion[] = [];
+    for (const versionId of ids) {
+      let doc: DocumentListItem | undefined;
+      let version: DocumentVersionSummary | undefined;
+      for (const candidate of this.documents) {
+        const found = (this.versionsByDoc.get(candidate.id) ?? []).find(
+          (item) => item.id === versionId,
+        );
+        if (found) {
+          doc = candidate;
+          version = found;
+          break;
+        }
+      }
+      if (!doc || !version || doc.deleted_at) {
+        fail(404, 'VERSION_NOT_FOUND', '历史版本不存在或不可访问。', {
+          field: 'version_ids',
+          reason: 'version_not_found',
+          reason_code: 'version_not_found',
+        });
+      }
+      if (version.status !== 'ready') {
+        fail(400, 'VALIDATION_ERROR', '所选版本尚未就绪。', {
+          field: 'version_ids',
+          reason: 'version_not_ready',
+          reason_code: 'version_not_ready',
+          version_id: versionId,
+        });
+      }
+      const semesterConflict = Boolean(
+        request.semester_ids?.length &&
+        (!doc.semester_id || !request.semester_ids.includes(doc.semester_id)),
+      );
+      const courseConflict = Boolean(
+        request.course_ids?.length && !request.course_ids.includes(doc.course_id),
+      );
+      const typeConflict = Boolean(
+        request.doc_types?.length && !request.doc_types.includes(doc.doc_type),
+      );
+      if (semesterConflict || courseConflict || typeConflict) {
+        fail(400, 'VALIDATION_ERROR', '所选版本超出当前学期/课程/资料类型范围。', {
+          field: 'version_ids',
+          reason: 'version_out_of_scope',
+          reason_code: 'version_out_of_scope',
+          version_id: versionId,
+        });
+      }
+      selected.push({
+        document_id: doc.id,
+        document_title: doc.title,
+        course_id: doc.course_id,
+        course_name: doc.course_name ?? null,
+        semester_id: doc.semester_id ?? null,
+        semester_name: doc.semester_name ?? null,
+        doc_type: doc.doc_type,
+        version_id: version.id,
+        version_no: version.version_no,
+        file_name: version.file_name,
+        file_ext: version.file_ext,
+        created_at: version.created_at ?? null,
+        ready_at: version.ready_at ?? null,
+        is_current: doc.current_version?.id === version.id,
+      });
+    }
+    return {
+      scope: { include_history: true, version_ids: ids },
+      versions: selected,
+    };
+  }
   recordMockStream(record: MockStreamRecord): void {
     const session = this.sessions.find((item) => item.id === record.sessionId);
     const now = this.now();
@@ -1118,6 +1357,9 @@ export class MockDatabase {
     messages.push(clone(record.userMessage), clone(record.assistantMessage));
     this.sessionMessages.set(record.sessionId, messages);
     this.runs.set(record.run.id, clone(record.run));
+    for (const citation of record.citations ?? []) {
+      this.citations.set(citation.id, clone(citation));
+    }
     this.bumpStat('messages', 2);
     this.persistMockChatState();
   }

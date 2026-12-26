@@ -48,6 +48,25 @@ export function listDocuments(
   });
 }
 
+/** 逐页读取全部资料；循环以第一页 total_pages 为准，不凭 total 拼造缺失资料。 */
+export async function listAllDocuments(
+  params: Omit<DocumentQuery, 'page' | 'page_size'> = {},
+  options: { pageSize?: number; signal?: AbortSignal } = {},
+): Promise<DocumentListItem[]> {
+  const pageSize = Math.max(1, Math.min(100, Math.trunc(options.pageSize ?? 100)));
+  const first = await listDocuments({ ...params, page: 1, page_size: pageSize }, options.signal);
+  const byId = new Map<string, DocumentListItem>();
+  for (const doc of first.items) byId.set(doc.id, doc);
+  let totalPages = Math.max(1, first.total_pages || 1);
+  for (let page = 2; page <= totalPages; page += 1) {
+    const current = await listDocuments({ ...params, page, page_size: pageSize }, options.signal);
+    if (current.items.length === 0) break;
+    for (const doc of current.items) byId.set(doc.id, doc);
+    totalPages = Math.max(totalPages, current.total_pages || 1);
+  }
+  return [...byId.values()];
+}
+
 export function getDocument(id: string, signal?: AbortSignal): Promise<DocumentDetail> {
   return apiRequest<DocumentDetail>({ url: `/documents/${encodeURIComponent(id)}`, signal });
 }

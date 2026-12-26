@@ -69,7 +69,9 @@ def test_adapter_loads_answer_only_jsonl(tmp_path: Path) -> None:
     assert records[0]["answer"] == "答案"
 
 
-def test_answer_evaluation_counts_answers_citations_refusal_and_judgments(tmp_path: Path) -> None:
+def test_answer_evaluation_counts_answers_citations_refusal_and_judgments(
+    tmp_path: Path,
+) -> None:
     dataset = _write_dataset(
         tmp_path / "dataset",
         queries=[
@@ -140,7 +142,9 @@ def test_answer_evaluation_counts_answers_citations_refusal_and_judgments(tmp_pa
     assert "answer_points_status_counts" in output_csv.read_text(encoding="utf-8-sig")
 
 
-def test_answer_evaluation_without_results_is_explicitly_not_executed(tmp_path: Path) -> None:
+def test_answer_evaluation_without_results_is_explicitly_not_executed(
+    tmp_path: Path,
+) -> None:
     dataset = _write_dataset(
         tmp_path / "dataset",
         queries=[{"id": "q1", "query": "x", "type": "single_hop", "split": "tune"}],
@@ -153,7 +157,9 @@ def test_answer_evaluation_without_results_is_explicitly_not_executed(tmp_path: 
     assert info["answer_metrics"]["llm_calls"] == 0
 
 
-def test_answer_evaluation_reports_formal_no_answer_judgment_separately(tmp_path: Path) -> None:
+def test_answer_evaluation_reports_formal_no_answer_judgment_separately(
+    tmp_path: Path,
+) -> None:
     dataset = _write_dataset(
         tmp_path / "dataset",
         queries=[{"id": "q1", "query": "x", "type": "no_answer", "split": "test"}],

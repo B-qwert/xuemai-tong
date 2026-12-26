@@ -1285,6 +1285,7 @@ def trace_concepts(
     top_n: int = 5,
     use_retrieval: bool | None = None,
     retrieval_hits: list[dict[str, Any]] | None = None,
+    retrieval_top_n: int | None = None,
     provider: Any | None = None,
     store: Any | None = None,
 ) -> dict[str, Any]:
@@ -1311,14 +1312,18 @@ def trace_concepts(
         else:
             from app.rag.retrieval.hybrid import RetrievalError, retrieve
 
-            retrieval_top_n = min(20, max(5, top_n * 2))
+            effective_retrieval_top_n = (
+                retrieval_top_n if retrieval_top_n is not None else min(20, max(5, top_n * 2))
+            )
+            if not 1 <= int(effective_retrieval_top_n) <= 20:
+                raise ValueError("retrieval_top_n 必须在 1..20")
             try:
                 hits, info = retrieve(
                     session,
                     user_id=user_id,
                     query=query,
                     mode="hybrid",
-                    top_n=retrieval_top_n,
+                    top_n=int(effective_retrieval_top_n),
                     provider=provider,
                     store=store,
                 )
@@ -1331,7 +1336,7 @@ def trace_concepts(
                         user_id=user_id,
                         query=query,
                         mode="bm25",
-                        top_n=retrieval_top_n,
+                        top_n=int(effective_retrieval_top_n),
                         provider=provider,
                         store=store,
                     )

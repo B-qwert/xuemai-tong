@@ -32,7 +32,8 @@ def write_json(path: Path, value: Any) -> None:
 
 def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     path.write_text(
-        "\n".join(json.dumps(row, ensure_ascii=False) for row in rows) + "\n", encoding="utf-8"
+        "\n".join(json.dumps(row, ensure_ascii=False) for row in rows) + "\n",
+        encoding="utf-8",
     )
 
 
@@ -220,7 +221,11 @@ ROUND2 = [
         "decision": "A",
         "summary": "同意v4新题/答案/两条必要证据；不宣称DB哈希索引实现/复杂度等同哈希表；接受与q025/q026合理共享",
     },
-    {"query_id": "q013", "decision": "A", "summary": "同意v4题干、四个答案要点及四条必要证据"},
+    {
+        "query_id": "q013",
+        "decision": "A",
+        "summary": "同意v4题干、四个答案要点及四条必要证据",
+    },
     {
         "query_id": "q015",
         "decision": "A",

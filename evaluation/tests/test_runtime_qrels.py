@@ -130,7 +130,8 @@ def test_existing_ids_must_match_the_mapping() -> None:
     )
     assert "原 qrel version_id 与新映射不一致" in mismatch_version.report["rejected"][0]["reason"]
     same = convert_runtime_qrels(
-        [_qrel(chunk_id="runtime-chunk-1", version_id="runtime-version-1")], [_mapping()]
+        [_qrel(chunk_id="runtime-chunk-1", version_id="runtime-version-1")],
+        [_mapping()],
     )
     assert same.report["converted_count"] == 1
 

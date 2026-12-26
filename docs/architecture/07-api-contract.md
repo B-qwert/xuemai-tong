@@ -2125,6 +2125,185 @@ version 的完整标识（不再用 8 字符截断占位）；同一轮仅修前
 是 AgentRun 记录数（含失败/重试/离线替身，**不是付费数**），`today.actual_paid_calls=null`
 且状态 `unavailable`（尚无可靠按用户付费账本，不伪造 0）。所有统计仍按用户过滤。
 
+### 10.7 阶段八第一轮：显式历史可信范围（后端增量）
+
+- `ChatRequest` 关闭兼容新增 `include_history: bool = false` 与 `version_ids: list[str] | None = null`；
+  `/chat` 与 `/chat/stream` 共用同一 schema 和验证。默认 current-only 不变。
+  `include_history=true` 必须提供非空真实 version ID；false 传非空 `version_ids` 返回
+  `400 VALIDATION_ERROR`。重复 ID 保持首次出现顺序去重。该规则对 `/search` 同步收紧；
+  原“false 时静默忽略 version_ids”的旧行为不再保留。
+- 服务端逐项验证版本属于当前用户、未删除文档、READY、存在于请求的学期/课程/资料类型范围、
+  子块和 published 向量索引完整。未知/跨用户/已删除统一返回 `404 VERSION_NOT_FOUND`
+  （同一脱敏消息，不暴露他人资源存在性）；请求范围冲突/未就绪/索引无效返回
+  `400 VALIDATION_ERROR`，`error.details.reason` 为 `version_out_of_scope`、
+  `version_not_ready` 或 `version_index_invalid`。任一 ID 失败即拒绝整个范围，
+  不回退当前版本、不扩大、不部分采用。验证在任何占位消息/run 持久化前完成。
+- 验证后的范围只绑定到本次 `PreparedRun.scope` / `AgentServices` 与 AgentState，
+  不是全局开关、不从旧 session 消息继承。`search_knowledge` 只把绑定的范围传给
+  `retrieve`；`SearchInput` 仍 `extra=forbid`，模型传 `include_history/version_ids`
+  即 `AGENT_TOOL_INVALID`。`trace_knowledge` 在显式历史范围下不使用未按版本建模的
+  概念图谱，只执行同范围真实 retrieval 并返回 `history_mode=scoped_retrieval_only`、
+  `graph_relations_available=false`、空 axes/relations；不构造历史前置关系。
+  `locate_source` 的 citation/triple 必须落在本次版本范围；历史范围允许旧版 READY，
+  current-only 拒绝旧版。真实 document/version/chunk 标识保留，
+  `is_valid`、`file_available`、`semantic_support="not_checked"` 仍分开。
+- 兼容回显：`ChatResponse.scope`（新响应必有，旧记录可 null）、`AgentRun.scope`
+  （从 `plan_json.scope` 读取，旧 run 可 null）和 SSE `agent_start.scope`/
+  `retrieval_result.scope`，结构均为 `HistoryScope{include_history: bool,
+  version_ids: string[]}`；current-only 回显空数组。事件名、顺序、唯一 done 和
+  done 的 `succeeded/failed/degraded` 语义不变。前到后范围由后端生成，不取模型自述。
+  `retrieval_result.filters` 同步增加 `include_history/version_ids/scope`。
+  `run.plan_json` 持久化同一范围；`ChatMessage` 无新列，通过 `agent_run_id`
+  与同一 run 的范围/终态一致。C 侧需按可选字段兼容前端类型/展示，本轮不改 `frontend/`。
+- 固定的内部实验适配器是 `app.experiments.fixed_rag.run_fixed_rag`（不新增 HTTP 路由）。
+  其请求/结果、预算注入、错误与失败状态见仓库外
+  `stage-08-leader-work/round-01/stage-08-leader-experiment-adapter-contract.md`。
+  它复用同一 `retrieve`、`app.agent.answer_prompt` 的最终回答提示约束、统一
+  `DeepSeekClient` 与引用校验，默认 ZeroBudget；不给预算/受控 client 时不发 HTTP。
+  `temperature=0.0`、`max_tokens=1500`、thinking 关闭，成本字段为 `null`/
+  `cost_status="unavailable"`，不把估算冒充可靠账单。
+
+### 10.8 阶段八第二轮：范围回显、引用角色与实验适配增量
+
+权威字段定义见 [openapi.yaml](../contracts/openapi.yaml)；完整独立交付稿在仓库外
+`stage-08-leader-work/round-02/stage-08-round-02-shared-contract.md`。
+
+- **范围字段统一为 `scope`**：`ChatResponse.scope`、`AgentRun.scope`、SSE
+  `agent_start.scope`、`retrieval_result.scope` 沿用第一轮结构
+  `HistoryScope{include_history, version_ids}`；本轮新增 **`done.scope`**。
+  新 run 的正常/降级/失败及可获得 `prepared.scope` 的 worker 异常分支都返回后端
+  验证后的范围；OpenAPI 为兼容旧服务 optional。`done.scope` 只证明可信范围，
+  不代表 `done.status` 成功；断线不保证收到 done。显式历史请求的终态确认应以
+  `done.scope` 为准，不能仅凭 `agent_start.scope` 或 `retrieval_result.scope`。
+- **三层区分**：请求 `requested_scope` / `requested_filters`，后端验证的 `scope`，
+  实际工具返回证据的 `retrieved_version_ids`。`AgentRun` 本轮新增
+  `requested_scope`、`requested_filters`、`retrieved_version_ids`；新 run 非 null
+  （无检索为空数组），旧 run 缺字段返回 null（不推断 current-only）。持久化到
+  既有 `AgentRun.plan_json`，无新增 DB 列；刷新后由 assistant message 的
+  `agent_run_id` 读取 `GET /agent/runs/{id}`。普通过滤器 `RequestFilters` 使用
+  空数组表示无限定；不把 `scope` 当实际命中版本或 citations。
+- SSE `retrieval_result` 本轮新增 `retrieved_version_ids: string[]`（该工具实际
+  返回的 distinct 版本，按首次出现顺序；search/trace 为真实命中，locate 为空）。
+  `retrieval_result.top_k` 为实际有效 top_k（实验限制后）；另附
+  `requested_top_n` 辅助审计。
+- **引用角色**：`CitationSummary.is_current`、`CitationDetail.version.is_current`、
+  `DocumentCitationItem.version_id/is_current`（均 `boolean|null`）本轮新增；
+  SSE `citation` 事件复用 `CitationSummary`，因此同样返回 `is_current`。
+  `is_current` 是读取时与 `Document.current_version_id` 的实际关系：能够确认是/
+  不是/无法确认（null），不按 version_no、include_history 或模型文本推断；与
+  `is_valid`、`file_available`、`semantic_support` 独立。历史引用与文件 URL 仍
+  精确绑定实际 cited document+version，不能借当前文件。
+- **错误细节**：继续使用既有码（`VALIDATION_ERROR`、`VERSION_NOT_FOUND`、
+  `DOCUMENT_NOT_FOUND`、`SESSION_NOT_FOUND`、`RUN_NOT_FOUND`、`CITATION_NOT_FOUND`、
+  `FILE_MISSING` 等），历史 scope 错误的 `details` 稳定包含
+  `field/reason/reason_code`；Pydantic 参数错误含 `field/reason/reason_code`。
+  空白/首尾空白版本 ID 本轮为 400；重复 ID 仍去重；未知/跨用户/已删版本仍同一
+  404 脱敏。`/search` 也保留 reason_code。流前错误为 HTTP JSON，流内错误为
+  SSE `error{code,message,recoverable}` 后唯一 done failed；不得把 degraded 当
+  HTTP 错误，不得把缺失 done 当成功。C 第一轮临时 `HISTORY_*`/`VERSION_DELETED`
+  等码仍不是后端错误码。
+- **Agent 实验限制**：`AgentServices.retrieval_top_n_limit` 仅由实验适配器设置，
+  产品默认 None 不变；本轮 P0 设 10，search 与 trace 的真实 retrieval 路径均
+  截到上限、不强制取满；`trace_concepts` 新增 optional `retrieval_top_n` 默认
+  行为不变。实验适配器输出每次 requested/effective top_k 和范围。
+- **真实实验 Adapter**：`app.experiments.stage08_adapter.LeaderStage08Adapter`
+  （`synthetic_test_only=False`，`adapter_id=leader-stage08-real-v1`），由 B 注入
+  `execute_formal_plan`。它不读取 `context.qrels_by_query`/expected 字段；exp1
+  vector/bm25/hybrid 共用 `retrieve` Top10；exp2 真实 Fixed/Agent（相同 scope、
+  共享最终回答模板、context 预算、0.0/1500）；exp3 plain/trace 共用真实 Hybrid
+  Top10 base，trace 额外证据分栏且无生成模型；exp4 P1 不实现。完整输出字段/预算/
+  运行时绑定见 round-02 共享契约和适配器报告。
+- **Runtime binding**：新增只读 exporter `app.services.runtime_binding`
+  （`stage08-runtime-state-v1`/`stage08-runtime-eval-provenance-v1`）。固定判定
+  `stage07-delivery-6cb4287151de`、collection
+  `xuemai_stage07_final_delivery_v6`、embedding qwen3-embedding:0.6b/1024；
+  实际 runtime qrels 68 行/34 个有 qrel 的不同 query（40 queries 中 6 个 no_answer
+  无 qrel）。**B 第一轮报告的旧 v5 `stage07-final-8e9f5654bfd4` 和 qrels“40 个不同
+  query”是错误契约文字**，B 需按 frozen META/真实导出修正。当前 dirty 工程包
+  `git_dirty=true`/`formal_experiment_ready=false`，只作工程验证；正式运行要求
+  后续获准 clean commit 后重生成/核验，不改原冻结凭证。复用原索引，不重建。
+- **共享 Mock**：本轮新增字段全部为 optional/兼容，既有 17 个被 `check_mock_sync.py`
+  引用/比较的共享 Mock 保持原样有效，前端 17 个副本继续 17/17 字节同步；A 另新增
+  `stage08-round-02-final-fields.example.json`（共享-only，非前端引用文件）补齐
+  requested/scope/retrieved、done.scope、is_current 与 reason_code 权威示例。
+  C 在统一集成时再决定是否将该示例纳入前端 fixtures 并复制副本；不修改已有 C 文件。
+
+## 10.9 统一集成工程补充（2026-12-25）
+
+- **受控本地模型替身入口**：产品 `chat` API 仍默认返回无付费客户端。为真实前后端联调，
+  `chat_service.local_standin_client_if_authorized_else_none` 新增独立工程门禁：
+  仅当 `XUEMAI_ALLOW_LOCAL_STANDIN=1`、未设置 paid/formal 授权变量、已配置（可为
+  假值的）Key 且 `DEEPSEEK_BASE_URL` 为 plain-HTTP loopback 时，返回经过
+  `SqliteBatchBudget` 的统一 `DeepSeekClient`。它不是付费授权；正式/生产行为、
+  paid 门禁与已有 `paid_client_if_authorized_else_none` 保持。替换预算状态文件由
+  `XUEMAI_LOCAL_STANDIN_BUDGET_DB` 隔离，调用上限默认 40、最大 200。
+- **cost guard 请求大小硬门禁**：`Stage08CostGuard` 增加 `max_request_bytes`（默认
+  `max_input_tokens_per_call - 1024`，20k 假设时为 18976 bytes）与
+  `reserve(..., request_size_bytes=...)`。`DeepSeekClient.chat` 在 guard 预占与
+  Task/Batch 预占之前，对包含 messages/tools/thinking 等实际出站字段的紧凑 UTF-8
+  JSON 序列化字节数进行上限检查；超限抛 `BudgetExceededError`，不发 HTTP、不消费
+  三层额度。该字节上限是保守请求大小约束，不等价 DeepSeek tokenizer 计数；服务端
+  token 数/最终账单硬上限仍需正式付费前总协调确认。
+- **真实 E2E**：`frontend/e2e/stage08-history-scope-real.spec.ts` 不再是跳过占位，
+  使用真实 Vite、FastAPI、隔离 runtime、Ollama embedding 与 loopback HTTP 替身。
+  输出是工程结果（模型名带 local-controlled-standin），不是真实 DeepSeek/正式实验。
+- **新增会话 URL 同步竞态修复**：统一集成回归发现，快速流在 URL 同步 effect 前已结束时，
+  ChatPage 会把同一 `activeSessionId` 误当重新打开并 `loadSession`，覆盖刚收到的
+  `requested_scope/done.scope`，使历史提示退回 current-only。现仅在目标会话与
+  activeSessionId 不同才加载；真正切换仍保留 `conversationEpoch/sessionLoadSeq` 代次
+  校验。`tests/history-scope-ui.test.tsx` 复测通过，C 的 4 项会话隔离确定性回归
+  及 chat-lifecycle 通过。
+
+## 10.10 正式实验前安全收尾（2026-12-26 第一批）
+
+- **Runner 子集选择**：`formal_runner` 计划新增 optional `selected_query_ids`
+  （非空字符串数组或 null；缺失/显式 null 保持完整 split）。显式选择仅允许当前
+  split 的真实 ID；空数组、重复、空白、未知、跨 split 类型错误均阻断且不回退全
+  split。实验三先应用原 cross_semester 过滤，再与选中集合取交集（4题计划只跑
+  q001）。规范顺序为冻结 queries.jsonl 的 dataset 顺序，输入顺序不具执行语义。
+  该字段进入 normalized plan 与 plan_fingerprint、manifest、恢复身份；check/dry-run/
+  summary/report 输出 selected_query_ids、expected_record_count、selection_mode。
+  缺失字段的旧计划不新增字段、保留原 fingerprint；显式子集改变指纹，不能复用不同
+  子集状态。结果摘要标注 explicit_subset，不冒充完整 split 实验。
+- **隔离 runtime 恢复复用**：B `prepare_isolated_runtime` 在输出目录写入
+  `.runtime-isolated-identity.json`（export SHA+runtime 文件初始清单）。恢复时
+  同一 output/exports/清单可复用已使用目录；Chroma 子树允许正常运行时改写；
+  runtime.sqlite3/storage 等非 Chroma 文件仍必须与初始 SHA 一致，marker 缺失或
+  被篡改仍走严格原清单校验。原 runtime 不被写入。
+- **G13 故障注入（工程）**：12 场景使用真实 Runner/Adapter/DeepSeekClient/SQLite
+  batch budget+cost guard+IntentJournal+RunDirectoryLock+raw+loopback HTTP 替身；
+  worker 通过进程内 hook/os._exit/真实 HTTP hang/并发进程注入，不改变生产恢复语义。
+  F08 的 real-mode-only `allow_retry_missing_completed=False` 分支由生产
+  `QueryIntentJournal.reconcile_with_records` 直接执行后，再由真实 Runner resume。
+  结果全部为 `SYNTHETIC_TEST_ONLY` 工程证据，不是真实付费/正式结果。详细见仓库外
+  `stage-08-integration-work/pre-formal-safety/reports/`。
+
+## 10.11 正式实验前最终安全复核与增量交付（2026-12-26 第二批）
+
+- **隔离 runtime 内容完整性**：最终导出新增 `vector_content_sha256_by_chunk_id`
+  与 `vector_content_fingerprint_sha256`（实际存储向量的 little-endian float32 内容摘要），
+  来源绑定守卫核对摘要键集与 export child chunk 一致、格式与聚合值。部分旧绑定无此字段
+  仍按历史格式只读保留；本轮新正式绑定必须带此字段。
+- 恢复复用 `.runtime-isolated-identity.json` 升级为 v2，除 export SHA/文件清单外保存
+  初次隔离时实际向量内容摘要。恢复前真实打开隔离 SQLite/Chroma 并验证：collection
+  名及 `hnsw:space=cosine`、实际数量=SQLite child 数=export 发布数、无缺失/额外 ID、
+  各向量有限且维度一致、`user_id/document_id/version_id/chunk_id/parent_id/content_hash/
+  indexing_status/vector_dim` 及课程/学期/资料类型等关键 metadata 与 SQLite+映射一致、
+  实际向量内容摘要与 export/marker 一致；非 Chroma 文件仍比对原始 SHA。向量替换即使
+  ID/metadata/数量/维度 不变也会失败关闭。
+- **正式实验 Agent 未知结果策略**：`ProductionAgent` 新增可选
+  `retry_on_unknown_http_outcome=True`（普通产品聊天保持历史最多一次瞬态重试）；
+  `LeaderStage08Adapter` 构造正式实验 Agent 时显式设为 `False`。正式模式对超时、
+  响应中断、非法/截断 JSON（`status_code is None`）以及可能已转发后才出现的
+  网关 502/504（视为未知）不自动重试；仅显式 408/429 与非网关 5xx 仍可按
+  原 TaskBudget `max_retries` 限制重试一次。每次重试仍独立经过 guard/batch/task 预留，
+  批量上限 16 对所有真实 HTTP 发起（含允许的重试）硬约束；B 的 32 仅预检。
+  所有相关 HTTP 探针均为 loopback `SYNTHETIC_TEST_ONLY`，不是真实 DeepSeek 质检。
+- **正式来源指纹实算**：`verify_source_binding` 的 formal 路径（非 fixture/engineering）
+  在已有 `provenance_mode_and_export_trust` 检查中额外核对 provenance/export 的
+  `source_fingerprint_sha256` 一致，并按实际 tracked 文件内容重算 source fingerprint
+  比对；篡改两处标记并同步重签 package manifest 仍会失败关闭。检查总数保持 13。
+
 ## 11. 相关文档
 
 - [03 数据库设计](./03-database-design.md)（字段来源）

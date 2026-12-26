@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, ValidationInfo, field_validator
 
 from app.core.constants import DocType
 from app.schemas.common import ApiModel
@@ -26,7 +26,7 @@ class SearchRequest(ApiModel):
         description="RRF 平滑常数 k（排名融合参数，默认60，范围1-1000；不是分数权重/置信度）。",
     )
     include_history: bool = False
-    version_ids: list[str] | None = None
+    version_ids: list[str] | None = Field(default=None, validate_default=True)
 
     @field_validator("query")
     @classmethod
@@ -36,14 +36,35 @@ class SearchRequest(ApiModel):
             raise ValueError("query 不能为空")
         return value
 
-    @field_validator("semester_ids", "course_ids", "version_ids")
+    @field_validator("semester_ids", "course_ids")
     @classmethod
-    def _unique_ids(cls, value: list[str] | None) -> list[str] | None:
+    def _unique_scope_ids(cls, value: list[str] | None) -> list[str] | None:
         if value is None:
             return None
         if any(not item or len(item) > 200 for item in value):
             raise ValueError("过滤 ID 无效")
         return list(dict.fromkeys(value))
+
+    @field_validator("version_ids")
+    @classmethod
+    def _history_version_ids(
+        cls, value: list[str] | None, info: ValidationInfo
+    ) -> list[str] | None:
+        include = bool(info.data.get("include_history", False))
+        if value is None:
+            if include:
+                raise ValueError("include_history=true 时必须提供非空 version_ids")
+            return None
+        if any(not item.strip() or item != item.strip() or len(item) > 200 for item in value):
+            raise ValueError("历史版本 ID 无效")
+        normalized = list(dict.fromkeys(value))
+        if include:
+            if not normalized:
+                raise ValueError("include_history=true 时必须提供非空 version_ids")
+            return normalized
+        if normalized:
+            raise ValueError("include_history=false 时不得提供非空 version_ids")
+        return None
 
 
 class SearchTiming(ApiModel):

@@ -58,6 +58,7 @@ import type {
 } from '@/types/library';
 import { isCitationsEndpointUnavailable } from '@/utils/errors';
 import { formatDateTime, formatFileSize } from '@/utils/format';
+import { historyVersionRoleLabel } from '@/utils/historyScope';
 import { DOC_TYPE_LABEL, TASK_TYPE_LABEL, isProcessingStatus } from '@/utils/labels';
 import { getTaskError } from '@/utils/task';
 import { mergeDocumentVersions } from '@/utils/version';
@@ -725,6 +726,23 @@ export function DocumentDetailPage(): React.ReactElement {
                 ) : (
                   <Tag color="warning">引用已失效</Tag>
                 )}
+                <Tag
+                  color={
+                    citation.is_current === true
+                      ? 'blue'
+                      : citation.is_current === false
+                        ? 'purple'
+                        : 'default'
+                  }
+                >
+                  {historyVersionRoleLabel(
+                    citation.is_current === true
+                      ? 'current'
+                      : citation.is_current === false
+                        ? 'historical'
+                        : 'unknown',
+                  )}
+                </Tag>
                 <span>
                   {citation.page_no != null
                     ? `第 ${citation.page_no} 页`
