@@ -246,6 +246,63 @@ def test_cost_guard_oversized_request_is_rejected_before_any_quota_or_http(tmp_p
     assert summary["used_cny"] == 0
 
 
+def test_cost_guard_size_matches_actual_outbound_httpx_json_bytes(tmp_path, monkeypatch):
+    calls: list[bytes] = []
+    observed_sizes: list[int | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.content)
+        return httpx.Response(200, json=_response(usage=True))
+
+    guard = Stage08CostGuard(
+        state_file=tmp_path / "cost.sqlite3",
+        batch_id="stage08-cost-size-wire",
+        max_cost_cny=10.0,
+        max_input_tokens_per_call=20_000,
+    )
+    original_reserve = guard.reserve
+
+    def spy_reserve(*, purpose, max_tokens, model="", request_size_bytes=None):
+        observed_sizes.append(request_size_bytes)
+        return original_reserve(
+            purpose=purpose,
+            max_tokens=max_tokens,
+            model=model,
+            request_size_bytes=request_size_bytes,
+        )
+
+    monkeypatch.setattr(guard, "reserve", spy_reserve)
+    client = DeepSeekClient(
+        budget=_task_budget(),
+        transport=httpx.MockTransport(handler),
+        cost_guard=guard,
+    )
+    client.chat(
+        "stage08_wire_size_test",
+        [
+            {"role": "system", "content": "系统提示"},
+            {"role": "user", "content": "中文 + English + 😀"},
+        ],
+        tools=[
+            {
+                "type": "function",
+                "function": {
+                    "name": "search_knowledge",
+                    "description": "带中文描述的 JSON Schema",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {"query": {"type": "string", "maxLength": 200}},
+                    },
+                },
+            }
+        ],
+        max_tokens=123,
+        temperature=0.25,
+    )
+    assert len(calls) == 1
+    assert observed_sizes == [len(calls[0])]
+
+
 @pytest.mark.parametrize(
     "name,messages,tools",
     [

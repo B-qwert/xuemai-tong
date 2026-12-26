@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from xuemai_eval.formal_runner import (
     REAL_ADAPTER_ID,
     SYNTHETIC_MARKER,
     OfflineTestAdapter,
+    _budget_snapshot,
     _context_for_adapter,
     _execution_plan_for_adapter,
     _normalize_result,
@@ -685,3 +687,255 @@ def test_cli_plan_file_dry_run_offline(tmp_path: Path, capsys: pytest.CaptureFix
     assert payload["dry_run"] is True
     assert payload["selected_query_count"] == 8
     assert not (tmp_path / "run-out").exists()
+
+
+_SUBSET_4 = ["q001", "q014", "q023", "q034"]
+_SUBSET_4_CANONICAL = ["q001", "q014", "q023", "q034"]
+
+
+def test_selected_query_ids_valid_subset_is_canonical_and_changes_fingerprint(
+    tmp_path: Path,
+) -> None:
+    runtime = make_runtime_input(tmp_path)
+    full = make_plan(tmp_path, runtime, split="tune", groups=["vector", "bm25"])
+    selected = make_plan(
+        tmp_path,
+        runtime,
+        split="tune",
+        groups=["vector", "bm25"],
+        selected_query_ids=list(reversed(_SUBSET_4)),
+        output_dir=str(tmp_path / "selected-out"),
+    )
+    full_checked = check_formal_plan(full, repo_root=REPO_ROOT)
+    checked = check_formal_plan(selected, repo_root=REPO_ROOT)
+    assert full_checked["ok"] is True
+    assert checked["ok"] is True, checked["blockers"]
+    assert checked["selected_query_ids"] == _SUBSET_4_CANONICAL
+    assert checked["selected_query_count"] == 4
+    assert checked["expected_record_count"] == 8
+    assert checked["plan"]["selected_query_ids"] == _SUBSET_4_CANONICAL
+    assert checked["plan"]["plan_fingerprint"] != full_checked["plan"]["plan_fingerprint"]
+
+    # Input order is not execution semantics: the same subset in a different order
+    # canonicalizes to the same plan and therefore the same fingerprint.
+    reordered = copy.deepcopy(selected)
+    reordered["selected_query_ids"] = ["q034", "q001", "q023", "q014"]
+    assert (
+        check_formal_plan(reordered, repo_root=REPO_ROOT)["plan"]["plan_fingerprint"]
+        == checked["plan"]["plan_fingerprint"]
+    )
+    # Explicit null and an omitted field keep the old full-split fingerprint.
+    null_field = copy.deepcopy(full)
+    null_field["selected_query_ids"] = None
+    null_checked = check_formal_plan(null_field, repo_root=REPO_ROOT)
+    assert null_checked["plan"]["plan_fingerprint"] == full_checked["plan"]["plan_fingerprint"]
+    assert null_checked["selected_query_ids"] != _SUBSET_4_CANONICAL
+
+    dry = execute_formal_plan(selected, repo_root=REPO_ROOT, dry_run=True)
+    assert dry["ok"] is True and dry["dry_run"] is True
+    assert dry["selected_query_ids"] == _SUBSET_4_CANONICAL
+    assert dry["expected_record_count"] == 8
+    assert not Path(selected["output_dir"]).exists()
+
+
+@pytest.mark.parametrize(
+    "bad_value",
+    [
+        [],
+        ["q999"],
+        ["q001", "q001"],
+        ["q001", " q014"],
+        ["q001", 1],
+        "q001",
+        ["q001", "q005"],
+    ],
+)
+def test_selected_query_ids_rejects_invalid_values_without_split_fallback(
+    tmp_path: Path, bad_value: object
+) -> None:
+    runtime = make_runtime_input(tmp_path)
+    plan = make_plan(
+        tmp_path,
+        runtime,
+        split="tune",
+        selected_query_ids=bad_value,
+    )
+    result = check_formal_plan(plan, repo_root=REPO_ROOT)
+    assert result["ok"] is False
+    assert any("selected_query_ids" in blocker for blocker in result["blockers"])
+    assert result["selected_query_count"] == 0
+
+
+def test_selected_query_ids_exp3_only_uses_cross_semester_intersection(tmp_path: Path) -> None:
+    runtime = make_runtime_input(tmp_path)
+    plan = make_plan(
+        tmp_path,
+        runtime,
+        experiment_id="exp3_retrieval_vs_cross_semester_trace",
+        groups=["plain_retrieval", "cross_semester_trace"],
+        models={"llm": "deepseek-flash"},
+        split="tune",
+        selected_query_ids=_SUBSET_4,
+    )
+    checked = check_formal_plan(plan, repo_root=REPO_ROOT)
+    assert checked["ok"] is True, checked["blockers"]
+    assert checked["selected_query_ids"] == ["q001"]
+    assert checked["selected_query_count"] == 1
+    assert checked["expected_record_count"] == 2
+    assert checked["plan"].get("plan_fingerprint")
+
+
+def test_selected_query_ids_subset_runs_only_requested_rows_and_reports_coverage(
+    tmp_path: Path,
+) -> None:
+    runtime = make_runtime_input(tmp_path)
+    out = tmp_path / "subset-out"
+    plan = make_plan(
+        tmp_path,
+        runtime,
+        split="tune",
+        groups=["vector", "bm25"],
+        selected_query_ids=_SUBSET_4,
+        output_dir=str(out),
+    )
+    checked = check_formal_plan(plan, repo_root=REPO_ROOT)
+    assert checked["ok"] is True, checked["blockers"]
+    result = execute_formal_plan(plan, repo_root=REPO_ROOT)
+    assert result["ok"] is True, result.get("blockers")
+    assert result["records_total"] == 8
+    assert result["selected_query_ids"] == _SUBSET_4_CANONICAL
+    assert result["selected_query_count"] == 4
+    assert result["expected_record_count"] == 8
+    raw_rows = [
+        json.loads(line)
+        for line in (out / "raw_results.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert {row["query_id"] for row in raw_rows} == set(_SUBSET_4_CANONICAL)
+    assert len(raw_rows) == 8
+    summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+    assert summary["selected_query_ids"] == _SUBSET_4_CANONICAL
+    assert summary["selected_query_count"] == 4
+    assert summary["expected_record_count"] == 8
+    assert summary["selection_mode"] == "explicit_subset"
+    assert summary["query_count"] == 4
+    assert "q001" in (out / "report.md").read_text(encoding="utf-8")
+    assert "explicit_subset" in (out / "report.md").read_text(encoding="utf-8")
+    manifest = json.loads((out / "run_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["plan"]["selected_query_ids"] == _SUBSET_4_CANONICAL
+    assert manifest["plan"]["plan_fingerprint"] == checked["plan"]["plan_fingerprint"]
+
+
+def test_selected_query_ids_different_subset_cannot_resume_existing_run(tmp_path: Path) -> None:
+    runtime = make_runtime_input(tmp_path)
+    out = tmp_path / "subset-resume-out"
+    first = make_plan(
+        tmp_path,
+        runtime,
+        split="tune",
+        groups=["vector"],
+        selected_query_ids=["q001", "q014"],
+        output_dir=str(out),
+        run_id="subset-resume-identity",
+    )
+    first_result = execute_formal_plan(first, repo_root=REPO_ROOT)
+    assert first_result["ok"] is True, first_result.get("blockers")
+    second = copy.deepcopy(first)
+    second["selected_query_ids"] = ["q001", "q023"]
+    second_result = execute_formal_plan(second, repo_root=REPO_ROOT)
+    assert second_result["ok"] is False
+    assert any("计划指纹" in blocker for blocker in second_result["blockers"])
+
+
+def test_selected_query_ids_four_tune_budget_snapshot_has_16_llm_and_32_preflight_http(
+    tmp_path: Path,
+) -> None:
+    runtime = make_runtime_input(tmp_path)
+    base = make_plan(
+        tmp_path,
+        runtime,
+        experiment_id="exp2_rag_vs_agent_rag",
+        groups=["fixed_rag", "agent_rag"],
+        models={"embedding": "qwen3-embedding:0.6b", "llm": "deepseek-flash"},
+        retrieval_params={"top_k": 10, "rrf_k": 60, "candidate_k": 20},
+        generation_params={
+            "temperature": 0.0,
+            "max_tokens": 1500,
+            "thinking": False,
+            "evidence_context_chars": 8000,
+        },
+        split="tune",
+        selected_query_ids=_SUBSET_4,
+        mode="real",
+        allow_paid=True,
+        adapter=REAL_ADAPTER_ID,
+        prompt_template_id="stage08-shared-final-answer-v1",
+        planner_prompt_template_id="stage08-agent-planner-v1",
+        budget={
+            "authorization_id": "offline-plan-budget-snapshot",
+            "batch_id": "offline-plan-budget-snapshot",
+            "state_file": str(tmp_path / "budget.sqlite3"),
+            "max_calls": 16,
+            "max_http_calls": 32,
+            "max_input_tokens_per_call": 20000,
+            "max_cost_cny": 1.0,
+        },
+        output_dir=str(tmp_path / "budget-subset-out"),
+    )
+    checked = check_formal_plan(base, repo_root=REPO_ROOT)
+    assert checked["ok"] is True, checked["blockers"]
+    assert checked["selected_query_count"] == 4
+    assert checked["expected_record_count"] == 8
+    snapshot = _budget_snapshot([], checked["plan"])
+    assert snapshot["max_calls"] == 16
+    assert snapshot["max_http_calls"] == 32
+    assert snapshot["used_llm_calls_conservative"] == 0
+    assert snapshot["remaining_llm_calls_conservative"] == 16
+    assert snapshot["remaining_http_calls_conservative"] == 32
+
+
+def test_quarantined_derived_unknown_record_is_not_counted_as_executed(tmp_path: Path) -> None:
+    runtime = make_runtime_input(tmp_path)
+    out = tmp_path / "quarantine-stats-out"
+    plan = make_plan(tmp_path, runtime, output_dir=str(out), run_id="quarantine-stats")
+    adapter = OfflineTestAdapter()
+    first = execute_formal_plan(plan, repo_root=REPO_ROOT, adapter=adapter)
+    assert first["ok"] is True
+    raw_path = out / "raw_results.jsonl"
+    rows = [
+        json.loads(line)
+        for line in raw_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    removed = rows.pop(0)
+    raw_path.write_text(
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8"
+    )
+    # Simulate an earlier process that claimed/attempted this query but died
+    # before a durable raw receipt. Its outcome is uncertain, not executed now.
+    journal_path = out / "query_intent_journal.sqlite3"
+    con = sqlite3.connect(journal_path)
+    try:
+        con.execute(
+            "update intents set state='in_flight', record_status=null, detail=null "
+            "where group_id=? and query_id=?",
+            (removed["group_id"], removed["query_id"]),
+        )
+        con.commit()
+    finally:
+        con.close()
+    calls = 0
+    original_execute = adapter.execute
+
+    def counting_execute(**kwargs: object) -> dict:
+        nonlocal calls
+        calls += 1
+        return original_execute(**kwargs)  # type: ignore[arg-type]
+
+    adapter.execute = counting_execute  # type: ignore[method-assign]
+    resumed = execute_formal_plan(plan, repo_root=REPO_ROOT, adapter=adapter)
+    assert resumed["ok"] is True, resumed.get("blockers")
+    assert calls == 0
+    assert resumed["records_executed"] == 0
+    assert resumed["records_added"] == 1
+    assert resumed["records_total"] == first["records_total"]
+    assert resumed["records_quarantined_unknown"] == 1

@@ -1008,7 +1008,18 @@ class LeaderStage08Adapter:
             max_retries=C_settings_agent("AGENT_MAX_RETRIES", 1),
             max_seconds=float(C_settings_agent("AGENT_TOTAL_TIMEOUT", 90)),
         )
-        agent = ProductionAgent(services, budget, client=self.client, batch_budget=None)
+        # Formal experiments preserve unknown-outcome requests: never retry a
+        # timeout/disconnect/invalid-response attempt, or an ambiguous 502/504
+        # gateway response, that may already be billed. Explicit HTTP 429 and
+        # non-gateway 5xx (plus legacy 408) remain the only automatic retry
+        # candidates under the existing TaskBudget retry limit.
+        agent = ProductionAgent(
+            services,
+            budget,
+            client=self.client,
+            batch_budget=None,
+            retry_on_unknown_http_outcome=False,
+        )
         state = agent.run()
         session.rollback()
         source_live = self._live_citation_sources(session, services)

@@ -449,3 +449,88 @@ def test_non_transient_upstream_error_is_not_retried():
     state = ProductionAgent(_services("错误分类"), TaskBudget(), client=llm).run()
     assert state["status"] == "failed" and state["retry_count"] == 0
     assert state["llm_call_count"] == 1 and len(llm.calls) == 1
+
+
+def test_formal_policy_never_retries_unknown_http_outcome():
+    llm = ScriptedLLM(
+        [
+            UpstreamCallError("synthetic timeout after possible provider receipt"),
+            _tool("search_knowledge", {"query": "不应自动重放未知付费请求"}),
+            _choice({"content": "不应使用的第二路回答[E1]。"}),
+        ]
+    )
+    state = ProductionAgent(
+        _services("未知结果保守隔离", search=lambda *a, **k: _search_result(_evidence())),
+        TaskBudget(max_llm_calls=3, max_retries=1),
+        client=llm,
+        retry_on_unknown_http_outcome=False,
+    ).run()
+    assert state["status"] == "failed"
+    assert state["retry_count"] == 0
+    assert state["llm_call_count"] == 1 and len(llm.calls) == 1
+
+
+@pytest.mark.parametrize("status_code", [429, 500, 503])
+def test_formal_policy_still_allows_one_retry_for_explicit_transient_http_status(status_code):
+    error = UpstreamCallError("synthetic explicit provider transient response")
+    error.status_code = status_code
+    llm = ScriptedLLM(
+        [
+            error,
+            _tool("search_knowledge", {"query": "显式瞬态响应后重试"}),
+            _choice({"content": "重试后基于证据回答[E1]。"}),
+        ]
+    )
+    state = ProductionAgent(
+        _services("显式瞬态可重试", search=lambda *a, **k: _search_result(_evidence())),
+        TaskBudget(max_llm_calls=3, max_retries=1),
+        client=llm,
+        retry_on_unknown_http_outcome=False,
+    ).run()
+    assert state["status"] == "completed"
+    assert state["retry_count"] == 1
+    assert state["llm_call_count"] == 3 and len(llm.calls) == 3
+
+
+@pytest.mark.parametrize("status_code", [401, 403])
+def test_formal_policy_does_not_retry_auth_or_forbidden_http_status(status_code):
+    error = UpstreamCallError("synthetic auth failure")
+    error.status_code = status_code
+    llm = ScriptedLLM(
+        [
+            error,
+            _tool("search_knowledge", {"query": "不应重试认证错误"}),
+            _choice({"content": "不应调用[E1]。"}),
+        ]
+    )
+    state = ProductionAgent(
+        _services("认证错误不重试", search=lambda *a, **k: _search_result(_evidence())),
+        TaskBudget(max_llm_calls=3, max_retries=1),
+        client=llm,
+        retry_on_unknown_http_outcome=False,
+    ).run()
+    assert state["status"] == "failed"
+    assert state["retry_count"] == 0
+    assert state["llm_call_count"] == 1 and len(llm.calls) == 1
+
+
+@pytest.mark.parametrize("status_code", [502, 504])
+def test_formal_policy_treats_gateway_failure_after_send_as_unknown(status_code):
+    error = UpstreamCallError("synthetic gateway response after possible processing")
+    error.status_code = status_code
+    llm = ScriptedLLM(
+        [
+            error,
+            _tool("search_knowledge", {"query": "不应自动重放网关未知结果"}),
+            _choice({"content": "不应调用[E1]。"}),
+        ]
+    )
+    state = ProductionAgent(
+        _services("网关未知结果", search=lambda *a, **k: _search_result(_evidence())),
+        TaskBudget(max_llm_calls=3, max_retries=1),
+        client=llm,
+        retry_on_unknown_http_outcome=False,
+    ).run()
+    assert state["status"] == "failed"
+    assert state["retry_count"] == 0
+    assert state["llm_call_count"] == 1 and len(llm.calls) == 1

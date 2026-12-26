@@ -2254,6 +2254,52 @@ version 的完整标识（不再用 8 字符截断占位）；同一轮仅修前
   校验。`tests/history-scope-ui.test.tsx` 复测通过，C 的 4 项会话隔离确定性回归
   及 chat-lifecycle 通过。
 
+## 10.10 正式实验前安全收尾（2026-12-26 第一批）
+
+- **Runner 子集选择**：`formal_runner` 计划新增 optional `selected_query_ids`
+  （非空字符串数组或 null；缺失/显式 null 保持完整 split）。显式选择仅允许当前
+  split 的真实 ID；空数组、重复、空白、未知、跨 split 类型错误均阻断且不回退全
+  split。实验三先应用原 cross_semester 过滤，再与选中集合取交集（4题计划只跑
+  q001）。规范顺序为冻结 queries.jsonl 的 dataset 顺序，输入顺序不具执行语义。
+  该字段进入 normalized plan 与 plan_fingerprint、manifest、恢复身份；check/dry-run/
+  summary/report 输出 selected_query_ids、expected_record_count、selection_mode。
+  缺失字段的旧计划不新增字段、保留原 fingerprint；显式子集改变指纹，不能复用不同
+  子集状态。结果摘要标注 explicit_subset，不冒充完整 split 实验。
+- **隔离 runtime 恢复复用**：B `prepare_isolated_runtime` 在输出目录写入
+  `.runtime-isolated-identity.json`（export SHA+runtime 文件初始清单）。恢复时
+  同一 output/exports/清单可复用已使用目录；Chroma 子树允许正常运行时改写；
+  runtime.sqlite3/storage 等非 Chroma 文件仍必须与初始 SHA 一致，marker 缺失或
+  被篡改仍走严格原清单校验。原 runtime 不被写入。
+- **G13 故障注入（工程）**：12 场景使用真实 Runner/Adapter/DeepSeekClient/SQLite
+  batch budget+cost guard+IntentJournal+RunDirectoryLock+raw+loopback HTTP 替身；
+  worker 通过进程内 hook/os._exit/真实 HTTP hang/并发进程注入，不改变生产恢复语义。
+  F08 的 real-mode-only `allow_retry_missing_completed=False` 分支由生产
+  `QueryIntentJournal.reconcile_with_records` 直接执行后，再由真实 Runner resume。
+  结果全部为 `SYNTHETIC_TEST_ONLY` 工程证据，不是真实付费/正式结果。详细见仓库外
+  `stage-08-integration-work/pre-formal-safety/reports/`。
+
+## 10.11 正式实验前最终安全复核与增量交付（2026-12-26 第二批）
+
+- **隔离 runtime 内容完整性**：最终导出新增 `vector_content_sha256_by_chunk_id`
+  与 `vector_content_fingerprint_sha256`（实际存储向量的 little-endian float32 内容摘要），
+  来源绑定守卫核对摘要键集与 export child chunk 一致、格式与聚合值。部分旧绑定无此字段
+  仍按历史格式只读保留；本轮新正式绑定必须带此字段。
+- 恢复复用 `.runtime-isolated-identity.json` 升级为 v2，除 export SHA/文件清单外保存
+  初次隔离时实际向量内容摘要。恢复前真实打开隔离 SQLite/Chroma 并验证：collection
+  名及 `hnsw:space=cosine`、实际数量=SQLite child 数=export 发布数、无缺失/额外 ID、
+  各向量有限且维度一致、`user_id/document_id/version_id/chunk_id/parent_id/content_hash/
+  indexing_status/vector_dim` 及课程/学期/资料类型等关键 metadata 与 SQLite+映射一致、
+  实际向量内容摘要与 export/marker 一致；非 Chroma 文件仍比对原始 SHA。向量替换即使
+  ID/metadata/数量/维度 不变也会失败关闭。
+- **正式实验 Agent 未知结果策略**：`ProductionAgent` 新增可选
+  `retry_on_unknown_http_outcome=True`（普通产品聊天保持历史最多一次瞬态重试）；
+  `LeaderStage08Adapter` 构造正式实验 Agent 时显式设为 `False`。正式模式对超时、
+  响应中断、非法/截断 JSON（`status_code is None`）以及可能已转发后才出现的
+  网关 502/504（视为未知）不自动重试；仅显式 408/429 与非网关 5xx 仍可按
+  原 TaskBudget `max_retries` 限制重试一次。每次重试仍独立经过 guard/batch/task 预留，
+  批量上限 16 对所有真实 HTTP 发起（含允许的重试）硬约束；B 的 32 仅预检。
+  所有相关 HTTP 探针均为 loopback `SYNTHETIC_TEST_ONLY`，不是真实 DeepSeek 质检。
+
 ## 11. 相关文档
 
 - [03 数据库设计](./03-database-design.md)（字段来源）

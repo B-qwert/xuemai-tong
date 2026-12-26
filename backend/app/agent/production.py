@@ -920,6 +920,11 @@ class ProductionAgent:
     budget: TaskBudget
     client: Any = None
     batch_budget: Any = None
+    # Ordinary product chat keeps its historical one transient retry. Formal
+    # experiment runs opt out for unknown network/parse outcomes and ambiguous
+    # gateway responses (502/504) so a request that may have been processed is
+    # never automatically duplicated.
+    retry_on_unknown_http_outcome: bool = True
 
     def __post_init__(self) -> None:
         if hasattr(self.services, "db") and hasattr(self.services, "user_id"):
@@ -1053,8 +1058,16 @@ class ProductionAgent:
                 RuntimeError,
             ) as exc:
                 status_code = getattr(exc, "status_code", None)
+                # 502/504 can be emitted by an intermediary after it forwarded a
+                # request; the provider may already have processed/billed it.
+                # They join timeout/disconnect/invalid-response as unknown for
+                # formal experiments. Product chat keeps its historical retry.
+                unknown_gateway = status_code in {502, 504}
+                unknown_outcome = status_code is None or unknown_gateway
                 transient = isinstance(exc, UpstreamCallError) and (
-                    status_code is None or status_code in {408, 429} or status_code >= 500
+                    (unknown_outcome and self.retry_on_unknown_http_outcome)
+                    or status_code in {408, 429}
+                    or (isinstance(status_code, int) and status_code >= 500 and not unknown_gateway)
                 )
                 can_retry = (
                     transient

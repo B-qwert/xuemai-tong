@@ -367,6 +367,18 @@ def _normalize_plan(
     if split not in ALLOWED_SPLITS:
         blockers.append(f"split 必须是 {ALLOWED_SPLITS} 之一，当前 {split!r}")
 
+    requested_selected_query_ids = plan.get("selected_query_ids")
+    if requested_selected_query_ids is not None:
+        if not isinstance(requested_selected_query_ids, list) or not requested_selected_query_ids:
+            blockers.append("selected_query_ids 必须是非空字符串数组或 null")
+        elif any(
+            not isinstance(item, str) or not item or item != item.strip()
+            for item in requested_selected_query_ids
+        ):
+            blockers.append("selected_query_ids 的每一项必须是非空白字符串")
+        elif len(set(requested_selected_query_ids)) != len(requested_selected_query_ids):
+            blockers.append("selected_query_ids 不允许重复题号")
+
     dataset_dir = _resolve(
         repo_root, str(plan.get("dataset_dir") or "evaluation/datasets/v6-frozen")
     )
@@ -591,10 +603,39 @@ def _normalize_plan(
         str(q.get("query")) for q in source_queries
     ]:
         blockers.append("派生 runtime 题干与 v6-frozen 不一致")
-    selected = _query_rows(runtime_queries, split, experiment_id)
+    split_selected = _query_rows(runtime_queries, split, experiment_id)
+    if requested_selected_query_ids is None:
+        selected = split_selected
+    else:
+        requested_selected_set = set(requested_selected_query_ids)
+        split_scope_rows = [
+            q for q in runtime_queries if split == "all" or str(q.get("split")) == split
+        ]
+        split_scope_ids = {str(q.get("id")) for q in split_scope_rows}
+        all_ids = {str(q.get("id")) for q in runtime_queries}
+        unknown_selected = sorted(requested_selected_set - all_ids)
+        out_of_split_selected = sorted(requested_selected_set - split_scope_ids)
+        if unknown_selected:
+            blockers.append(f"selected_query_ids 含未知题号: {unknown_selected}")
+        if out_of_split_selected:
+            blockers.append(
+                f"selected_query_ids 含不在当前 split/实验适用范围的题号: {out_of_split_selected}"
+            )
+        # Dataset order is canonical. Input order has no execution semantics and is
+        # normalized away so reordering the same subset can't produce a new identity.
+        selected = (
+            [q for q in split_selected if str(q.get("id")) in requested_selected_set]
+            if not unknown_selected and not out_of_split_selected
+            else []
+        )
+        normalized["selected_query_ids"] = [str(q.get("id")) for q in selected]
     if not selected:
         blockers.append(f"split={split!r} 没有可选问题")
-    if split in {"tune", "test", "all"} and runtime_queries:
+    if (
+        requested_selected_query_ids is None
+        and split in {"tune", "test", "all"}
+        and runtime_queries
+    ):
         counts = Counter(str(q.get("split")) for q in runtime_queries)
         if dataset_dir.resolve() == (repo_root / "evaluation" / "datasets" / "v6-frozen").resolve():
             if experiment_id == "exp3_retrieval_vs_cross_semester_trace":
@@ -650,6 +691,7 @@ def check_formal_plan(
         "plan": normalized,
         "selected_query_ids": [str(q["id"]) for q in selected],
         "selected_query_count": len(selected),
+        "expected_record_count": len(normalized.get("groups") or []) * len(selected),
         "note": "dry-run/plan check：未调用适配器、模型或付费 API。",
     }
 
@@ -1169,6 +1211,9 @@ def _summary_markdown(summary: dict[str, Any], *, synthetic: bool) -> str:
             f"- 运行 ID：`{summary['run_id']}`",
             f"- 实验：`{summary['experiment_id']}`",
             f"- 数据集版本：`{summary['dataset_version']}`；split：`{summary['split']}`",
+            f"- 覆盖题目：`{', '.join(summary.get('selected_query_ids') or [])}`；"
+            f"选择模式：`{summary.get('selection_mode', 'full_split')}`；"
+            f"计划记录数：{summary.get('expected_record_count')}",
             f"- TopK：{summary['k']}",
             f"- 状态：{summary['run_status']}",
             "- 说明：失败与未执行保留在原始结果和全计划分母中；排名主指标不把失败当 0，另列零填补计划口径。",
@@ -1397,6 +1442,12 @@ def _export_outputs(
         "seed": plan["seed"],
         "prompt_template_id": plan.get("prompt_template_id"),
         "query_count": len(queries),
+        "selected_query_ids": [str(q["id"]) for q in queries],
+        "selected_query_count": len(queries),
+        "expected_record_count": len(groups) * len(queries),
+        "selection_mode": (
+            "explicit_subset" if plan.get("selected_query_ids") is not None else "full_split"
+        ),
         "qrel_count": len(qrels),
         "record_count": len(records),
         "groups_summary": group_blocks,
@@ -1548,7 +1599,9 @@ def execute_formal_plan(
             "blockers": blockers,
             "warnings": warnings,
             "plan": normalized,
+            "selected_query_ids": [str(q["id"]) for q in selected],
             "selected_query_count": len(selected),
+            "expected_record_count": len(normalized.get("groups") or []) * len(selected),
             "note": "dry-run 未调用适配器、模型或付费 API。",
         }
     if blockers:
@@ -1558,6 +1611,9 @@ def execute_formal_plan(
             "blockers": blockers,
             "warnings": warnings,
             "plan": normalized,
+            "selected_query_ids": [str(q["id"]) for q in selected],
+            "selected_query_count": len(selected),
+            "expected_record_count": len(normalized.get("groups") or []) * len(selected),
         }
 
     mode = normalized["mode"]
@@ -1751,6 +1807,7 @@ def execute_formal_plan(
         }
     records_for_budget: list[dict[str, Any]] = list(existing)
     adapter_id = str(getattr(adapter, "adapter_id", "unknown"))
+    executed_this_run = 0
     for entry in journal.quarantined():
         key = (entry.group_id, entry.query_id)
         if key in existing_keys:
@@ -1834,6 +1891,7 @@ def execute_formal_plan(
                 records_for_budget.append(record)
                 continue
             try:
+                executed_this_run += 1
                 raw = adapter.execute(
                     query=_query_for_adapter(query, synthetic=synthetic),
                     group_id=group_id,
@@ -1958,7 +2016,7 @@ def execute_formal_plan(
         "ok": run_ok,
         "run_status": summary["run_status"],
         "synthetic_test_only": synthetic,
-        "records_executed": len(records) - len(existing),
+        "records_executed": executed_this_run,
         "records_added": len(records) - len(existing),
         "records_total": len(records),
         "resumed_records": len(existing),
@@ -1966,6 +2024,9 @@ def execute_formal_plan(
         "records_not_executed": int(summary.get("status_counts", {}).get("not_executed", 0)),
         "records_failed": int(summary.get("status_counts", {}).get("failed", 0)),
         "records_succeeded": int(summary.get("status_counts", {}).get("ok", 0)),
+        "selected_query_ids": [str(q["id"]) for q in eval_queries],
+        "selected_query_count": len(eval_queries),
+        "expected_record_count": len(normalized["groups"]) * len(eval_queries),
         "truncated_partial_line_recovered": bool(truncated),
         "output_dir": str(output_dir),
         "summary": summary,

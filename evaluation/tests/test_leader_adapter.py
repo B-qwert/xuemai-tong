@@ -199,3 +199,45 @@ def test_build_leader_adapter_injects_independent_budget_and_guard(
     assert str(adapter_deps["session_factory"]).startswith("<function")
     assert captured["store"]["persist_dir"] == output / "runtime-isolated" / "chroma"
     assert captured["provider"]["model"] == "qwen3-embedding:0.6b"
+
+
+def test_prepare_isolated_runtime_allows_reuse_after_expected_runtime_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source, export_path = _runtime_fixture(tmp_path)
+    monkeypatch.setenv(RUNTIME_SOURCE_ENV, str(source))
+    plan = _plan(export_path, tmp_path)
+    output = tmp_path / "output"
+
+    isolated, _ = prepare_isolated_runtime(plan, output_dir=output)
+    # Chroma mutates its on-disk segment/length metadata during normal use.
+    chroma_file = isolated / "chroma" / "segment.bin"
+    chroma_file.write_bytes(chroma_file.read_bytes() + b"runtime-write")
+
+    # Resume builds a fresh adapter in the same output dir; it must reuse the
+    # marker-bound isolated runtime rather than reject the now-mutated hashes.
+    again, again_export = prepare_isolated_runtime(plan, output_dir=output)
+    assert again == isolated
+    assert again_export["collection"] == "xuemai_offline_fixture"
+    assert chroma_file.read_bytes().endswith(b"runtime-write")
+    identity = json.loads((output / ".runtime-isolated-identity.json").read_text(encoding="utf-8"))
+    assert identity["schema_version"] == "stage08-runtime-isolation-identity-v2"
+
+    # Without the marker, a used/mutated directory must fail closed.
+    identity_file = output / ".runtime-isolated-identity.json"
+    identity_file.unlink()
+    with pytest.raises(RealAdapterUnavailableError, match="指纹不一致"):
+        prepare_isolated_runtime(plan, output_dir=output)
+
+
+def test_prepare_isolated_runtime_reuse_still_rejects_missing_member_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source, export_path = _runtime_fixture(tmp_path)
+    monkeypatch.setenv(RUNTIME_SOURCE_ENV, str(source))
+    plan = _plan(export_path, tmp_path)
+    output = tmp_path / "output"
+    isolated, _ = prepare_isolated_runtime(plan, output_dir=output)
+    (isolated / "chroma" / "segment.bin").unlink()
+    with pytest.raises(RealAdapterUnavailableError, match="缺少文件"):
+        prepare_isolated_runtime(plan, output_dir=output)

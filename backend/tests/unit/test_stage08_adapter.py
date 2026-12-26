@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 import pytest
-from app.core.budget import TaskBudget
+from app.core.budget import TaskBudget, UpstreamCallError
 from app.core.config import settings
 from app.experiments.stage08_adapter import (
     ADAPTER_ID,
@@ -300,6 +300,32 @@ def test_adapter_exp2_agent_uses_limit_records_retrieval_and_does_not_read_qrels
         assert "SENTINEL_QREL_MUST_NOT_REACH_MODEL" not in text
         assert "SENTINEL_EXPECTED_ANSWER_MUST_NOT_REACH_MODEL" not in text
         assert "SENTINEL_CONTEXT_QREL" not in text
+
+
+def test_adapter_formal_agent_does_not_retry_unknown_http_outcome(
+    db_engine, runtime, mapping, tmp_path
+):
+    runtime_input, _ = _package(tmp_path, runtime, mapping)
+    query = _history_query(mapping, "q014")
+    llm = ScriptedLLM(
+        [
+            UpstreamCallError("synthetic unknown outcome without status code"),
+            _tool("search_knowledge", {"query": "不应自动重放未知结果"}),
+            _choice({"content": "不应调用[1]。"}),
+        ]
+    )
+    adapter = _adapter(db_engine, runtime, mapping, tmp_path, client=llm)
+    result = adapter.execute(
+        query=query,
+        group_id="agent_rag",
+        plan=_plan(group="agent_rag", adapter=adapter, runtime_input=runtime_input),
+        context={"qrels_by_query": {"q014": ["SENTINEL_CONTEXT_QREL"]}},
+    )
+    assert result["status"] != "ok"
+    assert result["product_status"] != "succeeded"
+    assert result["retry_count"] == 0
+    assert result["llm_calls"] == 1
+    assert len(llm.calls) == 1
 
 
 def test_adapter_exp3_plain_and_trace_share_base_ranking_but_not_timeline_fields(

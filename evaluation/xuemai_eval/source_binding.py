@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -455,6 +456,29 @@ def verify_source_binding(
             by_chunk[cid] = entry
             map_key_to_chunk[(vid, cid)] = cid
         export_by_chunk = {str(c.get("chunk_id")): c for c in export_chunks}
+        export_child_ids = {
+            str(c.get("chunk_id")) for c in export_chunks if c.get("chunk_type") == "child"
+        }
+        if "vector_content_fingerprint_sha256" in export:
+            vector_fps = export.get("vector_content_sha256_by_chunk_id")
+            assert isinstance(vector_fps, dict), "vector fingerprint map missing/malformed"
+            assert set(vector_fps) == export_child_ids, (
+                "vector fingerprint ids differ from export child chunks"
+            )
+            for chunk_id, digest in vector_fps.items():
+                assert (
+                    isinstance(digest, str)
+                    and len(digest) == 64
+                    and all(ch in "0123456789abcdef" for ch in digest)
+                ), f"bad vector content digest: {chunk_id}"
+            aggregate = hashlib.sha256(
+                json.dumps(
+                    vector_fps, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+                ).encode("utf-8")
+            ).hexdigest()
+            assert export.get("vector_content_fingerprint_sha256") == aggregate, (
+                "runtime export vector content aggregate mismatch"
+            )
         for cid, entry in by_chunk.items():
             exp = export_by_chunk[cid]
             assert str(exp.get("version_id")) == str(entry.get("version_id")), (

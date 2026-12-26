@@ -104,6 +104,12 @@ def test_real_runtime_binding_is_cross_checked_and_original_is_unchanged(tmp_pat
     assert export["index_build_id"] == "stage07-delivery-6cb4287151de"
     assert export["collection"] == "xuemai_stage07_final_delivery_v6"
     assert export["embedding"] == {"model": "qwen3-embedding:0.6b", "dimension": 1024}
+    vector_fps = export["vector_content_sha256_by_chunk_id"]
+    assert isinstance(vector_fps, dict) and len(vector_fps) == 38
+    assert all(len(value) == 64 for value in vector_fps.values())
+    assert len(export["vector_content_fingerprint_sha256"]) == 64
+    child_ids = {chunk["chunk_id"] for chunk in export["chunks"] if chunk["chunk_type"] == "child"}
+    assert set(vector_fps) == child_ids
     assert export["counts"] == {
         "mapped_versions": 8,
         "mapped_chunks": 75,

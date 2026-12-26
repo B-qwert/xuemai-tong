@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 import shutil
+import struct
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,24 @@ def _utc_now() -> str:
 
 def _sha256_bytes(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
+
+
+def _vector_content_sha256(vector: list[float]) -> str:
+    """Stable digest of actual stored vector values (little-endian float32)."""
+    if not all(math.isfinite(float(value)) for value in vector):
+        raise ValueError("stored vector cannot be encoded as finite float32")
+    try:
+        packed = struct.pack(f"<{len(vector)}f", *(float(value) for value in vector))
+    except (OverflowError, struct.error, TypeError) as exc:
+        raise ValueError("stored vector cannot be encoded as finite float32") from exc
+    return _sha256_bytes(packed)
+
+
+def _vector_fingerprint_aggregate(fingerprints: dict[str, str]) -> str:
+    encoded = json.dumps(
+        fingerprints, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return _sha256_bytes(encoded)
 
 
 def sha256_file(path: Path) -> str:
@@ -198,14 +217,31 @@ def _validate_chroma(
     *,
     mapping: dict[str, Any],
     db_chunks: dict[str, Chunk],
-) -> tuple[str, int, list[str]]:
+) -> tuple[str, int, list[str], dict[str, str]]:
     child_ids = sorted(chunk.id for chunk in db_chunks.values() if chunk.chunk_type == "child")
     collection = getattr(store, "collection_name", None)
     if not isinstance(collection, str) or not collection:
         raise ValueError("store missing collection name")
+    if not hasattr(store, "collection_metadata"):
+        raise ValueError("store missing collection metadata reader")
     count = store.count_records()
     if int(count) != len(child_ids):
         raise ValueError(f"Chroma count {count} != SQLite child count {len(child_ids)}")
+    # count_records checks existence read-only; only a real existing collection
+    # reaches collection_metadata. Reject non-cosine HNSW spaces explicitly.
+    space = store.collection_metadata().get("hnsw:space")
+    if space != "cosine":
+        raise ValueError(f"Chroma collection hnsw:space must be cosine, got {space!r}")
+    mapping_docs = {
+        str(document.get("version_id")): document
+        for document in mapping.get("documents", [])
+        if isinstance(document, dict) and document.get("version_id")
+    }
+    chunk_docs: dict[str, dict[str, Any]] = {}
+    for document in mapping_docs.values():
+        for chunk in document.get("chunks", []) or []:
+            if isinstance(chunk, dict) and chunk.get("chunk_id"):
+                chunk_docs[str(chunk["chunk_id"])] = document
     raw = store.get(child_ids, include_embeddings=True)
     ids = list(raw.get("ids") or [])
     if set(ids) != set(child_ids) or len(ids) != len(child_ids):
@@ -216,21 +252,38 @@ def _validate_chroma(
         raise ValueError("Chroma get returned inconsistent arrays")
     dimensions: set[int] = set()
     user_id = mapping.get("user_id")
+    fingerprints: dict[str, str] = {}
     for chunk_id, metadata, embedding in zip(ids, metadatas, embeddings, strict=True):
         metadata = metadata or {}
         actual = db_chunks.get(chunk_id)
         if actual is None:
             raise ValueError(f"Chroma chunk missing from SQLite: {chunk_id}")
+        document = chunk_docs.get(chunk_id)
+        if document is None:
+            raise ValueError(f"Chroma chunk missing from runtime mapping: {chunk_id}")
+        if metadata.get("chunk_id") != chunk_id:
+            raise ValueError(f"Chroma metadata chunk_id mismatch: {chunk_id}")
+        if metadata.get("document_id") != document.get("document_id"):
+            raise ValueError(f"Chroma metadata document_id mismatch: {chunk_id}")
         if metadata.get("user_id") != user_id:
             raise ValueError(f"Chroma metadata user_id mismatch: {chunk_id}")
         if metadata.get("version_id") != actual.version_id:
             raise ValueError(f"Chroma metadata version_id mismatch: {chunk_id}")
         if metadata.get("parent_id") != actual.parent_id:
             raise ValueError(f"Chroma metadata parent_id mismatch: {chunk_id}")
+        if (
+            metadata.get("parent_chunk_id") is not None
+            and metadata.get("parent_chunk_id") != actual.parent_id
+        ):
+            raise ValueError(f"Chroma metadata parent_chunk_id mismatch: {chunk_id}")
         if metadata.get("content_hash") != actual.content_hash:
             raise ValueError(f"Chroma metadata content_hash mismatch: {chunk_id}")
         if metadata.get("indexing_status") != "published":
             raise ValueError(f"Chroma embedding not published: {chunk_id}")
+        for key in ("course_id", "semester_id", "doc_type", "file_ext"):
+            expected_value = document.get(key)
+            if expected_value is not None and metadata.get(key) != expected_value:
+                raise ValueError(f"Chroma metadata {key} mismatch: {chunk_id}")
         vector = list(embedding)
         if not vector:
             raise ValueError(f"Chroma embedding empty: {chunk_id}")
@@ -239,14 +292,114 @@ def _validate_chroma(
         ):
             raise ValueError(f"Chroma embedding non-finite: {chunk_id}")
         dimensions.add(len(vector))
-        if metadata.get("vector_dim") is not None and int(metadata["vector_dim"]) != len(vector):
+        if metadata.get("vector_dim") != len(vector):
             raise ValueError(f"Chroma vector_dim metadata mismatch: {chunk_id}")
+        fingerprints[chunk_id] = _vector_content_sha256([float(value) for value in vector])
     if len(dimensions) != 1:
         raise ValueError(f"Chroma vectors have differing dimensions: {sorted(dimensions)}")
     dimension = next(iter(dimensions))
     if dimension <= 0:
         raise ValueError("Chroma dimension must be positive")
-    return collection, dimension, child_ids
+    return collection, dimension, child_ids, fingerprints
+
+
+def validate_runtime_content(
+    session: Session,
+    store: Any,
+    *,
+    mapping: dict[str, Any],
+    export: dict[str, Any],
+) -> dict[str, Any]:
+    """Re-validate an actual runtime against its mapping, SQLite and export.
+
+    This is read-only with respect to SQLite. Chroma reads may cause Chroma to
+    refresh transient metadata (e.g. length.bin), which is why file inventory
+    checks treat Chroma separately. Vector content is verified with per-id
+    float32 digests, not merely counts/dimensions/metadata.
+    """
+    if not isinstance(export, dict):
+        raise ValueError("runtime export must be an object")
+    db_versions, db_chunks, _ = _load_runtime_rows(session, mapping)
+    _validate_mapping_vs_sqlite(mapping, db_versions, db_chunks)
+    collection, dimension, child_ids, fingerprints = _validate_chroma(
+        session, store, mapping=mapping, db_chunks=db_chunks
+    )
+    if collection != export.get("collection"):
+        raise ValueError("actual collection differs from runtime export")
+    embedding = export.get("embedding") or {}
+    if dimension != embedding.get("dimension"):
+        raise ValueError("actual embedding dimension differs from runtime export")
+    counts = export.get("counts") or {}
+    if "published_embeddings" in counts and counts["published_embeddings"] != len(child_ids):
+        raise ValueError("actual vector count differs from runtime export counts")
+
+    export_chunks = export.get("chunks")
+    if isinstance(export_chunks, list):
+        export_by_id = {
+            str(item.get("chunk_id")): item
+            for item in export_chunks
+            if isinstance(item, dict) and item.get("chunk_id")
+        }
+        export_child_ids = {
+            str(item.get("chunk_id"))
+            for item in export_chunks
+            if isinstance(item, dict) and item.get("chunk_type") == "child"
+        }
+        if export_child_ids != set(child_ids):
+            raise ValueError("actual vector ids differ from runtime export child chunks")
+        for chunk_id in child_ids:
+            exported = export_by_id.get(chunk_id)
+            actual = db_chunks[chunk_id]
+            if exported is None:
+                raise ValueError(f"actual child chunk absent from export: {chunk_id}")
+            checks = {
+                "version_id": actual.version_id,
+                "chunk_type": actual.chunk_type,
+                "parent_chunk_id": actual.parent_id,
+                "chunk_index": actual.chunk_index,
+                "content_hash": actual.content_hash,
+            }
+            for key, expected_value in checks.items():
+                if exported.get(key) != expected_value:
+                    raise ValueError(
+                        f"actual child chunk differs from export: {chunk_id} field={key}"
+                    )
+
+    export_versions = export.get("versions")
+    if isinstance(export_versions, list):
+        exported_versions = {
+            str(item.get("version_id")): item
+            for item in export_versions
+            if isinstance(item, dict) and item.get("version_id")
+        }
+        if set(exported_versions) != set(db_versions):
+            raise ValueError("actual SQLite versions differ from runtime export")
+        for version_id, exported in exported_versions.items():
+            actual_version = db_versions[version_id]
+            if exported.get("is_current") != bool(actual_version["is_current"]):
+                raise ValueError(f"current-version status differs from export: {version_id}")
+            if exported.get("version_status") != actual_version["status"]:
+                raise ValueError(f"version_status differs from export: {version_id}")
+            if exported.get("document_id") != actual_version["document_id"]:
+                raise ValueError(f"version document_id differs from export: {version_id}")
+
+    exported_fingerprints = export.get("vector_content_sha256_by_chunk_id")
+    if exported_fingerprints is not None:
+        if not isinstance(exported_fingerprints, dict) or exported_fingerprints != fingerprints:
+            raise ValueError("actual vector content differs from runtime export fingerprints")
+        if export.get("vector_content_fingerprint_sha256") != _vector_fingerprint_aggregate(
+            fingerprints
+        ):
+            raise ValueError("runtime export vector fingerprint aggregate mismatch")
+    elif "vector_content_fingerprint_sha256" in export:
+        raise ValueError("runtime export has vector aggregate without per-vector fingerprints")
+    return {
+        "collection": collection,
+        "dimension": dimension,
+        "child_ids": child_ids,
+        "vector_content_sha256_by_chunk_id": fingerprints,
+        "vector_content_fingerprint_sha256": _vector_fingerprint_aggregate(fingerprints),
+    }
 
 
 def _validate_qrels(
@@ -357,9 +510,10 @@ def build_runtime_export(
     flat_chunks, chunk_map = _flatten_mapping(mapping)
     db_versions, db_chunks, _db_chunk_rows = _load_runtime_rows(session, mapping)
     _validate_mapping_vs_sqlite(mapping, db_versions, db_chunks)
-    collection, dimension, child_ids = _validate_chroma(
+    collection, dimension, child_ids, vector_fingerprints = _validate_chroma(
         session, store, mapping=mapping, db_chunks=db_chunks
     )
+    vector_fingerprint = _vector_fingerprint_aggregate(vector_fingerprints)
     qrel_rows, qrel_unique_queries, _qrel_query_ids = _validate_qrels(
         qrels_path=runtime_qrels_path, mapping=mapping, chunk_map=chunk_map
     )
@@ -460,6 +614,8 @@ def build_runtime_export(
         "dataset_version": meta.get("dataset_version"),
         "collection": collection,
         "embedding": {"model": embedding_model, "dimension": dimension},
+        "vector_content_sha256_by_chunk_id": vector_fingerprints,
+        "vector_content_fingerprint_sha256": vector_fingerprint,
         "corpus_fingerprint_combined_sha256": corpus,
         "runtime_manifest_state_sha256": actual_hashes["runtime_manifest_state_sha256"],
         "runtime_chunk_map_sha256": actual_hashes["runtime_chunk_map_sha256"],
