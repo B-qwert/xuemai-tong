@@ -342,6 +342,23 @@ class LeaderStage08Adapter:
                 "chunk_to_file": chunk_to_file,
                 "documents": mapping.get("documents", []),
                 "history_bindings": export.get("history_bindings") or {},
+                "current_version_ids": frozenset(
+                    str(version["version_id"])
+                    for version in (
+                        export.get("versions")
+                        or [
+                            document
+                            for document in mapping.get("documents", [])
+                            if isinstance(document, dict)
+                            and document.get("is_current") is True
+                            and document.get("version_status") == "ready"
+                        ]
+                    )
+                    if isinstance(version, dict)
+                    and version.get("is_current") is True
+                    and version.get("version_status") == "ready"
+                    and isinstance(version.get("version_id"), str)
+                ),
             }
         mapping_index = self._mapping_cache[cache_key]
         identity = {
@@ -667,11 +684,27 @@ class LeaderStage08Adapter:
 
     # --------------------------- exp3 ---------------------------
     def _trace_extra(
-        self, trace: dict[str, Any], base_chunk_ids: list[str], mapping_index: dict[str, Any]
+        self,
+        trace: dict[str, Any],
+        base_chunk_ids: list[str],
+        mapping_index: dict[str, Any],
+        allowed_version_ids: set[str],
     ) -> tuple[list[str], list[str]]:
         collected: list[str] = []
         _collect_chunk_ids(trace.get("axes"), collected)
         _collect_chunk_ids(trace.get("relations"), collected)
+        chunk_to_version = mapping_index["chunk_to_version"]
+        unauthorized = [
+            chunk_id
+            for chunk_id in collected
+            if chunk_id not in chunk_to_version
+            or chunk_to_version[chunk_id] not in allowed_version_ids
+        ]
+        if unauthorized:
+            raise ValueError(
+                "TRACE_SCOPE_VIOLATION: trace returned chunk outside trusted scope "
+                f"({len(unauthorized)} chunks)"
+            )
         base_set = set(base_chunk_ids)
         extras = [chunk_id for chunk_id in collected if chunk_id not in base_set]
         versions = list(
@@ -682,6 +715,40 @@ class LeaderStage08Adapter:
             )
         )
         return extras, versions
+
+    @staticmethod
+    def _validate_trace_scope(
+        trace: dict[str, Any],
+        *,
+        allowed_version_ids: set[str],
+        mapping_index: dict[str, Any],
+    ) -> None:
+        """Fail closed if any returned trace evidence is outside the trusted scope."""
+        chunk_to_version = mapping_index["chunk_to_version"]
+
+        def walk(value: Any) -> None:
+            if isinstance(value, dict):
+                version_id = value.get("version_id")
+                if isinstance(version_id, str) and version_id not in allowed_version_ids:
+                    raise ValueError(
+                        f"TRACE_SCOPE_VIOLATION: version outside trusted scope: {version_id}"
+                    )
+                for key in ("chunk_id", "parent_id"):
+                    chunk_id = value.get(key)
+                    if isinstance(chunk_id, str):
+                        mapped = chunk_to_version.get(chunk_id)
+                        if mapped is None or mapped not in allowed_version_ids:
+                            raise ValueError(
+                                "TRACE_SCOPE_VIOLATION: chunk outside trusted scope: "
+                                f"{key}={chunk_id}"
+                            )
+                for child in value.values():
+                    walk(child)
+            elif isinstance(value, list):
+                for child in value:
+                    walk(child)
+
+        walk(trace)
 
     def _execute_exp3(
         self,
@@ -795,6 +862,13 @@ class LeaderStage08Adapter:
             }
             for hit in hits
         ]
+        allowed_version_ids = (
+            set(scope.version_ids)
+            if scope.include_history
+            else set(mapping_index.get("current_version_ids") or ())
+        )
+        if not allowed_version_ids:
+            raise ValueError("TRACE_SCOPE_VIOLATION: no trusted versions available")
         trace = trace_concepts(
             session,
             user_id=self.user_id,
@@ -804,13 +878,21 @@ class LeaderStage08Adapter:
             retrieval_hits=hit_dicts,
             provider=self.provider,
             store=self.store,
+            scope=scope,
+        )
+        self._validate_trace_scope(
+            trace,
+            allowed_version_ids=allowed_version_ids,
+            mapping_index=mapping_index,
         )
         trace_ms = int((time.perf_counter() - trace_started) * 1000)
         retrieval_info = trace.get("retrieval") or {}
         semesters = retrieval_info.get("semesters") if isinstance(retrieval_info, dict) else None
         if not isinstance(semesters, list):
             semesters = []
-        extras, extra_versions = self._trace_extra(trace, chunks, mapping_index)
+        extras, extra_versions = self._trace_extra(
+            trace, chunks, mapping_index, allowed_version_ids
+        )
         base.update(
             {
                 "trace_status": "available",

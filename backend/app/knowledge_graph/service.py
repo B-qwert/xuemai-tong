@@ -23,6 +23,7 @@ from app.models import (
     KnowledgeRelation,
     Semester,
 )
+from app.rag.retrieval.history_scope import HistoryScope
 from app.schemas.knowledge import (
     ConceptDetail,
     ConceptListResponse,
@@ -40,6 +41,18 @@ from app.utils.time import utc_now_iso
 logger = get_logger(__name__)
 
 _graph_lock = threading.RLock()
+
+
+def _scope_version_condition(scope: HistoryScope | None) -> Any:
+    """SQL condition for graph evidence scope.
+
+    ``None``/current-only is the default for graph reads. Explicit history is
+    strictly the already-validated whitelist; it never silently widens.
+    """
+    if scope is not None and scope.include_history:
+        return DocumentVersion.id.in_(list(scope.version_ids))
+    return DocumentVersion.id == Document.current_version_id
+
 
 # P0 deterministic terminology: explicit semantic identity only, no embedding
 # similarity merging. Terms are normalized by NFKC + casefold + punctuation/space
@@ -287,6 +300,7 @@ def _eligible_chunk_rows(session: Session, *, user_id: str) -> list[Any]:
                 Semester.user_id == user_id,
                 Document.deleted_at.is_(None),
                 DocumentVersion.status == C.DocumentStatus.READY.value,
+                DocumentVersion.id == Document.current_version_id,
                 Chunk.chunk_type == "child",
                 Chunk.parent_id.is_not(None),
             )
@@ -340,7 +354,13 @@ def _get_or_create_concept(session: Session, *, user_id: str, name: str) -> Conc
     return concept
 
 
-def _stats(session: Session, *, user_id: str, concept_ids: list[str]) -> dict[str, dict[str, Any]]:
+def _stats(
+    session: Session,
+    *,
+    user_id: str,
+    concept_ids: list[str],
+    scope: HistoryScope | None = None,
+) -> dict[str, dict[str, Any]]:
     if not concept_ids:
         return {}
     rows = session.execute(
@@ -361,6 +381,7 @@ def _stats(session: Session, *, user_id: str, concept_ids: list[str]) -> dict[st
             Document.user_id == user_id,
             Document.deleted_at.is_(None),
             DocumentVersion.status == C.DocumentStatus.READY.value,
+            _scope_version_condition(scope),
         )
         .group_by(ConceptOccurrence.concept_id)
     ).all()
@@ -588,7 +609,34 @@ def _owned_concept(session: Session, *, user_id: str, concept_id: str) -> Concep
     )
 
 
-def _evidence(session: Session, relation: KnowledgeRelation) -> ConceptRelationEvidence | None:
+def _scope_allows_source(
+    session: Session,
+    *,
+    user_id: str,
+    document_id: str | None,
+    version_id: str | None,
+    scope: HistoryScope | None,
+) -> bool:
+    if not version_id:
+        return False
+    if scope is not None and scope.include_history:
+        return version_id in scope.version_ids
+    from app.rag.citation.service import citation_version_is_current
+
+    return (
+        citation_version_is_current(
+            session, user_id=user_id, document_id=document_id, version_id=version_id
+        )
+        is True
+    )
+
+
+def _evidence(
+    session: Session,
+    relation: KnowledgeRelation,
+    *,
+    scope: HistoryScope | None = None,
+) -> ConceptRelationEvidence | None:
     """Resolve relation evidence under ownership/READY, else return safe snapshot."""
     if relation.evidence_chunk_id:
         from app.rag.citation.service import locate_source
@@ -596,6 +644,16 @@ def _evidence(session: Session, relation: KnowledgeRelation) -> ConceptRelationE
         location = locate_source(
             session, user_id=relation.user_id, chunk_id=relation.evidence_chunk_id
         )
+        if location is not None and not _scope_allows_source(
+            session,
+            user_id=relation.user_id,
+            document_id=location.document_id,
+            version_id=location.version_id,
+            scope=scope,
+        ):
+            # A readable but out-of-scope version must not fall through to the
+            # persisted quote snapshot below: that would re-leak history.
+            return None
         if location is not None:
             return ConceptRelationEvidence(
                 chunk_id=location.chunk_id,
@@ -622,7 +680,19 @@ def _evidence(session: Session, relation: KnowledgeRelation) -> ConceptRelationE
             session, user_id=relation.user_id, chunk_id=relation.evidence_chunk_id
         )
         # Never upgrade an invalid/deleted pointer to usable current evidence.
-        source_snapshot = location if location is not None and location.is_valid else None
+        source_snapshot = (
+            location
+            if location is not None
+            and location.is_valid
+            and _scope_allows_source(
+                session,
+                user_id=relation.user_id,
+                document_id=location.document_id,
+                version_id=location.version_id,
+                scope=scope,
+            )
+            else None
+        )
         if source_snapshot is not None:
             return ConceptRelationEvidence(
                 chunk_id=source_snapshot.chunk_id,
@@ -651,13 +721,17 @@ def _evidence(session: Session, relation: KnowledgeRelation) -> ConceptRelationE
 
 
 def relation_detail(
-    session: Session, *, user_id: str, relation: KnowledgeRelation
+    session: Session,
+    *,
+    user_id: str,
+    relation: KnowledgeRelation,
+    scope: HistoryScope | None = None,
 ) -> RelationDetail | None:
     source = _owned_concept(session, user_id=user_id, concept_id=relation.source_concept_id)
     target = _owned_concept(session, user_id=user_id, concept_id=relation.target_concept_id)
     if source is None or target is None:
         return None
-    evidence = _evidence(session, relation)
+    evidence = _evidence(session, relation, scope=scope)
     confidence = None if relation.judge_method in {"rule", "cooccurrence"} else relation.confidence
     # A prerequisite's evidence pointer may become NULL via ON DELETE SET NULL
     # after source deletion. We never present such a row as evidenced/current;
@@ -743,6 +817,7 @@ def list_concepts(
                     Document.user_id == user_id,
                     Document.deleted_at.is_(None),
                     DocumentVersion.status == C.DocumentStatus.READY.value,
+                    DocumentVersion.id == Document.current_version_id,
                     Course.semester_id == semester_id,
                 )
                 .distinct()
@@ -811,6 +886,7 @@ def concept_detail(session: Session, *, user_id: str, concept_id: str) -> Concep
                 Document.user_id == user_id,
                 Document.deleted_at.is_(None),
                 DocumentVersion.status == C.DocumentStatus.READY.value,
+                DocumentVersion.id == Document.current_version_id,
             )
             .distinct()
             .order_by(Semester.start_date.asc(), Semester.name.asc())
@@ -860,7 +936,13 @@ def concept_detail(session: Session, *, user_id: str, concept_id: str) -> Concep
     )
 
 
-def concept_timeline(session: Session, *, user_id: str, concept_id: str) -> ConceptTimeline | None:
+def concept_timeline(
+    session: Session,
+    *,
+    user_id: str,
+    concept_id: str,
+    scope: HistoryScope | None = None,
+) -> ConceptTimeline | None:
     """Group requested concept's real occurrences by semester/course/doc.
 
     Each semester/course/document/occurrence keeps real citation-ready fields.
@@ -909,6 +991,7 @@ def concept_timeline(session: Session, *, user_id: str, concept_id: str) -> Conc
             Semester.user_id == user_id,
             Document.deleted_at.is_(None),
             DocumentVersion.status == C.DocumentStatus.READY.value,
+            _scope_version_condition(scope),
             Chunk.chunk_type == "child",
         )
         .order_by(
@@ -1011,10 +1094,19 @@ def concept_timeline(session: Session, *, user_id: str, concept_id: str) -> Conc
     ]
     earliest = None
     if ordered:
+        history_scoped = bool(scope is not None and scope.include_history)
         earliest = {
             "semester": ordered[0]["semester"],
-            "scope": "current_ready_library_query_visible",
-            "note": "当前资料库和查询范围内可确认的最早学期（按学年、学期序号排序）。",
+            "scope": (
+                "explicit_authorized_versions_only"
+                if history_scoped
+                else "current_ready_library_query_visible"
+            ),
+            "note": (
+                "仅本次后端校验通过的授权历史版本范围内可确认的最早学期（按学年、学期序号排序）。"
+                if history_scoped
+                else "当前资料库和查询范围内可确认的最早学期（按学年、学期序号排序）。"
+            ),
         }
     return ConceptTimeline(
         concept=_peer(concept),
@@ -1026,12 +1118,17 @@ def concept_timeline(session: Session, *, user_id: str, concept_id: str) -> Conc
 
 
 def _axes_for(
-    session: Session, *, user_id: str, concept_ids: list[str], query: str
+    session: Session,
+    *,
+    user_id: str,
+    concept_ids: list[str],
+    query: str,
+    scope: HistoryScope | None = None,
 ) -> list[KnowledgeAxes]:
     axes: list[KnowledgeAxes] = []
     for concept_id in concept_ids:
         concept = _owned_concept(session, user_id=user_id, concept_id=concept_id)
-        timeline = concept_timeline(session, user_id=user_id, concept_id=concept_id)
+        timeline = concept_timeline(session, user_id=user_id, concept_id=concept_id, scope=scope)
         if concept is None or timeline is None:
             continue
         occurrences = [
@@ -1052,7 +1149,7 @@ def _axes_for(
         ).all()
         details = []
         for relation in related:
-            detail = relation_detail(session, user_id=user_id, relation=relation)
+            detail = relation_detail(session, user_id=user_id, relation=relation, scope=scope)
             if detail is not None and (
                 detail.evidence is not None or detail.judge_method not in {"rule", "cooccurrence"}
             ):
@@ -1080,6 +1177,7 @@ def _organize_retrieval_trace(
     hits: list[dict[str, Any]],
     mode: str,
     note: str = "",
+    scope: HistoryScope | None = None,
 ) -> dict[str, Any]:
     """Revalidate hybrid hits against SQLite and organize by semester/course/doc."""
     requested = {}
@@ -1087,13 +1185,18 @@ def _organize_retrieval_trace(
         if isinstance(hit, dict) and isinstance(hit.get("chunk_id"), str):
             requested.setdefault(hit["chunk_id"], hit)
     if not requested:
+        history_scoped = bool(scope is not None and scope.include_history)
         return {
             "query": query,
             "mode": mode,
             "hits": [],
             "semesters": [],
             "cross_semester": False,
-            "scope_note": "仅本次混合检索命中的真实 READY 片段；无命中不代表资料中不存在。",
+            "scope_note": (
+                "仅本次后端校验通过的授权历史版本范围内真实片段；无命中不代表资料中不存在。"
+                if history_scoped
+                else "仅本次混合检索命中的真实 READY 当前版本片段；无命中不代表资料中不存在。"
+            ),
             "note": note,
         }
     rows = session.execute(
@@ -1136,7 +1239,7 @@ def _organize_retrieval_trace(
             DocumentVersion.status == C.DocumentStatus.READY.value,
             Document.user_id == user_id,
             Document.deleted_at.is_(None),
-            Document.current_version_id == DocumentVersion.id,
+            _scope_version_condition(scope),
             Course.user_id == user_id,
             Semester.user_id == user_id,
         )
@@ -1288,6 +1391,7 @@ def trace_concepts(
     retrieval_top_n: int | None = None,
     provider: Any | None = None,
     store: Any | None = None,
+    scope: HistoryScope | None = None,
 ) -> dict[str, Any]:
     """Trace real evidence via terms and/or hybrid retrieval; never fixed-only.
 
@@ -1307,7 +1411,12 @@ def trace_concepts(
     if should_retrieve:
         if retrieval_hits is not None:
             retrieval = _organize_retrieval_trace(
-                session, user_id=user_id, query=query, hits=retrieval_hits, mode="provided"
+                session,
+                user_id=user_id,
+                query=query,
+                hits=retrieval_hits,
+                mode="provided",
+                scope=scope,
             )
         else:
             from app.rag.retrieval.hybrid import RetrievalError, retrieve
@@ -1317,6 +1426,12 @@ def trace_concepts(
             )
             if not 1 <= int(effective_retrieval_top_n) <= 20:
                 raise ValueError("retrieval_top_n 必须在 1..20")
+            retrieve_kwargs: dict[str, Any] = {}
+            if scope is not None:
+                retrieve_kwargs["include_history"] = scope.include_history
+                retrieve_kwargs["version_ids"] = (
+                    list(scope.version_ids) if scope.include_history else None
+                )
             try:
                 hits, info = retrieve(
                     session,
@@ -1326,6 +1441,7 @@ def trace_concepts(
                     top_n=int(effective_retrieval_top_n),
                     provider=provider,
                     store=store,
+                    **retrieve_kwargs,
                 )
                 mode = str(info.get("mode", "hybrid"))
                 note = ""
@@ -1339,6 +1455,7 @@ def trace_concepts(
                         top_n=int(effective_retrieval_top_n),
                         provider=provider,
                         store=store,
+                        **retrieve_kwargs,
                     )
                     mode = "bm25_fallback"
                     note = (
@@ -1371,6 +1488,7 @@ def trace_concepts(
                 hits=raw_hits,
                 mode=mode,
                 note=note,
+                scope=scope,
             )
             if isinstance(info, dict):
                 retrieval["timing"] = info.get("timing", {})
@@ -1388,12 +1506,14 @@ def trace_concepts(
         )
     )
     if names:
-        axes = _axes_for(session, user_id=user_id, concept_ids=concept_ids, query=query)[:top_n]
+        axes = _axes_for(
+            session, user_id=user_id, concept_ids=concept_ids, query=query, scope=scope
+        )[:top_n]
     all_ids = {axis.concept.id for axis in axes}
     relations: list[RelationDetail] = []
     if all_ids:
         for relation in _relations_for(session, user_id=user_id, concept_ids=all_ids):
-            detail = relation_detail(session, user_id=user_id, relation=relation)
+            detail = relation_detail(session, user_id=user_id, relation=relation, scope=scope)
             if detail is None:
                 continue
             if detail.judge_method in {"rule", "cooccurrence"} and detail.evidence is None:
@@ -1403,7 +1523,7 @@ def trace_concepts(
             ):
                 continue
             relations.append(detail)
-    stats = _stats(session, user_id=user_id, concept_ids=list(all_ids))
+    stats = _stats(session, user_id=user_id, concept_ids=list(all_ids), scope=scope)
     aliases = _aliases_for(session, list(all_ids))
     concepts = [
         _model(c, stats.get(c.id), aliases.get(c.id, []))
@@ -1620,6 +1740,7 @@ def build_graph(
                 Document.user_id == user_id,
                 Document.deleted_at.is_(None),
                 DocumentVersion.status == C.DocumentStatus.READY.value,
+                DocumentVersion.id == Document.current_version_id,
                 Chunk.chunk_type == "child",
                 Document.id.in_(documents) if documents else False,
             )

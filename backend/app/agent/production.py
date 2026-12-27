@@ -367,6 +367,8 @@ class AgentServices:
                 for course in term.courses:
                     for document in course["documents"]:
                         for occ in document["occurrences"]:
+                            if not self._version_within_scope(str(occ.get("version_id") or "")):
+                                continue
                             if occ["chunk_id"] not in {r["chunk_id"] for r in rows}:
                                 rows.append(occ)
         return rows[: max(top_n * 12, 1)]
@@ -640,6 +642,8 @@ class AgentServices:
                 )
                 if occ is None:
                     continue
+                if not self._version_within_scope(str(occ.get("version_id") or "")):
+                    continue
                 item = {
                     "chunk_id": occ["chunk_id"],
                     "document_id": occ["document_id"],
@@ -667,6 +671,8 @@ class AgentServices:
         retrieval_hits = retrieval.get("hits", []) if isinstance(retrieval, dict) else []
         for hit in retrieval_hits:
             if not isinstance(hit, dict) or not hit.get("chunk_id"):
+                continue
+            if not self._version_within_scope(str(hit.get("version_id") or "")):
                 continue
             item = {
                 "chunk_id": hit["chunk_id"],

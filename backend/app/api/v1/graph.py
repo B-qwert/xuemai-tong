@@ -30,6 +30,7 @@ def _not_found(kind: str) -> AppError:
 
 
 def concept_timeline_for_user(db: Session, *, user_id: str, concept_id: str) -> ConceptTimeline:
+    """Current-only graph timeline; explicit-history UI is a separate future contract."""
     timeline = graph_service.concept_timeline(db, user_id=user_id, concept_id=concept_id)
     if timeline is None:
         raise _not_found("concept")
