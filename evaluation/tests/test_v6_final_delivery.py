@@ -109,7 +109,10 @@ def test_v6_q029_superkey_correction_and_no_wrong_bcnf_in_current_candidate():
     assert q029["requires_explicit_history"] is False
     assert q029["requires_multi_semester_evidence"] is False
     q029_r = [row for row in r if row["query_id"] == "q029"]
-    assert len(q029_r) == 1 and (q029_r[0]["doc_id"], q029_r[0]["para_index"]) == ("D07", 8)
+    assert len(q029_r) == 1 and (q029_r[0]["doc_id"], q029_r[0]["para_index"]) == (
+        "D07",
+        8,
+    )
     assert q029_r[0]["grade"] == 2 and q029_r[0]["necessary"] is True
     assert "超键（Superkey）" in q029_r[0]["evidence_quote"]
     assert "决定因素都是候选键" not in q029_r[0]["evidence_quote"]
@@ -149,7 +152,13 @@ def test_v6_q033_minimal_revision_is_supported_by_d04p4_and_q019_unchanged():
     assert "入栈、出栈、入队、出队操作的时间复杂度" in quote
     assert q033["final_legacy_decision_2026_12_24"]["effective_evidence_para_index"] == 4
     # q019 was already approved/fixed in v5; its question/answer/qrel/type stay.
-    for key in ("query", "expected_answer_points", "expected_evidence", "type", "split"):
+    for key in (
+        "query",
+        "expected_answer_points",
+        "expected_evidence",
+        "type",
+        "split",
+    ):
         assert qm["q019"][key] == q5m["q019"][key]
     assert not (
         {(x["doc_id"], x["para_index"]) for x in by_q["q033"]}
@@ -253,7 +262,11 @@ def test_v6_embedded_quality_audit_summary_matches_final_counts():
     assert qa["dataset_validation_ok"] is True
     assert qa["validation_errors"] == [] and qa["bad_quotes_or_metadata"] == 0
     assert qa["qrel_count"] == 68 and qa["unordered_pairs_audited"] == 780
-    assert qa["split_pair_counts"] == {"tune/tune": 496, "tune/test": 256, "test/test": 28}
+    assert qa["split_pair_counts"] == {
+        "tune/tune": 496,
+        "tune/test": 256,
+        "test/test": 28,
+    }
     assert qa["shared_evidence_paragraph_pairs"] == 52
     assert qa["shared_child_chunk_pairs"] == 102
     assert qa["q033_resolution"].startswith("authorized minimal revision applied")

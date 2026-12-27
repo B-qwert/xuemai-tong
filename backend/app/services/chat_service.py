@@ -34,7 +34,13 @@ from app.models import (
     DocumentVersion,
 )
 from app.models.agent import AGENT_INTENTS
-from app.rag.citation.service import locate_source
+from app.rag.citation.service import citation_version_is_current, locate_source
+from app.rag.retrieval.history_scope import (
+    HistoryScope,
+    HistoryScopeError,
+    ensure_owned_scope_ids,
+    resolve_history_scope,
+)
 from app.schemas.chat import AgentRun as AgentRunOut
 from app.schemas.chat import AgentStep as AgentStepOut
 from app.schemas.chat import ChatMessage as ChatMessageOut
@@ -45,6 +51,8 @@ from app.schemas.chat import (
     CitationSummary,
     DocumentCitationItem,
     DocumentCitationPage,
+    HistoryScopeEcho,
+    RequestFiltersEcho,
     SessionCreate,
     SessionDetail,
     SessionListResponse,
@@ -109,6 +117,12 @@ def _summary(session: Session, *, user_id: str, c: Citation) -> CitationSummary:
         chunk_id=c.chunk_id,
         document_id=c.document_id,
         version_id=c.version_id,
+        is_current=citation_version_is_current(
+            session,
+            user_id=user_id,
+            document_id=c.document_id,
+            version_id=c.version_id,
+        ),
         is_valid=bool(c.is_valid),
         file_available=available,
         semantic_support="not_checked",
@@ -173,6 +187,12 @@ def citation_detail(
                 "id": version_row.id,
                 "version_no": version_row.version_no,
                 "file_ext": version_row.file_ext,
+                "is_current": citation_version_is_current(
+                    session,
+                    user_id=user_id,
+                    document_id=citation.document_id,
+                    version_id=version_row.id,
+                ),
             }
     if citation.semester_id or citation.course_id:
         from app.models import Course, Semester
@@ -473,6 +493,7 @@ def list_document_citations(
             Citation.quote,
             Citation.page_no,
             Citation.is_valid,
+            Citation.version_id,
             Citation.created_at,
         )
         .select_from(Citation)
@@ -505,7 +526,14 @@ def list_document_citations(
                 quote=r[4],
                 page_no=r[5],
                 is_valid=bool(r[6]),
-                created_at=r[7],
+                version_id=r[7],
+                is_current=citation_version_is_current(
+                    session,
+                    user_id=user_id,
+                    document_id=document.id,
+                    version_id=r[7],
+                ),
+                created_at=r[8],
             )
             for r in rows
         ],
@@ -524,6 +552,30 @@ def _run_out(session: Session, run: AgentRun) -> AgentRunOut:
             .order_by(AgentStep.step_index.asc(), AgentStep.id.asc())
         ).all()
     )
+    run_scope: HistoryScopeEcho | None = None
+    requested_scope: HistoryScopeEcho | None = None
+    requested_filters: RequestFiltersEcho | None = None
+    retrieved_version_ids: list[str] | None = None
+    if run.plan_json:
+        try:
+            stored_plan = json.loads(run.plan_json)
+            if isinstance(stored_plan, dict):
+                raw_scope = stored_plan.get("scope")
+                raw_requested_scope = stored_plan.get("requested_scope")
+                raw_filters = stored_plan.get("requested_filters")
+                raw_retrieved = stored_plan.get("retrieved_version_ids")
+                if isinstance(raw_scope, dict):
+                    run_scope = HistoryScopeEcho.model_validate(raw_scope)
+                if isinstance(raw_requested_scope, dict):
+                    requested_scope = HistoryScopeEcho.model_validate(raw_requested_scope)
+                if isinstance(raw_filters, dict):
+                    requested_filters = RequestFiltersEcho.model_validate(raw_filters)
+                if isinstance(raw_retrieved, list) and all(
+                    isinstance(item, str) for item in raw_retrieved
+                ):
+                    retrieved_version_ids = list(dict.fromkeys(raw_retrieved))
+        except ValueError:
+            run_scope = requested_scope = requested_filters = retrieved_version_ids = None
     return AgentRunOut(
         id=run.id,
         session_id=run.session_id,
@@ -539,6 +591,10 @@ def _run_out(session: Session, run: AgentRun) -> AgentRunOut:
         degraded_reason=run.degraded_reason,
         created_at=run.created_at,
         finished_at=run.finished_at,
+        scope=run_scope,
+        requested_scope=requested_scope,
+        requested_filters=requested_filters,
+        retrieved_version_ids=retrieved_version_ids,
         steps=[
             AgentStepOut(
                 step_index=s.step_index,
@@ -620,10 +676,19 @@ class PreparedRun:
     assistant_message_id: str
     request_question: str
     history: list[dict[str, str]]
+    scope: HistoryScope
+    requested_scope: HistoryScope
+    requested_filters: RequestFiltersEcho
 
 
 def prepare_run(session: Session, *, user_id: str, payload: ChatRequest) -> PreparedRun:
     """Create or verify owned session and persist user/assistant placeholders."""
+    history_scope = validate_chat_request_scope(session, user_id=user_id, payload=payload)
+    requested_filters = RequestFiltersEcho(
+        semester_ids=list(payload.semester_ids or []),
+        course_ids=list(payload.course_ids or []),
+        doc_types=[item.value for item in (payload.doc_types or [])],
+    )
     if payload.session_id:
         chat_session = _owned_session(session, user_id=user_id, session_id=payload.session_id)
     else:
@@ -677,7 +742,17 @@ def prepare_run(session: Session, *, user_id: str, payload: ChatRequest) -> Prep
         user_message_id=None,
         assistant_message_id=None,
         status="running",
-        plan_json=json.dumps({"plan": [], "trust": {}}, ensure_ascii=False),
+        plan_json=json.dumps(
+            {
+                "plan": [],
+                "trust": {},
+                "scope": history_scope.echo(),
+                "requested_scope": history_scope.echo(),
+                "requested_filters": requested_filters.model_dump(mode="json"),
+                "retrieved_version_ids": [],
+            },
+            ensure_ascii=False,
+        ),
     )
     # Assistant references AgentRun via FK; insert run first, then assistant,
     # then update the circular links in the same transaction.
@@ -692,21 +767,68 @@ def prepare_run(session: Session, *, user_id: str, payload: ChatRequest) -> Prep
     chat_session.updated_at = now
     session.flush()
     return PreparedRun(
-        chat_session.id, run_id, user_id_msg, assistant_id_msg, payload.question, history
+        session_id=chat_session.id,
+        run_id=run_id,
+        user_message_id=user_id_msg,
+        assistant_message_id=assistant_id_msg,
+        request_question=payload.question,
+        history=history,
+        scope=history_scope,
+        requested_scope=history_scope,
+        requested_filters=requested_filters,
     )
 
 
 def _scope_validate_ids(
     session: Session, *, user_id: str, ids: list[str] | None, model: Any
 ) -> None:
-    if not ids:
-        return
+    try:
+        ensure_owned_scope_ids(session, user_id=user_id, ids=ids, model=model)
+    except HistoryScopeError as exc:
+        raise AppError(
+            exc.message,
+            code=exc.code,
+            http_status=exc.http_status,
+            details={
+                "field": "semester_ids"
+                if model is not None and model.__name__ == "Semester"
+                else "course_ids",
+                "reason": exc.reason,
+                "reason_code": exc.reason,
+            },
+        ) from exc
 
-    owned = set(
-        session.scalars(select(model.id).where(model.user_id == user_id, model.id.in_(ids))).all()
-    )
-    if owned != set(ids):
-        raise AppError("检索范围含无效标识", code=C.ERR_VALIDATION, http_status=400)
+
+def validate_chat_request_scope(
+    session: Session, *, user_id: str, payload: ChatRequest
+) -> HistoryScope:
+    """Validate request scope before persisting any placeholder/message."""
+    from app.models import Course, Semester
+
+    _scope_validate_ids(session, user_id=user_id, ids=payload.semester_ids, model=Semester)
+    _scope_validate_ids(session, user_id=user_id, ids=payload.course_ids, model=Course)
+    try:
+        return resolve_history_scope(
+            session,
+            user_id=user_id,
+            include_history=payload.include_history,
+            version_ids=payload.version_ids,
+            semester_ids=payload.semester_ids,
+            course_ids=payload.course_ids,
+            doc_types=[item.value for item in payload.doc_types] if payload.doc_types else None,
+            verify_index=True,
+        )
+    except HistoryScopeError as exc:
+        raise AppError(
+            exc.message,
+            code=exc.code,
+            http_status=exc.http_status,
+            details={
+                "field": "version_ids",
+                "reason": exc.reason,
+                "reason_code": exc.reason,
+            },
+        ) from exc
 
 
 def _execute(
@@ -730,6 +852,8 @@ def _execute(
         semester_ids=list(payload.semester_ids or []),
         course_ids=list(payload.course_ids or []),
         doc_types=[d.value for d in payload.doc_types] if payload.doc_types else [],
+        include_history=prepared.scope.include_history,
+        version_ids=list(prepared.scope.version_ids),
         documents=[
             {
                 "title": d.title,
@@ -813,6 +937,10 @@ def _execute(
     session.flush()
     run.plan_json = json.dumps(
         {
+            "scope": prepared.scope.echo(),
+            "requested_scope": prepared.requested_scope.echo(),
+            "requested_filters": prepared.requested_filters.model_dump(mode="json"),
+            "retrieved_version_ids": list(dict.fromkeys(state.get("retrieved_version_ids") or [])),
             "plan": state.get("plan", [])
             or (
                 (
@@ -1020,6 +1148,7 @@ def run_chat(
         ],
         agent_run=_run_out(session, run),
         steps=_run_out(session, run).steps,
+        scope=HistoryScopeEcho.model_validate(prepared.scope.echo()),
     )
 
 
@@ -1107,6 +1236,7 @@ def run_stream(
             "session_id": session_id,
             "user_message_id": prepared.user_message_id,
             "degraded_mode": False,
+            "scope": prepared.scope.echo(),
         },
     )
     stop = cancel_event if cancel_event is not None else threading.Event()
@@ -1202,6 +1332,7 @@ def run_stream(
                 "evidence_supported": False,
                 "semantic_support": "not_checked",
                 "invalid_citations": [],
+                "scope": prepared.scope.echo(),
             },
         )
         return
@@ -1251,6 +1382,7 @@ def run_stream(
                 "evidence_supported": outcome["evidence_supported"],
                 "semantic_support": "not_checked",
                 "invalid_citations": outcome["invalid_citations"],
+                "scope": prepared.scope.echo(),
             },
         )
 
@@ -1295,6 +1427,54 @@ def paid_client_if_authorized_else_none() -> Any | None:
     return DeepSeekClient(budget=None, batch_budget=batch)
 
 
+def local_standin_client_if_authorized_else_none() -> Any | None:
+    """Engineering-only loopback client for the controlled HTTP model stand-in.
+
+    This is deliberately *not* a paid-mode authorization. It cannot be used
+    together with the paid/formal flags and only accepts a plain-HTTP loopback
+    model base URL. The separate SQLite batch budget has its own state file and
+    is consumed before every HTTP attempt like the real client.
+    """
+    import os
+    from pathlib import Path
+    from urllib.parse import urlsplit
+
+    from app.core.budget_store import SqliteBatchBudget
+    from app.core.config import settings
+    from app.llm.deepseek_client import DeepSeekClient
+
+    if os.environ.get("XUEMAI_ALLOW_LOCAL_STANDIN") != "1":
+        return None
+    if (
+        os.environ.get("XUEMAI_ALLOW_PAID_VERIFICATION") == "1"
+        or os.environ.get("XUEMAI_ALLOW_FORMAL_EXPERIMENT") == "1"
+    ):
+        return None
+    if not settings.has_deepseek_key:
+        return None
+    parsed = urlsplit(settings.DEEPSEEK_BASE_URL)
+    if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "::1", "localhost"}:
+        return None
+    try:
+        max_calls = int(os.environ.get("XUEMAI_LOCAL_STANDIN_MAX_CALLS", "40"))
+    except ValueError:
+        return None
+    if not 1 <= max_calls <= 200:
+        return None
+    state_file = Path(
+        os.environ.get(
+            "XUEMAI_LOCAL_STANDIN_BUDGET_DB",
+            str(settings.LOG_DIR.parent / "data" / "stage08-local-standin-budget.sqlite3"),
+        )
+    )
+    batch = SqliteBatchBudget(
+        batch_id=os.environ.get("XUEMAI_LOCAL_STANDIN_BATCH_ID", "stage08-local-standin"),
+        max_calls=max_calls,
+        state_file=state_file,
+    )
+    return DeepSeekClient(budget=None, batch_budget=batch)
+
+
 __all__ = [
     "PreparedRun",
     "citation_detail",
@@ -1306,6 +1486,7 @@ __all__ = [
     "list_document_citations",
     "list_messages",
     "list_sessions",
+    "local_standin_client_if_authorized_else_none",
     "message_out",
     "prepare_run",
     "run_chat",

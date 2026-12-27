@@ -7,12 +7,17 @@ import { getApiMode, isAbortedError, toApiError, type ApiError } from '@/api/cli
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews';
 import type { CitationDetail, CitationSummary } from '@/types/chat';
 import {
-  canAccessCitationFile,
   citationLocationLabel,
   getSourceAvailability,
   semanticSupportLabel,
   sourceAvailabilityLabel,
 } from '@/utils/chatTrust';
+import {
+  canOpenCitationVersionFile,
+  citationFileTargetsVersion,
+  resolveCitationVersionRole,
+} from '@/utils/citationSource';
+import { historyVersionRoleLabel } from '@/utils/historyScope';
 import { RELEVANCE_LABEL } from '@/utils/labels';
 import { resolvePreviewUrl } from '@/utils/pdf';
 
@@ -86,12 +91,19 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
   const isPdf = ext === 'pdf';
   const availability = getSourceAvailability(detail);
   const fileUrl = detail?.file_url ?? null;
+  const fileTargetsVersion = citationFileTargetsVersion(detail);
+  const fileTargetMismatch = Boolean(
+    detail?.is_valid && detail.file_available && fileUrl && !fileTargetsVersion,
+  );
   // 引用失效后只保留快照：即使后端误带 file_url/file_available=true，也不暴露下载入口。
-  const fileReadable = canAccessCitationFile(detail);
+  const fileReadable = canOpenCitationVersionFile(detail);
   const externalUrl = fileUrl
     ? withPdfPage(resolvePreviewUrl(fileUrl), detail?.page_no, isPdf)
     : null;
   const semanticLabel = semanticSupportLabel(detail?.semantic_support);
+  const versionResolution = resolveCitationVersionRole(detail);
+  const versionRoleLabel = historyVersionRoleLabel(versionResolution.role);
+  const versionRoleReason = versionResolution.reason;
   const citationStatusWarning =
     detail?.citation_status === 'mixed'
       ? 'citation_status=mixed：部分引用不合法，应安全降级而不是完整成功。'
@@ -160,6 +172,14 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
               description="后端标记文件可用，但没有返回 file_url，因此无法打开或预览来源文件。"
             />
           )}
+          {fileTargetMismatch && (
+            <Alert
+              type="warning"
+              showIcon
+              message="来源文件地址未绑定到引用版本"
+              description="后端返回的 file_url 未精确匹配该引用的 document_id / version_id；页面已拒绝打开原文件，也没有改用当前版本文件。"
+            />
+          )}
           {citationStatusWarning && (
             <Alert
               type="warning"
@@ -209,6 +229,25 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
                 </dd>
               </div>
               <div>
+                <dt>版本角色</dt>
+                <dd>
+                  <Tag
+                    color={
+                      versionResolution.role === 'current'
+                        ? 'blue'
+                        : versionResolution.role === 'historical'
+                          ? 'purple'
+                          : 'default'
+                    }
+                  >
+                    {versionRoleLabel}
+                  </Tag>
+                  {versionRoleReason && (
+                    <span className={styles.roleReason}>{versionRoleReason}</span>
+                  )}
+                </dd>
+              </div>
+              <div>
                 <dt>来源位置</dt>
                 <dd>{citationLocationLabel(detail)}</dd>
               </div>
@@ -255,6 +294,12 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
                 <dd className={styles.trustText}>{evidenceLabel(detail)}</dd>
               </div>
             </dl>
+            {versionResolution.role === 'historical' && (
+              <p className={styles.roleNote}>
+                这是历史版本引用。来源与文件入口只使用该引用自身的
+                version_id，不会自动跳转到资料的当前版本文件。
+              </p>
+            )}
             <div className={styles.trustBox} aria-label="语义支持状态">
               <ShieldCheck size={16} aria-hidden="true" />
               <div>
@@ -303,7 +348,7 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
                   <PdfViewer
                     fileUrl={fileUrl as string}
                     initialPage={detail.page_no ?? 1}
-                    fileLabel={`${detail.document?.title || '来源资料'} · v${detail.version?.version_no ?? '—'} · ${
+                    fileLabel={`${detail.document?.title || '来源资料'} · v${detail.version?.version_no ?? '—'} · ${versionRoleLabel} · ${
                       detail.page_no != null
                         ? `定位到后端返回的第 ${detail.page_no} 页`
                         : '后端未提供页码，从第 1 页开始，仅可手动翻阅'
@@ -347,7 +392,7 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
               </div>
             )}
 
-            {mode === 'mock' && isPdf && detail.is_valid && (
+            {mode === 'mock' && isPdf && fileReadable && !fileTargetMismatch && (
               <div className={styles.mockPreview}>
                 <p>
                   Mock 样例没有提供可供 PDF.js 读取的原始课件；可打开内置的英文演示样张，验证 PDF.js
@@ -375,7 +420,9 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
                   ? '后端未提供来源文件可用性，页面没有尝试打开或渲染原文件；上述来源原文摘录仅用于核对。'
                   : availability === 'available' && !fileUrl
                     ? '后端未提供 file_url，无法打开或渲染原文件；上述来源原文摘录仅用于核对。'
-                    : '因为引用已失效或来源文件不可用，无法打开原文件或渲染 PDF；上述来源原文摘录仅用于核对。'}
+                    : fileTargetMismatch
+                      ? '来源文件地址没有精确绑定该引用的版本，已拒绝打开；没有改用当前版本文件。上述来源原文摘录仅用于核对。'
+                      : '因为引用已失效或来源文件不可用，无法打开原文件或渲染 PDF；上述来源原文摘录仅用于核对。'}
               </p>
             )}
           </section>

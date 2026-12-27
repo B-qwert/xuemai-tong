@@ -284,6 +284,64 @@ describe('资料详情独立加载', () => {
     expect(screen.getAllByText(parentId).length).toBeGreaterThan(0);
     expect(screen.getAllByText('父块').length).toBeGreaterThan(0);
   }, 60000);
+
+  it('引用记录按 is_current 独立显示当前/历史/未知版本角色，不污染引用有效性', async () => {
+    const user = userEvent.setup();
+    const citationItems: DocumentCitationItem[] = [
+      {
+        citation_id: 'cit_current',
+        message_id: 'msg_1',
+        session_id: 'ses_1',
+        citation_index: 1,
+        quote: '当前版本引用正文',
+        page_no: 1,
+        is_valid: true,
+        version_id: 'ver_3',
+        is_current: true,
+      },
+      {
+        citation_id: 'cit_historical',
+        message_id: 'msg_2',
+        session_id: 'ses_2',
+        citation_index: 2,
+        quote: '历史版本引用正文',
+        page_no: 2,
+        is_valid: true,
+        version_id: 'ver_2',
+        is_current: false,
+      },
+      {
+        citation_id: 'cit_unknown_role',
+        message_id: 'msg_3',
+        session_id: 'ses_3',
+        citation_index: 3,
+        quote: '版本角色未知的引用正文',
+        page_no: 3,
+        is_valid: false,
+        version_id: null,
+        is_current: null,
+      },
+    ];
+    vi.mocked(listDocumentCitations).mockResolvedValue(page(citationItems));
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: '测试资料' });
+    await user.click(screen.getByRole('tab', { name: /引用记录/ }));
+    const currentQuote = await screen.findByText('当前版本引用正文');
+    const historicalQuote = screen.getByText('历史版本引用正文');
+    const unknownQuote = screen.getByText('版本角色未知的引用正文');
+    const currentCard = currentQuote.closest('article');
+    const historicalCard = historicalQuote.closest('article');
+    const unknownCard = unknownQuote.closest('article');
+    expect(currentCard).not.toBeNull();
+    expect(within(currentCard as HTMLElement).getByText('当前版本')).toBeInTheDocument();
+    expect(within(currentCard as HTMLElement).getByText('引用有效')).toBeInTheDocument();
+    expect(historicalCard).not.toBeNull();
+    expect(within(historicalCard as HTMLElement).getByText('历史版本')).toBeInTheDocument();
+    expect(within(historicalCard as HTMLElement).getByText('引用有效')).toBeInTheDocument();
+    expect(unknownCard).not.toBeNull();
+    expect(within(unknownCard as HTMLElement).getByText('版本角色未知')).toBeInTheDocument();
+    expect(within(unknownCard as HTMLElement).getByText('引用已失效')).toBeInTheDocument();
+  }, 60000);
 });
 
 describe('资料编辑与软删除入口', () => {

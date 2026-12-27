@@ -124,7 +124,9 @@ def test_runner_rejects_structurally_invalid_ok_result(tmp_path: Path) -> None:
         )
 
 
-def test_runner_rejects_non_not_executed_provenance_without_results(tmp_path: Path) -> None:
+def test_runner_rejects_non_not_executed_provenance_without_results(
+    tmp_path: Path,
+) -> None:
     dataset = _base_dataset(tmp_path)
     with pytest.raises(ValueError, match="未提供 results"):
         run_retrieval_evaluation(dataset, provenance="real_retrieval")
@@ -133,7 +135,14 @@ def test_runner_rejects_non_not_executed_provenance_without_results(tmp_path: Pa
 def test_manifest_supplies_logical_doc_and_semester_mapping(tmp_path: Path) -> None:
     dataset = _write_dataset(
         tmp_path / "dataset",
-        queries=[{"id": "q1", "query": "跨学期问题", "type": "cross_semester", "split": "test"}],
+        queries=[
+            {
+                "id": "q1",
+                "query": "跨学期问题",
+                "type": "cross_semester",
+                "split": "test",
+            }
+        ],
         qrels=[
             _qrel("q1", "D1", None, necessary=True),
             _qrel("q1", "D2", None, para_index=2, necessary=True),

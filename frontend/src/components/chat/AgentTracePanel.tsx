@@ -15,7 +15,9 @@ import {
 
 import type { ApiError } from '@/api/client';
 import type { AgentRun, AgentStep, RetrievalInfo, StepStatus } from '@/types/chat';
+import type { HistoryScope, RequestFilters } from '@/types/history';
 import { formatCount, formatDuration, truncate } from '@/utils/format';
+import { historyScopeSelectionLabel } from '@/utils/historyScope';
 import { AGENT_INTENT_LABEL, TOOL_PURPOSE, labelForNode, labelForTool } from '@/utils/labels';
 
 import styles from './AgentTracePanel.module.css';
@@ -96,6 +98,40 @@ function countLabel(toolName: string | null | undefined, count: number): string 
   return `结果数量：${count}`;
 }
 
+function scopeText(scope: HistoryScope | null | undefined): string {
+  if (!scope) return '未提供/未确认';
+  if (!scope.include_history) return '默认仅当前版本';
+  return `${historyScopeSelectionLabel(scope)}：${scope.version_ids.join('、')}`;
+}
+
+function filtersText(filters: RequestFilters | null | undefined): string {
+  if (!filters) return '未提供（未知）';
+  return [
+    `学期=${filters.semester_ids.join('/') || '[]'}`,
+    `课程=${filters.course_ids.join('/') || '[]'}`,
+    `类型=${filters.doc_types.join('/') || '[]'}`,
+  ].join('；');
+}
+
+function retrievedText(ids: string[] | null | undefined, present: boolean): string {
+  if (!present) return '未提供（未知）';
+  if (ids === null || ids === undefined) return 'null（未知）';
+  return ids.length > 0 ? `${ids.length} 个：${ids.join('、')}` : '0 个（明确无命中版本）';
+}
+
+function filterValueText(value: unknown): string {
+  if (Array.isArray(value)) return value.length > 0 ? value.join('/') : '[]';
+  if (value === null) return 'null';
+  if (typeof value === 'object') {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return '[不可展示的对象]';
+    }
+  }
+  return String(value);
+}
+
 export function AgentTracePanel({
   trace,
   retrievalInfo = null,
@@ -135,6 +171,12 @@ export function AgentTracePanel({
           : { color: 'error' as const, text: '未完成' }
       : null;
   const hasUnresolvedStep = !streaming && steps.some((step) => step.status === 'running');
+  const historyScopedOnly =
+    trace?.history_mode === 'scoped_retrieval_only' ||
+    retrievalInfo?.history_mode === 'scoped_retrieval_only' ||
+    trace?.scope?.include_history === true ||
+    trace?.requested_scope?.include_history === true ||
+    retrievalInfo?.scope?.include_history === true;
 
   return (
     <section
@@ -191,6 +233,34 @@ export function AgentTracePanel({
             <div className={styles.placeholder}>暂无公开的执行步骤。</div>
           )}
 
+          {historyScopedOnly && (
+            <Alert
+              type="info"
+              showIcon
+              message="历史范围能力限制：scoped_retrieval_only"
+              description="显式历史范围的 Agent 追溯只返回限定版本的检索证据，不返回版本化图谱关系、概念时间线或最早学期；不能把当前版本图谱关系当作历史版本关系。需要当前语料图谱时请使用 current-only 模式。"
+            />
+          )}
+
+          {trace && (
+            <div className={styles.retrieval} aria-label="AgentRun范围记录">
+              <strong>AgentRun 执行范围记录</strong>
+              <span>请求范围：{scopeText(trace.requested_scope)}</span>
+              <span>请求过滤：{filtersText(trace.requested_filters)}</span>
+              <span>可信 scope：{scopeText(trace.scope)}</span>
+              <span>
+                实际命中版本：
+                {retrievedText(
+                  trace.retrieved_version_ids,
+                  Object.prototype.hasOwnProperty.call(trace, 'retrieved_version_ids'),
+                )}
+              </span>
+              {trace.scope_validation_warning && (
+                <span>范围异常提示：{publicText(trace.scope_validation_warning, 260)}</span>
+              )}
+            </div>
+          )}
+
           {retrievalInfo && (
             <div className={styles.retrieval} aria-label="检索统计">
               <strong>检索证据统计</strong>
@@ -200,13 +270,20 @@ export function AgentTracePanel({
                 <span>
                   筛选：
                   {Object.entries(retrievalInfo.filters)
-                    .map(
-                      ([key, value]) =>
-                        `${key}=${Array.isArray(value) ? value.join('/') : String(value)}`,
-                    )
+                    .map(([key, value]) => `${key}=${filterValueText(value)}`)
                     .join('，')}
                 </span>
               )}
+              {retrievalInfo.scope !== undefined && (
+                <span>本次检索 scope：{scopeText(retrievalInfo.scope)}</span>
+              )}
+              <span>
+                本次检索命中版本：
+                {retrievedText(
+                  retrievalInfo.retrieved_version_ids,
+                  Object.prototype.hasOwnProperty.call(retrievalInfo, 'retrieved_version_ids'),
+                )}
+              </span>
             </div>
           )}
 

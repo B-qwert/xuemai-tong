@@ -1,0 +1,218 @@
+{
+  "_comment": "阶段八第二轮 A 侧权威共享契约示例（非真实运行结果、非前端引用文件）。现有 17 个共享 Mock 保持原样以维持与成员 C 副本逐字节同步；本文件补齐第二轮最终字段，供统一集成时 C 选用并复制到前端 fixtures。所有 UUID/ID 仅示例，无密钥或真实用户资料。",
+  "authoritative_contract": "stage08-round-02-shared-contract-v1",
+  "scope_current_only": {
+    "include_history": false,
+    "version_ids": []
+  },
+  "scope_explicit_history_example": {
+    "include_history": true,
+    "version_ids": [
+      "00000000-0000-4000-8000-0000000000d6",
+      "00000000-0000-4000-8000-0000000000d7"
+    ]
+  },
+  "chat_response_current_only_excerpt": {
+    "scope": {
+      "include_history": false,
+      "version_ids": []
+    },
+    "agent_run": {
+      "id": "run_stage08_round02_example_001",
+      "status": "succeeded",
+      "scope": {
+        "include_history": false,
+        "version_ids": []
+      },
+      "requested_scope": {
+        "include_history": false,
+        "version_ids": []
+      },
+      "requested_filters": {
+        "semester_ids": [],
+        "course_ids": [],
+        "doc_types": []
+      },
+      "retrieved_version_ids": [
+        "00000000-0000-4000-8000-0000000000d7"
+      ]
+    },
+    "assistant_message": {
+      "status": "completed",
+      "citations": [
+        {
+          "citation_index": 1,
+          "citation_id": "citation_stage08_round02_example_001",
+          "version_id": "00000000-0000-4000-8000-0000000000d7",
+          "is_current": true,
+          "is_valid": true,
+          "file_available": true,
+          "semantic_support": "not_checked"
+        }
+      ]
+    },
+    "citations": [
+      {
+        "id": "citation_stage08_round02_example_001",
+        "version": {
+          "id": "00000000-0000-4000-8000-0000000000d7",
+          "version_no": 2,
+          "file_ext": "md",
+          "is_current": true
+        },
+        "is_valid": true,
+        "file_available": true,
+        "semantic_support": "not_checked"
+      }
+    ]
+  },
+  "agent_run_explicit_history_excerpt": {
+    "id": "run_stage08_round02_example_002",
+    "scope": {
+      "include_history": true,
+      "version_ids": [
+        "00000000-0000-4000-8000-0000000000d6"
+      ]
+    },
+    "requested_scope": {
+      "include_history": true,
+      "version_ids": [
+        "00000000-0000-4000-8000-0000000000d6"
+      ]
+    },
+    "requested_filters": {
+      "semester_ids": [],
+      "course_ids": [],
+      "doc_types": ["note"]
+    },
+    "retrieved_version_ids": [
+      "00000000-0000-4000-8000-0000000000d6"
+    ]
+  },
+  "agent_run_legacy_missing_new_fields": {
+    "id": "run_stage08_legacy_example",
+    "status": "succeeded",
+    "scope": null,
+    "requested_scope": null,
+    "requested_filters": null,
+    "retrieved_version_ids": null
+  },
+  "citation_detail_explicit_history_excerpt": {
+    "version": {
+      "id": "00000000-0000-4000-8000-0000000000d6",
+      "version_no": 1,
+      "file_ext": "md",
+      "is_current": false
+    },
+    "is_valid": true,
+    "file_available": true,
+    "file_url": "/api/v1/documents/00000000-0000-4000-8000-000000000100/versions/00000000-0000-4000-8000-0000000000d6/file",
+    "semantic_support": "not_checked"
+  },
+  "document_citation_item_excerpt": {
+    "citation_id": "citation_stage08_round02_example_001",
+    "version_id": "00000000-0000-4000-8000-0000000000d7",
+    "is_current": true,
+    "is_valid": true
+  },
+  "sse_success_excerpt": {
+    "agent_start": {
+      "scope": {
+        "include_history": true,
+        "version_ids": [
+          "00000000-0000-4000-8000-0000000000d6"
+        ]
+      }
+    },
+    "retrieval_result": {
+      "total": 3,
+      "top_k": 10,
+      "requested_top_n": 20,
+      "scope": {
+        "include_history": true,
+        "version_ids": [
+          "00000000-0000-4000-8000-0000000000d6"
+        ]
+      },
+      "retrieved_version_ids": [
+        "00000000-0000-4000-8000-0000000000d6"
+      ]
+    },
+    "done": {
+      "status": "succeeded",
+      "degraded": false,
+      "scope": {
+        "include_history": true,
+        "version_ids": [
+          "00000000-0000-4000-8000-0000000000d6"
+        ]
+      }
+    }
+  },
+  "sse_degraded_done_excerpt": {
+    "status": "degraded",
+    "degraded": true,
+    "degraded_reason": "fallback_uncited_answer",
+    "scope": {
+      "include_history": true,
+      "version_ids": [
+        "00000000-0000-4000-8000-0000000000d6"
+      ]
+    }
+  },
+  "sse_failed_done_excerpt": {
+    "status": "failed",
+    "degraded": true,
+    "degraded_reason": "llm_unavailable",
+    "scope": {
+      "include_history": true,
+      "version_ids": [
+        "00000000-0000-4000-8000-0000000000d6"
+      ]
+    }
+  },
+  "sse_worker_exception_done_excerpt": {
+    "status": "failed",
+    "degraded": true,
+    "degraded_reason": "llm_unavailable",
+    "scope": {
+      "include_history": true,
+      "version_ids": [
+        "00000000-0000-4000-8000-0000000000d6"
+      ]
+    }
+  },
+  "error_excerpts": {
+    "validation": {
+      "error": {
+        "code": "VALIDATION_ERROR",
+        "details": {
+          "field": "version_ids",
+          "reason": "Value error, include_history=true 时必须提供非空 version_ids",
+          "reason_code": "request_validation_error",
+          "fields": ["version_ids"]
+        }
+      }
+    },
+    "history_version_missing": {
+      "error": {
+        "code": "VERSION_NOT_FOUND",
+        "details": {
+          "field": "version_ids",
+          "reason": "version_not_found",
+          "reason_code": "version_not_found"
+        }
+      }
+    },
+    "version_not_ready": {
+      "error": {
+        "code": "VALIDATION_ERROR",
+        "details": {
+          "field": "version_ids",
+          "reason": "version_not_ready",
+          "reason_code": "version_not_ready"
+        }
+      }
+    }
+  }
+}

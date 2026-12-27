@@ -15,6 +15,12 @@ export const STAGE07_SCREENSHOT_DIR =
   process.env.XUEMAI_AI_SCREENSHOT_DIR ??
   path.resolve(e2eDir, '..', '..', '..', 'stage-07-frontend-screenshots');
 
+/** 阶段八四份报告与截图都保留在仓库外工作目录。 */
+export const STAGE08_WORK_DIR =
+  process.env.XUEMAI_STAGE08_WORK_DIR ??
+  path.resolve(e2eDir, '..', '..', '..', 'stage-08-member-c-work', 'round-01');
+export const STAGE08_SCREENSHOT_DIR = path.join(STAGE08_WORK_DIR, 'screenshots');
+
 export async function saveScreenshot(page: Page, name: string, fullPage = false): Promise<void> {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, `${name}.png`), fullPage });
@@ -27,6 +33,36 @@ export async function saveStage07Screenshot(
 ): Promise<void> {
   fs.mkdirSync(STAGE07_SCREENSHOT_DIR, { recursive: true });
   await page.screenshot({ path: path.join(STAGE07_SCREENSHOT_DIR, `${name}.png`), fullPage });
+}
+
+export async function saveStage08Screenshot(
+  page: Page,
+  name: string,
+  fullPage = false,
+): Promise<void> {
+  fs.mkdirSync(STAGE08_SCREENSHOT_DIR, { recursive: true });
+  await page.screenshot({
+    path: path.join(STAGE08_SCREENSHOT_DIR, `${name}.png`),
+    fullPage,
+  });
+}
+
+/** 阶段八第二轮：最终契约 Mock 截图与报告统一保留在仓库外 round-02。 */
+export const STAGE08_ROUND02_WORK_DIR =
+  process.env.XUEMAI_STAGE08_ROUND02_WORK_DIR ??
+  path.resolve(e2eDir, '..', '..', '..', 'stage-08-member-c-work', 'round-02');
+export const STAGE08_ROUND02_SCREENSHOT_DIR = path.join(STAGE08_ROUND02_WORK_DIR, 'screenshots');
+
+export async function saveStage08Round02Screenshot(
+  page: Page,
+  name: string,
+  fullPage = false,
+): Promise<void> {
+  fs.mkdirSync(STAGE08_ROUND02_SCREENSHOT_DIR, { recursive: true });
+  await page.screenshot({
+    path: path.join(STAGE08_ROUND02_SCREENSHOT_DIR, `${name}.png`),
+    fullPage,
+  });
 }
 
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
@@ -43,8 +79,9 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
 /** Chat 首次进入会弹出数据使用提示；只在它可见时点击确认。 */
 export async function acknowledgePrivacyIfNeeded(page: Page): Promise<void> {
-  await page.waitForTimeout(250);
   const acknowledge = page.getByRole('button', { name: '我已了解，开始提问' });
+  // 首屏懒加载在 CI 上可能慢于旧版固定 250ms；等提示真正出现后再点击。
+  await acknowledge.waitFor({ state: 'visible', timeout: 1500 }).catch(() => undefined);
   if (await acknowledge.isVisible().catch(() => false)) {
     await acknowledge.click();
     await acknowledge.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => undefined);

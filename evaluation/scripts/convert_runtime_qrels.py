@@ -51,7 +51,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="转换运行时 qrels（不覆盖原始数据集）")
     parser.add_argument("--qrels", type=Path, required=True, help="原始 qrels.jsonl")
     parser.add_argument(
-        "--mapping-jsonl", type=Path, required=True, help="map_evidence 输出的证据映射 JSONL"
+        "--mapping-jsonl",
+        type=Path,
+        required=True,
+        help="map_evidence 输出的证据映射 JSONL",
     )
     parser.add_argument("--output-qrels", type=Path, required=True, help="新的 qrels.jsonl")
     parser.add_argument("--output-report", type=Path, required=True, help="转换/拒绝报告 JSON")

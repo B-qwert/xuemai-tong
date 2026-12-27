@@ -218,6 +218,7 @@ def write_experiment_status(dataset_dir: str | Path, output_path: str | Path) ->
     target = Path(output_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        json.dumps(status, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8"
+        json.dumps(status, ensure_ascii=False, indent=2, sort_keys=True),
+        encoding="utf-8",
     )
     return status

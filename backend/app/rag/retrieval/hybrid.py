@@ -25,6 +25,7 @@ from app.models import Chunk, Course, Document, DocumentVersion, Semester
 from app.rag.embedding import EmbeddingProvider, get_embedding_provider
 from app.rag.indexing.store import ChromaVectorStore, get_vector_store
 from app.rag.retrieval.bm25 import BM25Index
+from app.rag.retrieval.history_scope import HistoryScopeError, resolve_history_scope
 from app.rag.retrieval.rrf import RRFResult, rrf_fuse
 
 RetrievalMode = Literal["vector", "bm25", "hybrid"]
@@ -33,9 +34,18 @@ RetrievalMode = Literal["vector", "bm25", "hybrid"]
 class RetrievalError(RuntimeError):
     """Safe error carrying an existing contract error code."""
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        http_status: int = 503,
+        reason: str | None = None,
+    ) -> None:
         self.code = code
         self.message = message
+        self.http_status = http_status
+        self.reason = reason
         super().__init__(message)
 
 
@@ -273,12 +283,27 @@ def retrieve(
         or max_context_chars < 0
     ):
         raise RetrievalError("VALIDATION_ERROR", "检索参数非法")
-    if include_history and version_ids is not None and not version_ids:
-        raise RetrievalError("VALIDATION_ERROR", "历史范围必须指定版本")
-    if version_ids and not include_history:
-        # Explicit IDs without opting into historical scope are ignored rather
-        # than widening the default policy; only current ready versions match.
-        version_ids = []
+    try:
+        history_scope = resolve_history_scope(
+            session,
+            user_id=user_id,
+            include_history=include_history,
+            version_ids=version_ids,
+            semester_ids=semester_ids,
+            course_ids=course_ids,
+            doc_types=doc_types,
+            verify_index=True,
+            store=store,
+        )
+    except HistoryScopeError as exc:
+        raise RetrievalError(
+            exc.code,
+            exc.message,
+            http_status=exc.http_status,
+            reason=exc.reason,
+        ) from exc
+    include_history = history_scope.include_history
+    version_ids = list(history_scope.version_ids)
     timings = {"preprocess_ms": 0, "vector_ms": 0, "bm25_ms": 0, "fusion_ms": 0, "total_ms": 0}
     started = time.perf_counter()
     rows = _authorized_rows(
@@ -339,9 +364,12 @@ def retrieve(
                 or meta.get("indexing_status") != "published"
             ):
                 continue
-            if not isinstance(distance, (int, float)) or not math.isfinite(distance):
-                continue
-            if not 0.0 <= distance <= 2.0:
+            if (
+                not isinstance(distance, (int, float))
+                or not math.isfinite(distance)
+                or distance < -1e-6
+                or distance > 2.0 + 1e-6
+            ):
                 continue
             accepted.append(candidate_id)
             vector_stats[candidate_id] = (float(distance), len(accepted))
@@ -433,7 +461,7 @@ def retrieve(
                 vector_rank=item.sources.get("vector"),
                 bm25_rank=item.sources.get("bm25"),
                 cosine_distance=vstat[0] if vstat else None,
-                cosine_similarity=(1.0 - vstat[0]) if vstat else None,
+                cosine_similarity=(max(-1.0, min(1.0, 1.0 - vstat[0])) if vstat else None),
                 bm25_score=bstat[0] if bstat else None,
             )
         )
@@ -449,6 +477,7 @@ def retrieve(
             "doc_types": doc_types or None,
             "include_history": include_history,
             "version_ids": version_ids or None,
+            "scope": history_scope.echo(),
         },
     }
     return out, info

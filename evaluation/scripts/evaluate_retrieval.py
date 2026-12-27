@@ -14,7 +14,12 @@ if str(EVALUATION_ROOT) not in sys.path:
 from xuemai_eval.adapters import load_result_records  # noqa: E402
 from xuemai_eval.runner import run_retrieval_evaluation  # noqa: E402
 
-PROVENANCES = ("not_executed", "real_retrieval", "synthetic_fixture", "external_unverified")
+PROVENANCES = (
+    "not_executed",
+    "real_retrieval",
+    "synthetic_fixture",
+    "external_unverified",
+)
 
 
 def _load_json_records(path: Path) -> list[dict]:

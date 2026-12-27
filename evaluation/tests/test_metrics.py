@@ -18,7 +18,10 @@ def _q(query_id: str, query_type: str = "single_hop", split: str = "tune") -> di
 
 
 def _qrel(
-    query_id: str, doc_id: str | None = None, chunk_id: str | None = None, **extra: object
+    query_id: str,
+    doc_id: str | None = None,
+    chunk_id: str | None = None,
+    **extra: object,
 ) -> dict[str, object]:
     row: dict[str, object] = {
         "query_id": query_id,
@@ -109,7 +112,11 @@ def test_empty_result_is_executed_zero_not_missing() -> None:
 
 def test_failed_missing_and_not_executed_are_separate_statuses() -> None:
     queries = [_q("q1"), _q("q2"), _q("q3")]
-    qrels = [_qrel("q1", doc_id="D1"), _qrel("q2", doc_id="D1"), _qrel("q3", doc_id="D1")]
+    qrels = [
+        _qrel("q1", doc_id="D1"),
+        _qrel("q2", doc_id="D1"),
+        _qrel("q3", doc_id="D1"),
+    ]
     results = [
         {"query_id": "q1", "status": "failed", "error": "boom"},
         {"query_id": "q2", "status": "not_executed", "error": "未运行"},

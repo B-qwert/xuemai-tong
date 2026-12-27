@@ -12,6 +12,8 @@ import {
   semanticSupportLabel,
   sourceAvailabilityLabel,
 } from '@/utils/chatTrust';
+import { resolveCitationSummaryRole, resolveCitationVersionRole } from '@/utils/citationSource';
+import { historyVersionRoleLabel } from '@/utils/historyScope';
 import { RELEVANCE_LABEL } from '@/utils/labels';
 
 import styles from './KnowledgePanel.module.css';
@@ -48,6 +50,12 @@ export function KnowledgePanel({ onCitationClick }: KnowledgePanelProps): React.
     graphHighlightIds.length > 0
       ? `/graph?highlight=${encodeURIComponent(graphHighlightIds.join(','))}`
       : '/graph';
+  const historyScopedOnly = Boolean(
+    latestAssistant?.run_scope &&
+    (latestAssistant.run_scope.requested_scope?.include_history ||
+      latestAssistant.run_scope.scope?.include_history ||
+      latestAssistant.run_scope.startup_scope?.include_history),
+  );
 
   // 右侧卡片与抽屉职责一致：摘要来自 SSE/历史消息，合法性与文件可用性再用引用详情核对。
   useEffect(() => {
@@ -89,7 +97,24 @@ export function KnowledgePanel({ onCitationClick }: KnowledgePanelProps): React.
           </h2>
           {mode === 'mock' && <Tag color="gold">模拟图谱</Tag>}
         </div>
-        {graphHighlightIds.length > 0 ? (
+        {historyScopedOnly ? (
+          <>
+            <Alert
+              type="info"
+              showIcon
+              message="历史范围：图谱关系不可用（scoped_retrieval_only）"
+              description="显式历史范围只返回限定版本的检索证据，不提供版本化图谱关系、概念时间线或最早学期。这里不使用当前版本图谱关系替代历史关系；需要当前语料图谱时请切回 current-only 模式。"
+            />
+            {graphHighlightIds.length > 0 && (
+              <Alert
+                type="warning"
+                showIcon
+                message="历史范围下收到 graph_update 高亮标识"
+                description="该高亮不构成本次历史范围的图谱关系或证据确认，页面不提供当前图谱高亮跳转。"
+              />
+            )}
+          </>
+        ) : graphHighlightIds.length > 0 ? (
           <>
             <p className={styles.lead}>
               本次回答收到 <strong>{graphHighlightIds.length}</strong> 个后端高亮标识。
@@ -111,10 +136,12 @@ export function KnowledgePanel({ onCitationClick }: KnowledgePanelProps): React.
             提问后，后端如返回知识脉络高亮，会显示在这里。你也可以直接进入图谱页，按课程、概念和资料查询。
           </p>
         )}
-        <Link to={graphHref} className={styles.primaryLink}>
-          {graphHighlightIds.length > 0 ? '打开图谱查看高亮' : '浏览知识脉络'}
-          <ExternalLink size={13} aria-hidden="true" />
-        </Link>
+        {!historyScopedOnly && (
+          <Link to={graphHref} className={styles.primaryLink}>
+            {graphHighlightIds.length > 0 ? '打开图谱查看高亮' : '浏览知识脉络'}
+            <ExternalLink size={13} aria-hidden="true" />
+          </Link>
+        )}
       </section>
 
       <section className={styles.card} aria-labelledby="chat-citations-heading">
@@ -160,6 +187,10 @@ export function KnowledgePanel({ onCitationClick }: KnowledgePanelProps): React.
                   : detailView?.error
                     ? `引用详情读取失败（${detailView.error.code}）`
                     : '来源状态待核对';
+              const roleResolution = detail
+                ? resolveCitationVersionRole(detail)
+                : resolveCitationSummaryRole(citation);
+              const roleLabel = historyVersionRoleLabel(roleResolution.role);
               return (
                 <li key={`${citation.citation_index}-${citation.citation_id}`}>
                   <button
@@ -193,6 +224,18 @@ export function KnowledgePanel({ onCitationClick }: KnowledgePanelProps): React.
                         )}
                       </span>
                       <span className={styles.trustTags}>
+                        <Tag
+                          color={
+                            roleResolution.role === 'current'
+                              ? 'blue'
+                              : roleResolution.role === 'historical'
+                                ? 'purple'
+                                : 'default'
+                          }
+                          title={roleResolution.reason ?? undefined}
+                        >
+                          {roleLabel}
+                        </Tag>
                         <Tag color={detail?.is_valid === false ? 'warning' : 'default'}>
                           {validity}
                         </Tag>

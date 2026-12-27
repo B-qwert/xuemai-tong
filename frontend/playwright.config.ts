@@ -31,13 +31,13 @@ export default defineConfig({
     {
       name: 'mock',
       // Mock 组排除所有真实模式用例（含补充验证）
-      testIgnore: /stage0[67]-real(-supp)?\.spec\.ts/,
+      testIgnore: /stage0[67]-real(-supp)?\.spec\.ts|stage08-history-scope-real\.spec\.ts/,
       use: { baseURL: process.env.XUEMAI_E2E_BASE_URL ?? 'http://127.0.0.1:5174' },
     },
     {
       name: 'real',
-      // 真实组包含阶段六/七真实联调 spec（仍需显式 XUEMAI_REAL_BASE_URL）
-      testMatch: /stage0[67]-real(-supp)?\.spec\.ts/,
+      // 真实组包含阶段六/七真实联调与阶段八未执行标记（仍需显式 XUEMAI_REAL_BASE_URL）
+      testMatch: /stage0[67]-real(-supp)?\.spec\.ts|stage08-history-scope-real\.spec\.ts/,
       use: { baseURL: process.env.XUEMAI_REAL_BASE_URL ?? 'http://127.0.0.1:5175' },
     },
   ],

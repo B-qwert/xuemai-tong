@@ -187,7 +187,9 @@ def runtime_chunks_from_export(
     return corpora
 
 
-def reference_corpora(inventory_docs: list[dict[str, Any]]) -> dict[str, DocumentCorpus]:
+def reference_corpora(
+    inventory_docs: list[dict[str, Any]],
+) -> dict[str, DocumentCorpus]:
     """把阶段六参考分块转成统一语料；key 为 file_id。
 
     同一逻辑资料可能有多个物理文件（例如 D02/D03 完全重复），必须按 file_id

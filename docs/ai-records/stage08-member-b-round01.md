@@ -1,0 +1,22 @@
+## 2026-12-24 阶段八成员B第一轮 正式实验执行器与评价体系
+
+- 使用工具：DeepSeek Harness 编码代理（模型标识 `deepseek-v4.1-flash`）；本地 Python 3.12.16、pytest 8.4.2、Ruff 0.17.8。未记录/未猜测工具内部版本。
+- 任务：阶段八成员 B 第一轮独立开发（P0 任务一至五）：正式实验批量执行器、运行时来源绑定守卫、指标/人工审核模板接入、v6-frozen 专项审计与 CI、合成 fixture 输出能力；仅离线开发与测试，不执行正式实验或真实付费调用。
+- 输入上下文：`xuemai-tong/AGENTS.md`（项目约束）、用户任务书、`evaluation/EXPERIMENTS.md`、`evaluation/xuemai_eval/{experiments,metrics,runner,dataset,mapping,runtime_qrels}.py`、`evaluation/datasets/v6-frozen/`（只读）、`evaluation/STAGE08_HISTORY_SCOPE_TASK.md`、`.github/workflows/evaluation-ci.yml`。
+- 输出（新增/修改，均未提交）：
+  - 新增 `evaluation/xuemai_eval/formal_runner.py`（计划校验、统一 Adapter、离线夹具、逐题记录/resume、汇总/CSV/Markdown/chart/manual 模板）。
+  - 新增 `evaluation/xuemai_eval/source_binding.py`（源数据/派生输入/运行时导出/mapping/历史范围交叉校验，过期与篡改拒绝）。
+  - 新增 `evaluation/xuemai_eval/v6_frozen_audit.py` 与 `evaluation/scripts/audit_v6_frozen.py`、`evaluation/reports/stage08-v6-frozen-audit.json`。
+  - 新增 `evaluation/scripts/run_formal_experiments.py` CLI（dry-run/离线执行/真实门禁拒绝）。
+  - 新增测试 `evaluation/tests/{test_formal_runner,test_source_binding,test_v6_frozen_audit}.py`。
+  - 修改 `.github/workflows/evaluation-ci.yml`（保留 v3 历史审计并新增 v6-frozen 专项离线步骤）。
+  - `evaluation/xuemai_eval/runtime_qrels.py` 仅 Ruff 格式化，无逻辑改动。
+- 人工修改：无人工直接修改；由当前编码代理按任务书完成。重要实现决策：①真实运行 fail-closed：`mode=real` + `allow_paid=true` + 两个环境变量 + 真实 Adapter + 来源绑定全通过才调用；②合成结果强制 `SYNTHETIC_TEST_ONLY`，禁止写正式 `evaluation/results`；真实运行允许写该目录；③未知 token/费用保持 null/unavailable；④人工审核模板全 pending/null；⑤真实适配器 adapter_id 必须与计划一致；⑥来源绑定 blocker 拼接 bug 与受保护目录逻辑已修复。
+- 验证方式（真实执行）：
+  - `cd backend; .venv\Scripts\python.exe -m ruff check ../evaluation --output-format concise` → All checks passed。
+  - `cd backend; .venv\Scripts\python.exe -m ruff format --check ../evaluation` → 65 files already formatted。
+  - `cd backend; .venv\Scripts\python.exe -m pytest -q ../evaluation/tests -rxX --tb=line` → 125 passed, 1 failed, 1 xfailed；唯一失败为既有 `evaluation/tests/test_v3_candidate_decisions.py::test_q011_description_matches_original_p17_and_inventory_hashes_match_canonical_files`，根因 D06 实际语料 SHA `26e6f6c4…` 与冻结清单 `d8da5e40…` 不一致；新增 strict xfail 标记同一阻塞。
+  - 专项：`pytest -q ../evaluation/tests/test_formal_runner.py ../evaluation/tests/test_source_binding.py ../evaluation/tests/test_v6_frozen_audit.py` → 19 passed, 1 xfailed。
+  - 审计 CLI：`python evaluation/scripts/audit_v6_frozen.py --dataset-dir evaluation/datasets/v6-frozen --repo-root . --output evaluation/reports/stage08-v6-frozen-audit.json --quiet` → exit 1（11/12 通过，仅 `corpus_fingerprint_and_runtime_binding` D06 mismatch）。
+- 遗留问题：D06 语料指纹阻塞需队长确认权威版本并修复；真实 Adapter/可信 runtime 导出待队长 A 交付；正式实验/真实付费调用为 0；远端 CI 未运行；人工审核未执行。
+- Git 写入：无（未 add/commit/push/merge/rebase/reset；未创建 PR）。禁止目录（冻结数据集、历史候选、backend、frontend、OpenAPI/Mock、sample-data、锁文件）未修改。

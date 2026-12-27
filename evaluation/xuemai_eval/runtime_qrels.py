@@ -23,7 +23,12 @@ from typing import Any
 from .mapping import normalize_ws
 
 RUNTIME_QRELS_REPORT_SCHEMA = "stage07-runtime-qrels-report-v1"
-RUNTIME_QRELS_FIELDS = ("chunk_id", "version_id", "verification_scope", "runtime_map_provenance")
+RUNTIME_QRELS_FIELDS = (
+    "chunk_id",
+    "version_id",
+    "verification_scope",
+    "runtime_map_provenance",
+)
 
 
 class RuntimeQrelsError(ValueError):

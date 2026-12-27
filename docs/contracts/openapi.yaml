@@ -2770,14 +2770,16 @@ components:
         include_history:
           type: boolean
           default: false
-          description: 显式历史回溯。为 true 时须提供 version_ids；每个版本仍经服务端验证 READY、归属与资料未删除。当前版本未 ready 时不回退旧版本。
+          description: 显式历史回溯。默认 false 只检索当前 READY 版本；true 时须提供非空 version_ids，并逐项经服务端验证归属、请求范围、READY、未删除及索引状态。非法/越权范围拒绝，不回退当前版本。
         version_ids:
           type:
           - array
           - 'null'
           items:
             type: string
-          description: 仅在 include_history=true 时生效的显式历史版本范围；默认忽略或仅用当前 ready 版本。
+            minLength: 1
+            maxLength: 200
+          description: 仅 include_history=true 时允许的非空完整历史版本 UUID 列表；重复项按原顺序去重。include_history=false 时传非空列表返回 400 VALIDATION_ERROR，不静默忽略；空字符串/纯空白/首尾空白/长度超过200拒绝。
     SearchResultItem:
       type: object
       required:
@@ -2937,6 +2939,42 @@ components:
           description: 回显显式请求范围；include_history 可另由实际响应说明。
         timing:
           $ref: '#/components/schemas/SearchTiming'
+    HistoryScope:
+      type: object
+      description: 历史范围结构。字段名为 scope 时表示后端验证后实际采用的可信执行范围；字段名为 requested_scope 时表示规范化后的请求范围。只作回显，模型和工具不能自行覆盖或扩大。
+      required:
+      - include_history
+      - version_ids
+      properties:
+        include_history:
+          type: boolean
+          description: true 为显式历史范围；false 为默认 current-only。
+        version_ids:
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+          description: include_history=false 时固定为空数组；true 时仅含经后端验证、去重且保持请求顺序的完整 version_id。
+    RequestFilters:
+      type: object
+      description: 规范化后的用户请求过滤器；空数组表示未限定。仅作持久化/重试回显，不替代历史授权。
+      required:
+      - semester_ids
+      - course_ids
+      - doc_types
+      properties:
+        semester_ids:
+          type: array
+          items:
+            type: string
+        course_ids:
+          type: array
+          items:
+            type: string
+        doc_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocType'
     ChatRequest:
       type: object
       required:
@@ -2972,6 +3010,19 @@ components:
         stream:
           type: boolean
           default: true
+        include_history:
+          type: boolean
+          default: false
+          description: 阶段八显式历史开关；默认 current-only。true 时必须有非空 version_ids；false 时拒绝非空 version_ids。验证通过后绑定到本次 run 和 AgentServices，不继承旧会话范围，也不允许模型新增或扩大。
+        version_ids:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: 与 include_history=true 配套的非空完整历史版本 UUID 列表；仅允许当前用户、请求的学期/课程/资料类型范围内、未删除且 READY 并有合法索引状态的版本。重复项按请求顺序去重；任一非法或越权即拒绝，不回退当前版本。false 时非空数组拒绝，true 时 null/空数组拒绝；纯空白/首尾空白 ID 拒绝。
     CitationSummary:
       type: object
       required:
@@ -3031,6 +3082,12 @@ components:
           type:
           - string
           - 'null'
+        is_current:
+          type:
+          - boolean
+          - 'null'
+          default: null
+          description: 读取时该引用版本与所属资料当前版本的实际关系；true=同一当前版本，false=不是当前版本，null=文档/版本记录缺失或当前关系无法确认。不是用版本号大小或 include_history 推断；与 is_valid/file_available/semantic_support 独立。
         section_path:
           type:
           - string
@@ -3093,6 +3150,12 @@ components:
               type: integer
             file_ext:
               type: string
+            is_current:
+              type:
+              - boolean
+              - 'null'
+              default: null
+              description: 读取时该引用版本与所属资料当前版本的实际关系；null=无法确认。软删资料的当前关系可计算，但必须结合 is_valid=false 使用。
         semester:
           type:
           - object
@@ -3195,6 +3258,18 @@ components:
           - 'null'
         is_valid:
           type: boolean
+        version_id:
+          type:
+          - string
+          - 'null'
+          default: null
+          description: 引用快照的完整版本 ID；硬删除后可能为 null。
+        is_current:
+          type:
+          - boolean
+          - 'null'
+          default: null
+          description: 读取时该引用版本与资料当前版本关系；无法确认时 null，不按版本号或历史开关猜测。
         created_at:
           type: string
           format: date-time
@@ -3319,6 +3394,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AgentStep'
+        scope:
+          oneOf:
+          - $ref: '#/components/schemas/HistoryScope'
+          - type: 'null'
+          description: 本次 run 的可信执行范围。新 run 必有；旧历史记录可为 null。
     SessionSummary:
       type: object
       required:
@@ -3500,6 +3580,28 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AgentStep'
+        scope:
+          oneOf:
+          - $ref: '#/components/schemas/HistoryScope'
+          - type: 'null'
+          description: 本次 run 的可信范围。新 run 必有；旧历史记录可为 null。
+        requested_scope:
+          oneOf:
+          - $ref: '#/components/schemas/HistoryScope'
+          - type: 'null'
+          description: 规范化后的用户请求范围（current-only 为 false/[]）；从 AgentRun.plan_json 读取；旧记录 null，不能推断为 current-only。
+        requested_filters:
+          oneOf:
+          - $ref: '#/components/schemas/RequestFilters'
+          - type: 'null'
+          description: 规范化后的普通过滤器；空数组表示未限定；旧记录 null。
+        retrieved_version_ids:
+          oneOf:
+          - type: array
+            items:
+              type: string
+          - type: 'null'
+          description: 该 run 实际工具检索返回证据涉及的 distinct 版本（按首次出现顺序）；无检索为 []；旧记录 null；scope 不等于本字段。
     GraphNodeData:
       type: object
       required:
@@ -4143,6 +4245,9 @@ components:
               type: string
             degraded_mode:
               type: boolean
+            scope:
+              $ref: '#/components/schemas/HistoryScope'
+              description: 后端验证后绑定到本次 run 的可信范围；与同步 chat 的 scope/agent_run.scope 一致。
         plan_ready:
           type: object
           required:
@@ -4230,9 +4335,21 @@ components:
               type: integer
             top_k:
               type: integer
+              description: 本次实际生效的 top_k（实验 retrieval_top_n_limit 生效后）；不是模型自述请求值。
+            requested_top_n:
+              type: integer
+              description: 模型/输入原本请求的 top_n，供实验审计；可能大于实际 top_k（实验上限截断）。普通旧事件 absent。
             filters:
               type: object
               additionalProperties: true
+            scope:
+              $ref: '#/components/schemas/HistoryScope'
+              description: 后端绑定的可信范围，不取模型自述；search/trace/locate 工具共享该范围。
+            retrieved_version_ids:
+              type: array
+              items:
+                type: string
+              description: 本次工具调用实际返回证据涉及的 distinct 版本（按首次出现顺序）；search/trace 为真实检索命中，locate 为 []；scope 是白名单，不等于实际命中。
         citation:
           $ref: '#/components/schemas/CitationSummary'
         graph_update:
@@ -4327,7 +4444,12 @@ components:
               type: array
               items:
                 type: string
-          description: 唯一终态且最后一事件；succeeded/failed/degraded如实反映持久化消息/运行状态；取消/失败不可声称completed。
+            scope:
+              oneOf:
+              - $ref: '#/components/schemas/HistoryScope'
+              - type: 'null'
+              description: 终态可信执行范围；新 run 的正常/降级/失败及可获得 prepared.scope 的 worker 异常分支均返回同一个后端范围。OpenAPI 为兼容旧服务 optional；缺失不得当已确认，done.scope 不代表 status 成功。
+          description: 唯一终态且最后一事件；succeeded/failed/degraded如实反映持久化消息/运行状态；取消/失败不可声称completed。scope 与 status 独立解释；断线不保证收到本事件。
   examples:
     HealthOk:
       summary: 全部组件正常

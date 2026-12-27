@@ -126,6 +126,25 @@
   font-size: 11.5px;
 }
 
+.roleNote {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border-left: 3px solid #8d67df;
+  border-radius: 0 6px 6px 0;
+  background: #f8f4ff;
+  color: #594377;
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.roleReason {
+  display: inline-block;
+  margin-left: 5px;
+  color: #63778e;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
 .viewerWrap {
   margin-top: 8px;
 }

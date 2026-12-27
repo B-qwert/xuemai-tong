@@ -6,7 +6,7 @@
 
 import { MOCK_STREAM_SPEED } from '@/config';
 import { fixtures, type SseFixtureEvent } from '@/mock/fixtures';
-import { getMockDatabase } from '@/mock/mockDatabase';
+import { getMockDatabase, type MockSelectedHistoryVersion } from '@/mock/mockDatabase';
 import type {
   AgentIntent,
   AgentRun,
@@ -14,9 +14,12 @@ import type {
   AnswerTrustFields,
   ChatMessage,
   ChatRequest,
+  CitationDetail,
   CitationSummary,
   SseEventName,
 } from '@/types/chat';
+import type { HistoryScope } from '@/types/history';
+import { cloneHistoryScope, currentOnlyScope, normalizeRequestFilters } from '@/utils/historyScope';
 
 type ScenarioKey = 'trace' | 'degraded' | 'multi_tool' | 'no_evidence' | 'mixed_history';
 
@@ -353,35 +356,199 @@ function buildStepsFromEvents(events: WorkingEvent[]): AgentStep[] {
   return steps;
 }
 
+const MOCK_HISTORY_QUOTE =
+  '【临时 Mock 历史范围演示】这是一段用于验证版本归属界面的合成摘录，不对应真实资料正文，也不代表检索结果。';
+
+function buildHistoryScopeScenario(
+  versions: MockSelectedHistoryVersion[],
+  ids: {
+    runId: string;
+    sessionId: string;
+    userMessageId: string;
+    assistantMessageId: string;
+    citationId: string;
+    now: string;
+  },
+): { events: WorkingEvent[]; citation: CitationDetail } {
+  const source = versions.find((item) => !item.is_current) ?? versions[0];
+  if (!source) throw new Error('Mock 历史范围演示需要至少一个已选版本。');
+  const versionIds = versions.map((item) => item.version_id);
+  const selectedLabel = versions
+    .map(
+      (item) =>
+        `${item.document_title} v${item.version_no}（${item.is_current ? '当前版本' : '历史版本'}）`,
+    )
+    .join('、');
+  const chunkId = `mock_history_chunk_${ids.citationId}`;
+  const citation: CitationDetail = {
+    id: ids.citationId,
+    message_id: ids.assistantMessageId,
+    citation_index: 1,
+    chunk_id: chunkId,
+    document: {
+      id: source.document_id,
+      title: source.document_title,
+      doc_type: source.doc_type,
+    },
+    version: {
+      id: source.version_id,
+      version_no: source.version_no,
+      file_ext: source.file_ext,
+    },
+    semester:
+      source.semester_id && source.semester_name
+        ? { id: source.semester_id, name: source.semester_name }
+        : null,
+    course:
+      source.course_id && source.course_name
+        ? { id: source.course_id, name: source.course_name }
+        : null,
+    page_no: null,
+    section_path: 'Mock 历史范围演示（非真实定位）',
+    quote: MOCK_HISTORY_QUOTE,
+    char_offset_start: 0,
+    char_offset_end: MOCK_HISTORY_QUOTE.length,
+    relevance: null,
+    // 仅模拟“引用记录仍有效、来源文件不可访问”的界面分支；不是实际文件能力。
+    is_valid: true,
+    file_available: false,
+    file_url: null,
+    semantic_support: 'not_checked',
+    document_title: source.document_title,
+    created_at: ids.now,
+  };
+  const echo = { include_history: true, version_ids: versionIds };
+  const citationSummary: CitationSummary = {
+    citation_index: 1,
+    citation_id: ids.citationId,
+    document_title: source.document_title,
+    document_id: source.document_id,
+    version_id: source.version_id,
+    chunk_id: chunkId,
+    course_name: source.course_name,
+    semester_name: source.semester_name,
+    section_path: 'Mock 历史范围演示（非真实定位）',
+    page_no: null,
+    quote: MOCK_HISTORY_QUOTE,
+    relevance: null,
+    is_valid: true,
+    file_available: false,
+    semantic_support: 'not_checked',
+  };
+  return {
+    citation,
+    events: [
+      {
+        delay_ms: 120,
+        event: 'agent_start',
+        data: {
+          run_id: ids.runId,
+          session_id: ids.sessionId,
+          user_message_id: ids.userMessageId,
+          degraded_mode: false,
+          ...echo,
+        },
+      },
+      {
+        delay_ms: 160,
+        event: 'plan_ready',
+        data: {
+          intent: 'search',
+          plan: [
+            {
+              step: 1,
+              tool: 'search_knowledge',
+              args_summary: '查询: 当前问题（临时 Mock 显式范围演示）',
+            },
+          ],
+        },
+      },
+      {
+        delay_ms: 80,
+        event: 'tool_start',
+        data: {
+          step: 1,
+          tool: 'search_knowledge',
+          args_summary: `显式版本: ${versionIds.length} 个（临时 Mock）`,
+        },
+      },
+      {
+        delay_ms: 160,
+        event: 'tool_result',
+        data: {
+          step: 1,
+          tool: 'search_knowledge',
+          ok: true,
+          summary: `临时 Mock：已回显 ${versionIds.length} 个显式版本`,
+          latency_ms: 160,
+          count: 1,
+        },
+      },
+      {
+        delay_ms: 80,
+        event: 'retrieval_result',
+        data: {
+          total: 1,
+          top_k: 1,
+          filters: {
+            semester_ids: null,
+            course_ids: null,
+            doc_types: null,
+            ...echo,
+          },
+        },
+      },
+      {
+        delay_ms: 100,
+        event: 'citation',
+        data: citationSummary as unknown as Record<string, unknown>,
+      },
+      {
+        delay_ms: 140,
+        event: 'answer_delta',
+        data: {
+          delta: `【临时 Mock 历史范围回显】本次显式选择的版本为：${selectedLabel}。这是一段用于验证范围边界的固定演示回答，不代表真实检索或模型生成；来源仅绑定所选版本，语义支持仍未核验[1]。`,
+        },
+      },
+      {
+        delay_ms: 140,
+        event: 'done',
+        data: {
+          run_id: ids.runId,
+          message_id: ids.assistantMessageId,
+          status: 'succeeded',
+          total_latency_ms: 840,
+          total_tokens: 0,
+          tool_call_count: 1,
+          degraded: false,
+          degraded_reason: null,
+          citation_status: 'valid',
+          evidence_supported: true,
+          semantic_support: 'not_checked',
+          invalid_citations: [],
+          ...echo,
+        },
+      },
+    ],
+  };
+}
+
 function prepareMockStream(request: ChatRequest): {
   events: WorkingEvent[];
   commit: () => void;
   description: string;
 } {
   const db = getMockDatabase();
-  const scenario = chooseScenario(request.question);
-  const source = scenarioEvents(scenario);
-  const events: WorkingEvent[] = source.events.map((item) => ({
-    delay_ms: item.delay_ms,
-    event: item.event,
-    data: structuredClone(asRecord(item.data)),
-  }));
-  for (const event of events) {
-    if (event.event === 'plan_ready') {
-      // 队长第二轮契约已移除该字段；前端副本待共享 Mock 实际交付后同步。
-      // 回放时只移除旧样例的废弃字段，不修改 src/mock/data 的只读 JSON。
-      delete event.data.confidence;
-    }
-    if (event.event === 'retrieval_result') {
-      const existing = asRecord(event.data.filters);
-      event.data.filters = {
-        ...existing,
-        semester_ids: request.semester_ids ?? existing.semester_ids ?? null,
-        course_ids: request.course_ids ?? existing.course_ids ?? null,
-        doc_types: request.doc_types ?? existing.doc_types ?? null,
-      };
-    }
-  }
+  const historySelection = db.resolveChatHistoryScope(request);
+  const scenario = historySelection ? null : chooseScenario(request.question);
+  const source = historySelection ? null : scenarioEvents(scenario as ScenarioKey);
+  let events: WorkingEvent[] = source
+    ? source.events.map((item) => ({
+        delay_ms: item.delay_ms,
+        event: item.event,
+        data: structuredClone(asRecord(item.data)),
+      }))
+    : [];
   let sessionId = request.session_id ?? null;
   if (!sessionId) {
     sessionId = db.createSession({ title: request.question.slice(0, 30) }).id;
@@ -391,6 +558,26 @@ function prepareMockStream(request: ChatRequest): {
   const userMessageId = db.nextId('msg');
   const assistantMessageId = db.nextId('msg');
   const now = new Date().toISOString();
+  let historyCitation: CitationDetail | null = null;
+  if (historySelection) {
+    const built = buildHistoryScopeScenario(historySelection.versions, {
+      runId,
+      sessionId: sessionId as string,
+      userMessageId,
+      assistantMessageId,
+      citationId: db.nextId('cit'),
+      now,
+    });
+    events = built.events;
+    historyCitation = built.citation;
+  }
+
+  const requestedScope: HistoryScope = historySelection?.scope ?? currentOnlyScope();
+  const requestedFilters = normalizeRequestFilters({
+    semester_ids: request.semester_ids ?? undefined,
+    course_ids: request.course_ids ?? undefined,
+    doc_types: request.doc_types ?? undefined,
+  });
   const citations: CitationSummary[] = [];
   let answerText = '';
   let intent: AgentIntent | null = null;
@@ -398,22 +585,77 @@ function prepareMockStream(request: ChatRequest): {
   let errorData: Record<string, unknown> | null = null;
 
   for (const event of events) {
+    // 最终契约只用 scope；清除第一轮临时 Mock 的 history_scope/顶层 include_history/version_ids 回显。
+    delete event.data.history_scope;
+    if (event.event !== 'retrieval_result') {
+      delete event.data.include_history;
+      delete event.data.version_ids;
+    }
     if (event.event === 'agent_start') {
       event.data.run_id = runId;
       event.data.session_id = sessionId;
       event.data.user_message_id = userMessageId;
     } else if (event.event === 'plan_ready') {
+      // 旧共享样例的废弃字段只在回放时忽略，不修改只读 JSON。
+      delete event.data.confidence;
       intent = str(event.data.intent) as AgentIntent;
     } else if (event.event === 'answer_delta') {
       answerText += str(event.data.delta);
     } else if (event.event === 'citation') {
-      citations.push(structuredClone(event.data) as unknown as CitationSummary);
+      const rawCitation = asRecord(event.data);
+      const citationId = str(rawCitation.citation_id);
+      if (citationId && (!rawCitation.document_id || !rawCitation.version_id)) {
+        try {
+          const detail = db.getCitation(citationId);
+          rawCitation.document_id = detail.document?.id ?? null;
+          rawCitation.version_id = detail.version?.id ?? null;
+          rawCitation.chunk_id = detail.chunk_id ?? null;
+          rawCitation.section_path = detail.section_path ?? null;
+        } catch {
+          // 即使旧自定义 Mock 引用详情缺失，也只标注 is_current=null，不造身份。
+        }
+      }
+      const enriched = db.enrichCitationEvent(rawCitation as unknown as CitationSummary);
+      event.data = enriched as unknown as Record<string, unknown>;
+      citations.push(structuredClone(enriched));
     } else if (event.event === 'error') {
       errorData = event.data;
     } else if (event.event === 'done') {
       event.data.run_id = runId;
       event.data.message_id = assistantMessageId;
       doneData = event.data;
+    }
+  }
+
+  const retrievedVersionIds: string[] = historySelection
+    ? historySelection.versions.map((item) => item.version_id)
+    : [
+        ...new Set(
+          citations
+            .map((item) => item.version_id)
+            .filter((item): item is string => typeof item === 'string' && item.length > 0),
+        ),
+      ];
+  const historyMode = historySelection ? 'scoped_retrieval_only' : null;
+
+  for (const event of events) {
+    if (event.event === 'agent_start' || event.event === 'done') {
+      event.data.scope = cloneHistoryScope(requestedScope);
+    }
+    if (event.event === 'retrieval_result') {
+      const existing = asRecord(event.data.filters);
+      event.data.filters = {
+        ...existing,
+        semester_ids: [...requestedFilters.semester_ids],
+        course_ids: [...requestedFilters.course_ids],
+        doc_types: [...requestedFilters.doc_types],
+        include_history: requestedScope.include_history,
+        version_ids: [...requestedScope.version_ids],
+        scope: cloneHistoryScope(requestedScope),
+      };
+      event.data.scope = cloneHistoryScope(requestedScope);
+      event.data.retrieved_version_ids = [...retrievedVersionIds];
+      if (historyMode) event.data.history_mode = historyMode;
     }
   }
 
@@ -440,6 +682,17 @@ function prepareMockStream(request: ChatRequest): {
         : scenario === 'trace'
           ? fixtures.agentRuns.run
           : null;
+    const scopeFields = {
+      requested_scope: cloneHistoryScope(requestedScope),
+      requested_filters: {
+        semester_ids: [...requestedFilters.semester_ids],
+        course_ids: [...requestedFilters.course_ids],
+        doc_types: [...requestedFilters.doc_types],
+      },
+      scope: cloneHistoryScope(requestedScope),
+      retrieved_version_ids: [...retrievedVersionIds],
+      ...(historyMode ? { history_mode: historyMode } : {}),
+    };
     if (template) {
       return {
         ...structuredClone(template),
@@ -449,6 +702,7 @@ function prepareMockStream(request: ChatRequest): {
         assistant_message_id: assistantMessageId,
         created_at: now,
         finished_at: now,
+        ...scopeFields,
       };
     }
     return {
@@ -467,6 +721,7 @@ function prepareMockStream(request: ChatRequest): {
       created_at: now,
       finished_at: now,
       steps: buildStepsFromEvents(events),
+      ...scopeFields,
     };
   };
 
@@ -486,6 +741,7 @@ function prepareMockStream(request: ChatRequest): {
         (item): item is string => typeof item === 'string',
       );
     }
+    // 最终契约的 ChatMessage 不带范围；范围由 assistant.agent_run_id 对应的 AgentRun 恢复。
     const userMessage: ChatMessage = {
       id: userMessageId,
       role: 'user',
@@ -513,11 +769,18 @@ function prepareMockStream(request: ChatRequest): {
       userMessage,
       assistantMessage,
       run,
+      ...(historyCitation ? { citations: [historyCitation] } : {}),
     });
     void errorData;
   };
 
-  return { events, commit, description: source.description };
+  return {
+    events,
+    commit,
+    description:
+      source?.description ??
+      '前端 Mock 历史范围场景（适配 stage08-round-02-shared-contract-v1，非真实后端）',
+  };
 }
 
 /**

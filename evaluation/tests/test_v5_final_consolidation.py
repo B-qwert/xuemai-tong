@@ -67,7 +67,11 @@ def test_v5_second_round_and_central_decisions_are_accurately_counted():
     cov = meta["human_decision_coverage"]
     assert cov["round1_judgments"] == 15 and cov["round2_judgments"] == 10
     assert cov["total_judgments"] == 25 and cov["distinct_questions"] == 18
-    assert cov["overlap_7"] is True and cov["round2_newly_covered_ids"] == ["q016", "q028", "q029"]
+    assert cov["overlap_7"] is True and cov["round2_newly_covered_ids"] == [
+        "q016",
+        "q028",
+        "q029",
+    ]
     assert cov["covered_test_count"] == 8 and cov["covered_tune_count"] == 10
     assert cov["unreviewed_count"] == 22
     assert cov["central_decision_count"] == 6
@@ -158,7 +162,10 @@ def test_v5_fresh_history_scope_and_current_only_markers():
     assert qm["q028"]["history_scope"]["version_ids"] == hist["q028_version_ids"]
     # D06 is referenced only by the two explicitly scoped questions; all other
     # logical qrels use current documents.
-    assert sorted({x["query_id"] for x in r if x["doc_id"] == "D06"}) == ["q014", "q028"]
+    assert sorted({x["query_id"] for x in r if x["doc_id"] == "D06"}) == [
+        "q014",
+        "q028",
+    ]
     assert all(hist[f"q{qid}_version_ids"] for qid in ("014", "028"))
     assert len(by_q["q014"]) == 4 and len(by_q["q028"]) == 1
 

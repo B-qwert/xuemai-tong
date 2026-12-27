@@ -231,16 +231,25 @@ def test_other_user_not_eligible_and_explicit_history(db_session, tmp_path, seco
         db_session, user_id=second_user.id, query="导数", provider=provider, store=store
     )
     assert res == []
-    res2, _ = retrieve(
+    with pytest.raises(RetrievalError) as contradiction:
+        retrieve(
+            db_session,
+            user_id=C.DEFAULT_USER_ID,
+            query="导数",
+            version_ids=[version.id],
+            include_history=False,
+            provider=provider,
+            store=store,
+        )
+    assert contradiction.value.code == "VALIDATION_ERROR"
+    current, _ = retrieve(
         db_session,
         user_id=C.DEFAULT_USER_ID,
         query="导数",
-        version_ids=[version.id],
-        include_history=False,
         provider=provider,
         store=store,
     )
-    assert len(res2) == 1
+    assert len(current) == 1
     # Historical explicit scope can use an owned READY non-current version.
     v2 = DocumentVersion(
         user_id=C.DEFAULT_USER_ID,

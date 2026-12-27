@@ -70,6 +70,7 @@ def _summarize_validation_errors(errors: list[dict[str, Any]]) -> dict[str, Any]
     return {
         "field": field,
         "reason": str(first.get("msg", "参数不合法")),
+        "reason_code": "request_validation_error",
         "fields": sorted(
             {
                 ".".join(

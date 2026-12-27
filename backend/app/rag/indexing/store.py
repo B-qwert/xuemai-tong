@@ -116,6 +116,22 @@ class ChromaVectorStore:
             logger.warning("vector store probe failed (%s)", "unavailable")
             return False
 
+    def collection_metadata(self) -> dict[str, str | int | float | bool]:
+        """Return metadata of the bound collection after read-only existence checks.
+
+        Callers validating integrity must first call ``count_records`` (which
+        checks collection existence without creating state). This method never
+        fabricates a collection on its own; a missing collection raises.
+        """
+        try:
+            with self._lock:
+                collection = self._get_collection()
+                return _metadata(collection.metadata)
+        except VectorStoreFailure:
+            raise
+        except Exception as exc:
+            raise VectorStoreFailure("vector collection metadata failed") from exc
+
     @staticmethod
     def validate_vectors(
         vectors: Sequence[Sequence[float]], *, expected_dim: int | None = None

@@ -132,6 +132,8 @@ class DeepSeekClient:
     batch_budget: SqliteBatchBudget | None = None
     transport: Any = None
     audit: list[CallAudit] = field(default_factory=list, repr=False)
+    http_request_count: int = field(default=0, init=False, repr=False)
+    cost_guard: Any | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         """未显式提供预算时，使用零授权预算（默认禁止付费调用）。"""
@@ -238,6 +240,7 @@ class DeepSeekClient:
         tools: list[dict[str, Any]] | None = None,
         max_tokens: int = 400,
         thinking: bool | None = None,
+        temperature: float | None = None,
         timeout: float | None = None,
     ) -> ChatResult:
         """发起一次对话请求（★ 唯一允许的真实请求入口）。
@@ -248,6 +251,7 @@ class DeepSeekClient:
             tools: 工具定义。
             max_tokens: 输出上限。
             thinking: 是否启用 thinking；None 用配置默认。
+            temperature: 可选采样温度；None 不发送该字段，0.0 用于受控对照实验。
             timeout: 超时秒数；None 用配置默认。
 
         Returns:
@@ -261,16 +265,16 @@ class DeepSeekClient:
         """
         import time as _time
 
-        # ★ 关键：预留在 HTTP 之前，失败即不请求
-        batch_seq, task_seq = self._reserve(purpose)
-
-        key = self._api_key()
-
+        # Build the exact outbound payload before reserving any budget so the
+        # guarded path can enforce a hard serialized-request byte ceiling. A
+        # rejected oversized request must not consume Task/Batch/Cost quota.
         payload: dict[str, Any] = {
             "model": settings.DEEPSEEK_MODEL,
             "messages": messages,
             "max_tokens": max_tokens,
         }
+        if temperature is not None:
+            payload["temperature"] = temperature
         if tools:
             payload["tools"] = tools
 
@@ -281,6 +285,39 @@ class DeepSeekClient:
             payload["reasoning_effort"] = settings.DEEPSEEK_REASONING_EFFORT
         else:
             payload["thinking"] = {"type": "disabled"}
+
+        request_size_bytes = len(
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        )
+
+        # Conservative cost reservation is also before any HTTP. If a later
+        # pre-HTTP step rejects (task/batch budget or missing key), the cost
+        # reservation is released; after any HTTP attempt it stays reserved
+        # until actual provider usage is available.
+        guard_reservation: str | None = None
+        if self.cost_guard is not None:
+            guard_reservation = self.cost_guard.reserve(
+                purpose=purpose,
+                max_tokens=max_tokens,
+                model=settings.DEEPSEEK_MODEL,
+                request_size_bytes=request_size_bytes,
+            )
+        try:
+            # ★ 关键：预留在 HTTP 之前，失败即不请求
+            batch_seq, task_seq = self._reserve(purpose)
+        except BaseException:
+            if guard_reservation is not None:
+                with contextlib.suppress(Exception):
+                    self.cost_guard.release(guard_reservation)
+            raise
+
+        try:
+            key = self._api_key()
+        except BaseException:
+            if guard_reservation is not None:
+                with contextlib.suppress(Exception):
+                    self.cost_guard.release(guard_reservation)
+            raise
 
         # 超时：优先用调用方指定，其次配置；若任务预算可用则钳制
         req_timeout = settings.DEEPSEEK_TIMEOUT if timeout is None else timeout
@@ -293,6 +330,7 @@ class DeepSeekClient:
         t0 = _time.perf_counter()
         try:
             with httpx.Client(timeout=req_timeout, transport=self.transport) as client:
+                self.http_request_count += 1
                 resp = client.post(
                     f"{settings.DEEPSEEK_BASE_URL.rstrip('/')}/chat/completions",
                     headers={
@@ -360,6 +398,27 @@ class DeepSeekClient:
             output_tokens=_as_int(usage.get("completion_tokens")),
             finish_reason=finish,
         )
+        if guard_reservation is not None:
+            prompt_tokens = usage.get("prompt_tokens")
+            completion_tokens = usage.get("completion_tokens")
+            if (
+                isinstance(prompt_tokens, int)
+                and not isinstance(prompt_tokens, bool)
+                and isinstance(completion_tokens, int)
+                and not isinstance(completion_tokens, bool)
+                and prompt_tokens >= 0
+                and completion_tokens >= 0
+            ):
+                try:
+                    self.cost_guard.settle(
+                        guard_reservation,
+                        input_tokens=prompt_tokens,
+                        output_tokens=completion_tokens,
+                    )
+                except Exception:
+                    # The request has already been sent and billed; keep the
+                    # reservation if state persistence fails.
+                    logger.warning("stage08 cost guard settle failed; reservation retained")
 
         return ChatResult(
             data=data,
@@ -375,6 +434,7 @@ class DeepSeekClient:
         *,
         max_tokens: int = 400,
         thinking: bool | None = None,
+        temperature: float | None = None,
         timeout: float | None = None,
     ) -> Iterator[ChatStreamEvent]:
         """Stream text deltas under the same reserve-before-call budget.
@@ -386,6 +446,14 @@ class DeepSeekClient:
         """
         import time as _time
 
+        if self.cost_guard is not None:
+            # The formal cost guard models one conservative request/settle
+            # boundary. Refuse the streaming path rather than allowing a
+            # guarded batch client to bypass its pre-request ceiling.
+            raise CallNotAuthorizedError(
+                "stage08 cost-guarded client requires the non-stream chat path"
+            )
+
         batch_seq, _task_seq = self._reserve(purpose)
         key = self._api_key()
         payload: dict[str, Any] = {
@@ -395,6 +463,8 @@ class DeepSeekClient:
             "stream": True,
             "stream_options": {"include_usage": True},
         }
+        if temperature is not None:
+            payload["temperature"] = temperature
         enable_thinking = settings.DEEPSEEK_THINKING_ENABLED if thinking is None else thinking
         if enable_thinking:
             payload["thinking"] = {"type": "enabled"}
@@ -411,6 +481,7 @@ class DeepSeekClient:
         usage: dict[str, Any] = {}
         finish = ""
         try:
+            self.http_request_count += 1
             with (
                 httpx.Client(timeout=req_timeout, transport=self.transport) as client,
                 client.stream(

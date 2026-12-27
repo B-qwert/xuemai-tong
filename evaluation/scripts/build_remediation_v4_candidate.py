@@ -32,7 +32,8 @@ def write_json(path: Path, value: Any) -> None:
 
 def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     path.write_text(
-        "\n".join(json.dumps(row, ensure_ascii=False) for row in rows) + "\n", encoding="utf-8"
+        "\n".join(json.dumps(row, ensure_ascii=False) for row in rows) + "\n",
+        encoding="utf-8",
     )
 
 
@@ -547,10 +548,20 @@ set_evidence(
     q015,
     [
         make_qrel(
-            "q015", "D07", 10, 2, True, review_action="rebind_to_current_v2_actual_text_verified"
+            "q015",
+            "D07",
+            10,
+            2,
+            True,
+            review_action="rebind_to_current_v2_actual_text_verified",
         ),
         make_qrel(
-            "q015", "D07", 11, 2, True, review_action="rebind_to_current_v2_actual_text_verified"
+            "q015",
+            "D07",
+            11,
+            2,
+            True,
+            review_action="rebind_to_current_v2_actual_text_verified",
         ),
         make_qrel("q015", "D08", 7, 1, False, review_action="retain_nonnecessary_context"),
     ],
@@ -573,7 +584,12 @@ set_evidence(
     q030,
     [
         make_qrel(
-            "q030", "D07", 7, 2, True, review_action="rebind_to_current_v2_actual_text_verified"
+            "q030",
+            "D07",
+            7,
+            2,
+            True,
+            review_action="rebind_to_current_v2_actual_text_verified",
         )
     ],
 )
@@ -598,7 +614,12 @@ set_evidence(
     q016,
     [
         make_qrel(
-            "q016", "D07", 8, 2, True, review_action="unreviewed_universal_audit_current_rebind"
+            "q016",
+            "D07",
+            8,
+            2,
+            True,
+            review_action="unreviewed_universal_audit_current_rebind",
         )
     ],
 )
@@ -621,7 +642,12 @@ set_evidence(
     q029,
     [
         make_qrel(
-            "q029", "D07", 10, 2, True, review_action="unreviewed_universal_audit_current_rebind"
+            "q029",
+            "D07",
+            10,
+            2,
+            True,
+            review_action="unreviewed_universal_audit_current_rebind",
         )
     ],
 )
@@ -770,9 +796,9 @@ for qid in ("q005", "q025", "q035", "q001", "q012"):
 
 # Attach the real human decision records to all 15 (including revision items),
 # but never turn that into human_verified=true or fabricate names/signatures.
-for qid in DECISION_BY_Q:
+for qid, decision in DECISION_BY_Q.items():
     query = Q_BY_ID[qid]
-    query["leader_spotcheck_2026_12_24"] = copy.deepcopy(DECISION_BY_Q[qid])
+    query["leader_spotcheck_2026_12_24"] = copy.deepcopy(decision)
     query["human_verified"] = False
     query["review_method"] = "ai_assisted"
     query["reviewer_type"] = "ai"
@@ -796,10 +822,22 @@ assert [q["id"] for q in V3_QUERIES if q["split"] == "test"] == [
     "q040",
 ]
 assert len(Q_BY_ID) == 40
-assert sorted({row["semester"] for row in REL_BY_Q["q003"]}) == ["2024-2025-1", "2025-2026-1"]
-assert sorted({row["semester"] for row in REL_BY_Q["q007"]}) == ["2024-2025-2", "2025-2026-1"]
-assert sorted({row["semester"] for row in REL_BY_Q["q011"]}) == ["2024-2025-2", "2025-2026-1"]
-assert sorted({row["semester"] for row in REL_BY_Q["q020"]}) == ["2024-2025-1", "2024-2025-2"]
+assert sorted({row["semester"] for row in REL_BY_Q["q003"]}) == [
+    "2024-2025-1",
+    "2025-2026-1",
+]
+assert sorted({row["semester"] for row in REL_BY_Q["q007"]}) == [
+    "2024-2025-2",
+    "2025-2026-1",
+]
+assert sorted({row["semester"] for row in REL_BY_Q["q011"]}) == [
+    "2024-2025-2",
+    "2025-2026-1",
+]
+assert sorted({row["semester"] for row in REL_BY_Q["q020"]}) == [
+    "2024-2025-1",
+    "2024-2025-2",
+]
 assert {row["doc_id"] for row in REL_BY_Q["q003"]} == {"D01", "D07"}
 assert {row["doc_id"] for row in REL_BY_Q["q020"]} == {"D09", "D02"}
 assert all(

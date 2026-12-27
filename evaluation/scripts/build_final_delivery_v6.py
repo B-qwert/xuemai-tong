@@ -433,7 +433,10 @@ LEGACY = {
 changed_ids = [qid for qid in Q if Q[qid] != next(q for q in V5Q if q["id"] == qid)]
 subst_ids = ["q016", "q029", "q033"]
 assert set(subst_ids) <= set(changed_ids)
-assert len(Q) == 40 and Counter(q["split"] for q in Q.values()) == {"tune": 32, "test": 8}
+assert len(Q) == 40 and Counter(q["split"] for q in Q.values()) == {
+    "tune": 32,
+    "test": 8,
+}
 
 all_q = [Q[q["id"]] for q in V5Q]
 all_r = [r for q in all_q for r in R[q["id"]]]
@@ -457,8 +460,14 @@ assert [q["id"] for q in all_q if q["split"] == "test"] == [
 ]
 assert all(q["human_verified"] is False for q in all_q)
 assert all(q["requires_human_reconfirmation"] is False for q in all_q)
-assert [q["id"] for q in all_q if q.get("requires_explicit_history") is True] == ["q014", "q028"]
-assert sorted({r["query_id"] for r in all_r if r["doc_id"] == "D06"}) == ["q014", "q028"]
+assert [q["id"] for q in all_q if q.get("requires_explicit_history") is True] == [
+    "q014",
+    "q028",
+]
+assert sorted({r["query_id"] for r in all_r if r["doc_id"] == "D06"}) == [
+    "q014",
+    "q028",
+]
 assert all(
     "决定因素都是候选键" not in q["query"]
     and "决定因素都是候选键" not in str(q["expected_answer_points"])
@@ -647,21 +656,7 @@ meta["human_decision_coverage"] = coverage
 write_json(OUT / "META.json", meta)
 
 (OUT / "README.md").write_text(
-    "\n".join(
-        [
-            "# v6-candidate（阶段七最终修正候选，冻结前待G1授权）",
-            "",
-            "- 由v5-candidate派生；v1-draft/v1-candidate/v2-candidate/v3-candidate/v4-candidate/v5-candidate全部保留未覆盖。",
-            "- 40题，tune32/test8；**68 qrel**；类型实际：cross_semester12、multi_hop6、single_hop15、no_answer6、ambiguous1；requires_multi_semester_evidence13；requires_explicit_history仅q014/q028。",
-            "- `status=FINAL_CANDIDATE_READY_FOR_G1_FREEZE_AUTHORIZATION`、`frozen=false`、`human_verified=false`；未冻结，等待队长G1。",
-            "- q029按最终人工决定B纠正D07合成资料及标准答案：BCNF决定因素必须是关系模式的**超键（Superkey）**，非候选键；题干保持，tune/single_hop/D07当前必要证据保留。旧纠错前D07快照在`evaluation/reports/archive/pre-bcnf-correction-2026-12-24/`；v1-v5旧语料不可宣称无条件复现。",
-            "- q009最终A（同意v5新题）、q032最终A（同意v5新题），均不改题；q033按遗留决策1最小修订为D04p4数组/链表实现与分析入栈/出栈/入队/出队复杂度，保持tune/single_hop（原本即single_hop）。",
-            "- q015、q018按最终遗留决策2/3保留multi_hop；逻辑段落级多证据综合，实际v6 child/parent覆盖限制见运行时审计，不自动改类。",
-            "- 累计逐题人工判断28次/20道不同题（第一轮15+第二轮10+最终新题3；q029重复，q009/q032新增）；8/8测试、12/32调优；20题未逐题人工审核。六项集中与三项遗留授权不计；q033未算新增逐题原文验证。",
-            "- 决策文件：`human_decisions_final_v6_2026_12_24.json`、`round3_final_new_question_decisions_2026_12_24.json`、`final_legacy_decisions_2026_12_24.json`、`central_decisions_2026_12_24.json`、前两轮原始文件；差异：`candidate_changes.json`、`corpus_corrections_2026_12_24.json`。",
-            "- 本目录只是等待G1的最终修正候选，不是已冻结正式版本。",
-        ]
-    )
+    "# v6-candidate（阶段七最终修正候选，冻结前待G1授权）\n\n- 由v5-candidate派生；v1-draft/v1-candidate/v2-candidate/v3-candidate/v4-candidate/v5-candidate全部保留未覆盖。\n- 40题，tune32/test8；**68 qrel**；类型实际：cross_semester12、multi_hop6、single_hop15、no_answer6、ambiguous1；requires_multi_semester_evidence13；requires_explicit_history仅q014/q028。\n- `status=FINAL_CANDIDATE_READY_FOR_G1_FREEZE_AUTHORIZATION`、`frozen=false`、`human_verified=false`；未冻结，等待队长G1。\n- q029按最终人工决定B纠正D07合成资料及标准答案：BCNF决定因素必须是关系模式的**超键（Superkey）**，非候选键；题干保持，tune/single_hop/D07当前必要证据保留。旧纠错前D07快照在`evaluation/reports/archive/pre-bcnf-correction-2026-12-24/`；v1-v5旧语料不可宣称无条件复现。\n- q009最终A（同意v5新题）、q032最终A（同意v5新题），均不改题；q033按遗留决策1最小修订为D04p4数组/链表实现与分析入栈/出栈/入队/出队复杂度，保持tune/single_hop（原本即single_hop）。\n- q015、q018按最终遗留决策2/3保留multi_hop；逻辑段落级多证据综合，实际v6 child/parent覆盖限制见运行时审计，不自动改类。\n- 累计逐题人工判断28次/20道不同题（第一轮15+第二轮10+最终新题3；q029重复，q009/q032新增）；8/8测试、12/32调优；20题未逐题人工审核。六项集中与三项遗留授权不计；q033未算新增逐题原文验证。\n- 决策文件：`human_decisions_final_v6_2026_12_24.json`、`round3_final_new_question_decisions_2026_12_24.json`、`final_legacy_decisions_2026_12_24.json`、`central_decisions_2026_12_24.json`、前两轮原始文件；差异：`candidate_changes.json`、`corpus_corrections_2026_12_24.json`。\n- 本目录只是等待G1的最终修正候选，不是已冻结正式版本。"
     + "\n",
     encoding="utf-8",
 )

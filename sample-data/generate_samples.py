@@ -305,34 +305,61 @@ def _build_database_docx(doc: Document) -> None:
     doc.add_paragraph("事务需要满足原子性、一致性、隔离性和持久性，请结合实际场景说明并发事务可能出现的脏读、不可重复读与幻读问题。")
 
 
-def main() -> None:
-    for sub in ("pdf", "docx", "markdown", "txt"):
-        (ROOT / sub).mkdir(parents=True, exist_ok=True)
+def _write_utf8_lf(path: Path, text: str) -> None:
+    """Write deterministic UTF-8/LF bytes on every platform.
 
-    (ROOT / "pdf" / "2024-2025-1_程序设计基础_讲义_01.pdf").write_bytes(build_pdf_foundation())
-    (ROOT / "pdf" / "2024-2025-2_数据结构_课件_01.pdf").write_bytes(build_pdf_data_structures())
+    ``Path.write_text`` uses the platform newline default and turns LF into
+    CRLF on Windows, changing the frozen text fingerprints. The text constants
+    already contain their intended single trailing newline; write their UTF-8
+    bytes directly so no newline translation takes place.
+    """
+    path.write_bytes(text.encode("utf-8"))
+
+
+def main(root: Path | None = None) -> None:
+    target_root = Path(root) if root is not None else ROOT
+    for sub in ("pdf", "docx", "markdown", "txt"):
+        (target_root / sub).mkdir(parents=True, exist_ok=True)
+
+    (target_root / "pdf" / "2024-2025-1_程序设计基础_讲义_01.pdf").write_bytes(build_pdf_foundation())
+    (target_root / "pdf" / "2024-2025-2_数据结构_课件_01.pdf").write_bytes(
+        build_pdf_data_structures()
+    )
     # 完全重复文件：与上一文件字节一致、文件名不同（序列 02），用于精确重复识别测试
     duplicate_pdf = build_pdf_data_structures()
-    (ROOT / "pdf" / "2024-2025-2_数据结构_课件_02.pdf").write_bytes(duplicate_pdf)
+    (target_root / "pdf" / "2024-2025-2_数据结构_课件_02.pdf").write_bytes(duplicate_pdf)
 
-    _save_docx(ROOT / "docx" / "2024-2025-2_数据结构_实验指导_01.docx", _build_foundation_docx)
-    _save_docx(ROOT / "docx" / "2025-2026-1_数据库原理_作业说明_01.docx", _build_database_docx)
-
-    (ROOT / "markdown" / "2025-2026-1_数据库原理_笔记_01.md").write_text(MD_NOTES_V1, encoding="utf-8")
-    (ROOT / "markdown" / "2025-2026-1_数据库原理_笔记_02.md").write_text(MD_NOTES_V2, encoding="utf-8")
-    (ROOT / "markdown" / "2025-2026-1_数据库原理_易混概念辨析_01.md").write_text(
-        MD_SIMILAR_NOT_VERSION, encoding="utf-8"
+    _save_docx(
+        target_root / "docx" / "2024-2025-2_数据结构_实验指导_01.docx",
+        _build_foundation_docx,
+    )
+    _save_docx(
+        target_root / "docx" / "2025-2026-1_数据库原理_作业说明_01.docx",
+        _build_database_docx,
     )
 
-    (ROOT / "txt" / "2024-2025-1_程序设计基础_笔记_01.txt").write_text(
-        TXT_FOUNDATION_NOTES, encoding="utf-8"
+    _write_utf8_lf(
+        target_root / "markdown" / "2025-2026-1_数据库原理_笔记_01.md", MD_NOTES_V1
+    )
+    _write_utf8_lf(
+        target_root / "markdown" / "2025-2026-1_数据库原理_笔记_02.md", MD_NOTES_V2
+    )
+    _write_utf8_lf(
+        target_root / "markdown" / "2025-2026-1_数据库原理_易混概念辨析_01.md",
+        MD_SIMILAR_NOT_VERSION,
+    )
+
+    _write_utf8_lf(
+        target_root / "txt" / "2024-2025-1_程序设计基础_笔记_01.txt",
+        TXT_FOUNDATION_NOTES,
     )
     # 完全重复文件：字节一致、文件名不同（序列 02）
-    (ROOT / "txt" / "2024-2025-1_程序设计基础_笔记_02.txt").write_text(
-        TXT_FOUNDATION_NOTES, encoding="utf-8"
+    _write_utf8_lf(
+        target_root / "txt" / "2024-2025-1_程序设计基础_笔记_02.txt",
+        TXT_FOUNDATION_NOTES,
     )
 
-    print("sample-data generated under", ROOT)
+    print("sample-data generated under", target_root)
 
 
 if __name__ == "__main__":
