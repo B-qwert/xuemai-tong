@@ -93,15 +93,11 @@ def test_prepare_isolated_runtime_refuses_missing_source_inventory(
     (source / "chroma" / "segment.bin").unlink()
     monkeypatch.setenv(RUNTIME_SOURCE_ENV, str(source))
     with pytest.raises(RealAdapterUnavailableError, match="缺少文件"):
-        prepare_isolated_runtime(
-            _plan(export_path, tmp_path), output_dir=tmp_path / "out"
-        )
+        prepare_isolated_runtime(_plan(export_path, tmp_path), output_dir=tmp_path / "out")
 
     monkeypatch.delenv(RUNTIME_SOURCE_ENV)
     with pytest.raises(RealAdapterUnavailableError, match="未找到可复制的 runtime"):
-        prepare_isolated_runtime(
-            _plan(export_path, tmp_path), output_dir=tmp_path / "out2"
-        )
+        prepare_isolated_runtime(_plan(export_path, tmp_path), output_dir=tmp_path / "out2")
 
 
 def test_build_leader_adapter_is_fail_closed_when_leader_code_absent(
@@ -172,9 +168,7 @@ def test_build_leader_adapter_injects_independent_budget_and_guard(
     fake_modules = {
         "app.core.budget_store": types.SimpleNamespace(SqliteBatchBudget=FakeBudget),
         "app.core.cost_guard": types.SimpleNamespace(Stage08CostGuard=FakeGuard),
-        "app.experiments.stage08_adapter": types.SimpleNamespace(
-            LeaderStage08Adapter=FakeAdapter
-        ),
+        "app.experiments.stage08_adapter": types.SimpleNamespace(LeaderStage08Adapter=FakeAdapter),
         "app.llm.deepseek_client": types.SimpleNamespace(
             DeepSeekClient=FakeClient, ZeroCallClient=FakeZeroCallClient
         ),
@@ -260,9 +254,7 @@ def test_zero_llm_experiments_get_zero_call_client_only(
     fake_modules = {
         "app.core.budget_store": types.SimpleNamespace(SqliteBatchBudget=FakeBudget),
         "app.core.cost_guard": types.SimpleNamespace(Stage08CostGuard=FakeGuard),
-        "app.experiments.stage08_adapter": types.SimpleNamespace(
-            LeaderStage08Adapter=FakeAdapter
-        ),
+        "app.experiments.stage08_adapter": types.SimpleNamespace(LeaderStage08Adapter=FakeAdapter),
         "app.llm.deepseek_client": types.SimpleNamespace(
             DeepSeekClient=FakeClient, ZeroCallClient=FakeZeroCallClient
         ),
@@ -277,9 +269,7 @@ def test_zero_llm_experiments_get_zero_call_client_only(
     plan = _plan(export_path, tmp_path)
     plan["experiment_id"] = experiment_id
     plan["budget"].update({"max_calls": 1, "max_http_calls": 0, "max_cost_cny": 0.05})
-    adapter = build_leader_adapter(
-        plan, repo_root=tmp_path, output_dir=tmp_path / "output"
-    )
+    adapter = build_leader_adapter(plan, repo_root=tmp_path, output_dir=tmp_path / "output")
     assert isinstance(adapter, FakeAdapter)
     assert "budget" not in captured
     assert "guard" not in captured
@@ -319,9 +309,7 @@ def test_prepare_isolated_runtime_allows_reuse_after_expected_runtime_writes(
     assert again == isolated
     assert again_export["collection"] == "xuemai_offline_fixture"
     assert chroma_file.read_bytes().endswith(b"runtime-write")
-    identity = json.loads(
-        (output / ".runtime-isolated-identity.json").read_text(encoding="utf-8")
-    )
+    identity = json.loads((output / ".runtime-isolated-identity.json").read_text(encoding="utf-8"))
     assert identity["schema_version"] == "stage08-runtime-isolation-identity-v2"
 
     # Without the marker, a used/mutated directory must fail closed.

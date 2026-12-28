@@ -22,9 +22,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 RUNTIME_SOURCE_ENV = "XUEMAI_STAGE08_RUNTIME_DIR"
-ZERO_LLM_EXPERIMENTS = frozenset(
-    {"exp1_vector_hybrid", "exp3_retrieval_vs_cross_semester_trace"}
-)
+ZERO_LLM_EXPERIMENTS = frozenset({"exp1_vector_hybrid", "exp3_retrieval_vs_cross_semester_trace"})
 
 
 class RealAdapterUnavailableError(RuntimeError):
@@ -42,22 +40,16 @@ def _sha256_file(path: Path) -> str:
 def _relative_target(root: Path, relative: str) -> Path:
     posix = PurePosixPath(relative)
     if posix.is_absolute() or ".." in posix.parts or not posix.parts:
-        raise RealAdapterUnavailableError(
-            f"runtime_export 含非法相对路径: {relative!r}"
-        )
+        raise RealAdapterUnavailableError(f"runtime_export 含非法相对路径: {relative!r}")
     if any(":" in part for part in posix.parts):
-        raise RealAdapterUnavailableError(
-            f"runtime_export 含非法相对路径: {relative!r}"
-        )
+        raise RealAdapterUnavailableError(f"runtime_export 含非法相对路径: {relative!r}")
     return root.joinpath(*posix.parts)
 
 
 def _verify_inventory(root: Path, expected: dict[str, Any]) -> None:
     for relative, wanted in expected.items():
         if not isinstance(relative, str) or not isinstance(wanted, str):
-            raise RealAdapterUnavailableError(
-                "runtime_files_sha256 必须是 path->sha256 字符串映射"
-            )
+            raise RealAdapterUnavailableError("runtime_files_sha256 必须是 path->sha256 字符串映射")
         candidate = _relative_target(root, relative)
         if not candidate.is_file():
             raise RealAdapterUnavailableError(f"隔离 runtime 缺少文件: {relative}")
@@ -107,9 +99,7 @@ def _validate_runtime_content(
     if isinstance(expected_mapping_sha, str):
         actual_mapping_sha = _sha256_file(mapping_path)
         if actual_mapping_sha != expected_mapping_sha:
-            raise RealAdapterUnavailableError(
-                "runtime chunk mapping SHA 与 runtime_export 不一致"
-            )
+            raise RealAdapterUnavailableError("runtime chunk mapping SHA 与 runtime_export 不一致")
     try:
         mapping = json.loads(mapping_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -134,9 +124,7 @@ def _validate_runtime_content(
         )
         try:
             with Session(engine) as session:
-                report = validate_runtime_content(
-                    session, store, mapping=mapping, export=export
-                )
+                report = validate_runtime_content(session, store, mapping=mapping, export=export)
         finally:
             store.close()
             engine.dispose()
@@ -164,9 +152,7 @@ def prepare_isolated_runtime(
         or export.get("provenance") != "real_runtime"
         or export.get("synthetic_test_only") is not False
     ):
-        raise RealAdapterUnavailableError(
-            "runtime_export 身份字段不符合 stage08-runtime-state-v1"
-        )
+        raise RealAdapterUnavailableError("runtime_export 身份字段不符合 stage08-runtime-state-v1")
     expected = export.get("runtime_files_sha256")
     if not isinstance(expected, dict) or not expected:
         raise RealAdapterUnavailableError("runtime_export 缺 runtime_files_sha256 清单")
@@ -203,9 +189,7 @@ def prepare_isolated_runtime(
             marker_fp != content["vector_content_fingerprint_sha256"]
             or marker_map != content["vector_content_sha256_by_chunk_id"]
         ):
-            raise RealAdapterUnavailableError(
-                "隔离 runtime 向量内容指纹与首次隔离身份不一致"
-            )
+            raise RealAdapterUnavailableError("隔离 runtime 向量内容指纹与首次隔离身份不一致")
 
     if target.exists():
         # A resumed run reuses the SAME isolated runtime directory. Chroma is
@@ -222,8 +206,7 @@ def prepare_isolated_runtime(
             try:
                 marker = json.loads(identity_path.read_text(encoding="utf-8"))
                 reusable = (
-                    marker.get("schema_version")
-                    == "stage08-runtime-isolation-identity-v2"
+                    marker.get("schema_version") == "stage08-runtime-isolation-identity-v2"
                     and marker.get("runtime_export_sha256") == export_sha
                     and marker.get("runtime_files_sha256") == expected
                 )
@@ -233,9 +216,7 @@ def prepare_isolated_runtime(
             for relative in expected:
                 candidate = _relative_target(target, relative)
                 if not candidate.is_file():
-                    raise RealAdapterUnavailableError(
-                        f"隔离 runtime 缺少文件: {relative}"
-                    )
+                    raise RealAdapterUnavailableError(f"隔离 runtime 缺少文件: {relative}")
                 # Chroma legitimately rewrites its own files during queries
                 # (e.g. length.bin). All non-Chroma files, including
                 # runtime.sqlite3 and stored originals, must still match the
@@ -250,11 +231,7 @@ def prepare_isolated_runtime(
             _verify_reused_content(marker)
             return target, export
         _verify_inventory(target, expected)
-        content = (
-            _validate_runtime_content(target, plan, export)
-            if content_required
-            else None
-        )
+        content = _validate_runtime_content(target, plan, export) if content_required else None
         identity_path.write_text(
             json.dumps(_identity_for(content), ensure_ascii=False, sort_keys=True),
             encoding="utf-8",
@@ -272,9 +249,7 @@ def prepare_isolated_runtime(
         staging.replace(target)
         try:
             staged_content = (
-                _validate_runtime_content(target, plan, export)
-                if content_required
-                else None
+                _validate_runtime_content(target, plan, export) if content_required else None
             )
         except Exception:
             # Validation opened the isolated Chroma/SQLite copy; never leave an
@@ -282,9 +257,7 @@ def prepare_isolated_runtime(
             shutil.rmtree(target, ignore_errors=True)
             raise
         identity_path.write_text(
-            json.dumps(
-                _identity_for(staged_content), ensure_ascii=False, sort_keys=True
-            ),
+            json.dumps(_identity_for(staged_content), ensure_ascii=False, sort_keys=True),
             encoding="utf-8",
         )
     except Exception:
@@ -293,9 +266,7 @@ def prepare_isolated_runtime(
     return target, export
 
 
-def build_leader_adapter(
-    plan: dict[str, Any], *, repo_root: Path, output_dir: Path
-) -> Any:
+def build_leader_adapter(plan: dict[str, Any], *, repo_root: Path, output_dir: Path) -> Any:
     """构造 A 的真实适配器并注入独立预算；任何缺件都失败关闭。"""
     if plan.get("mode") != "real":
         raise RealAdapterUnavailableError("只能为 real 模式构造队长 A 的真实适配器")
@@ -321,9 +292,7 @@ def build_leader_adapter(
     if not isinstance(budget_plan, dict):
         raise RealAdapterUnavailableError("real 模式缺独立 budget 对象")
     try:
-        database_uri = (
-            "sqlite:///" + (runtime_dir / "runtime.sqlite3").resolve().as_posix()
-        )
+        database_uri = "sqlite:///" + (runtime_dir / "runtime.sqlite3").resolve().as_posix()
         engine = create_engine(
             database_uri,
             connect_args={"check_same_thread": False},
