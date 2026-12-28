@@ -270,6 +270,16 @@ def build_leader_adapter(plan: dict[str, Any], *, repo_root: Path, output_dir: P
     """构造 A 的真实适配器并注入独立预算；任何缺件都失败关闭。"""
     if plan.get("mode") != "real":
         raise RealAdapterUnavailableError("只能为 real 模式构造队长 A 的真实适配器")
+    budget_plan = plan.get("budget")
+    if not isinstance(budget_plan, dict):
+        raise RealAdapterUnavailableError("real 模式缺独立 budget 对象")
+    if (
+        str(plan.get("experiment_id") or "") in ZERO_LLM_EXPERIMENTS
+        and budget_plan.get("max_http_calls") != 0
+    ):
+        raise RealAdapterUnavailableError(
+            "零LLM实验必须锁定 budget.max_http_calls=0，拒绝构造真实付费客户端"
+        )
     backend = str((repo_root / "backend").resolve())
     if backend not in sys.path:
         sys.path.insert(0, backend)
