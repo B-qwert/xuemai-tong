@@ -93,11 +93,15 @@ def test_prepare_isolated_runtime_refuses_missing_source_inventory(
     (source / "chroma" / "segment.bin").unlink()
     monkeypatch.setenv(RUNTIME_SOURCE_ENV, str(source))
     with pytest.raises(RealAdapterUnavailableError, match="缺少文件"):
-        prepare_isolated_runtime(_plan(export_path, tmp_path), output_dir=tmp_path / "out")
+        prepare_isolated_runtime(
+            _plan(export_path, tmp_path), output_dir=tmp_path / "out"
+        )
 
     monkeypatch.delenv(RUNTIME_SOURCE_ENV)
     with pytest.raises(RealAdapterUnavailableError, match="未找到可复制的 runtime"):
-        prepare_isolated_runtime(_plan(export_path, tmp_path), output_dir=tmp_path / "out2")
+        prepare_isolated_runtime(
+            _plan(export_path, tmp_path), output_dir=tmp_path / "out2"
+        )
 
 
 def test_build_leader_adapter_is_fail_closed_when_leader_code_absent(
@@ -138,6 +142,9 @@ def test_build_leader_adapter_injects_independent_budget_and_guard(
         def __init__(self, **kwargs: object) -> None:
             captured["budget"] = kwargs
 
+    class FakeZeroBudget:
+        pass
+
     class FakeGuard:
         def __init__(self, **kwargs: object) -> None:
             captured["guard"] = kwargs
@@ -163,9 +170,12 @@ def test_build_leader_adapter_injects_independent_budget_and_guard(
             captured["adapter"] = kwargs
 
     fake_modules = {
+        "app.core.budget": types.SimpleNamespace(ZeroBudget=FakeZeroBudget),
         "app.core.budget_store": types.SimpleNamespace(SqliteBatchBudget=FakeBudget),
         "app.core.cost_guard": types.SimpleNamespace(Stage08CostGuard=FakeGuard),
-        "app.experiments.stage08_adapter": types.SimpleNamespace(LeaderStage08Adapter=FakeAdapter),
+        "app.experiments.stage08_adapter": types.SimpleNamespace(
+            LeaderStage08Adapter=FakeAdapter
+        ),
         "app.llm.deepseek_client": types.SimpleNamespace(DeepSeekClient=FakeClient),
         "app.rag.embedding.ollama_provider": types.SimpleNamespace(
             OllamaEmbeddingProvider=FakeProvider
@@ -201,6 +211,95 @@ def test_build_leader_adapter_injects_independent_budget_and_guard(
     assert captured["provider"]["model"] == "qwen3-embedding:0.6b"
 
 
+@pytest.mark.parametrize(
+    "experiment_id", ["exp1_vector_hybrid", "exp3_retrieval_vs_cross_semester_trace"]
+)
+def test_zero_llm_experiments_get_zero_budget_only(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    experiment_id: str,
+) -> None:
+    """D6: zero-LLM experiments must never construct paid budgets/guards."""
+    source, export_path = _runtime_fixture(tmp_path)
+    monkeypatch.setenv(RUNTIME_SOURCE_ENV, str(source))
+    captured: dict[str, object] = {}
+
+    class FakeBudget:
+        def __init__(self, **kwargs: object) -> None:
+            captured["budget"] = kwargs
+
+    class FakeGuard:
+        def __init__(self, **kwargs: object) -> None:
+            captured["guard"] = kwargs
+
+    class FakeZeroBudget:
+        pass
+
+    class FakeClient:
+        def __init__(self, **kwargs: object) -> None:
+            captured["client"] = kwargs
+            captured["client_instance"] = self
+
+    class FakeProvider:
+        def __init__(self, **kwargs: object) -> None:
+            captured["provider"] = kwargs
+
+    class FakeStore:
+        def __init__(self, **kwargs: object) -> None:
+            captured["store"] = kwargs
+
+    class FakeAdapter:
+        adapter_id = "leader-stage08-real-v1"
+        synthetic_test_only = False
+
+        def __init__(self, **kwargs: object) -> None:
+            captured["adapter"] = kwargs
+
+    fake_modules = {
+        "app.core.budget": types.SimpleNamespace(ZeroBudget=FakeZeroBudget),
+        "app.core.budget_store": types.SimpleNamespace(SqliteBatchBudget=FakeBudget),
+        "app.core.cost_guard": types.SimpleNamespace(Stage08CostGuard=FakeGuard),
+        "app.experiments.stage08_adapter": types.SimpleNamespace(
+            LeaderStage08Adapter=FakeAdapter
+        ),
+        "app.llm.deepseek_client": types.SimpleNamespace(DeepSeekClient=FakeClient),
+        "app.rag.embedding.ollama_provider": types.SimpleNamespace(
+            OllamaEmbeddingProvider=FakeProvider
+        ),
+        "app.rag.indexing.store": types.SimpleNamespace(ChromaVectorStore=FakeStore),
+    }
+    for name, module in fake_modules.items():
+        monkeypatch.setitem(sys.modules, name, module)  # type: ignore[arg-type]
+
+    plan = _plan(export_path, tmp_path)
+    plan["experiment_id"] = experiment_id
+    plan["budget"].update({"max_calls": 1, "max_http_calls": 0, "max_cost_cny": 0.05})
+    adapter = build_leader_adapter(
+        plan, repo_root=tmp_path, output_dir=tmp_path / "output"
+    )
+    assert isinstance(adapter, FakeAdapter)
+    assert "budget" not in captured
+    assert "guard" not in captured
+    client_kwargs = captured["client"]
+    assert isinstance(client_kwargs, dict)
+    assert isinstance(client_kwargs.get("budget"), FakeZeroBudget)
+    assert client_kwargs.get("batch_budget") is None
+    assert client_kwargs.get("cost_guard") is None
+    assert captured["adapter"]["client"] is captured["client_instance"]
+
+
+def test_zero_llm_experiment_rejects_nonzero_http_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source, export_path = _runtime_fixture(tmp_path)
+    monkeypatch.setenv(RUNTIME_SOURCE_ENV, str(source))
+    plan = _plan(export_path, tmp_path)
+    plan["experiment_id"] = "exp1_vector_hybrid"
+    plan["budget"].update({"max_calls": 1, "max_http_calls": 1, "max_cost_cny": 0.05})
+    with pytest.raises(RealAdapterUnavailableError, match="max_http_calls=0"):
+        build_leader_adapter(plan, repo_root=tmp_path, output_dir=tmp_path / "output")
+
+
 def test_prepare_isolated_runtime_allows_reuse_after_expected_runtime_writes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -220,7 +319,9 @@ def test_prepare_isolated_runtime_allows_reuse_after_expected_runtime_writes(
     assert again == isolated
     assert again_export["collection"] == "xuemai_offline_fixture"
     assert chroma_file.read_bytes().endswith(b"runtime-write")
-    identity = json.loads((output / ".runtime-isolated-identity.json").read_text(encoding="utf-8"))
+    identity = json.loads(
+        (output / ".runtime-isolated-identity.json").read_text(encoding="utf-8")
+    )
     assert identity["schema_version"] == "stage08-runtime-isolation-identity-v2"
 
     # Without the marker, a used/mutated directory must fail closed.

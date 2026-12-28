@@ -2,7 +2,8 @@
 
 真实实验的请求仍只走 A 的统一预算/费用守卫/DeepSeekClient；本模块只做
 三件事：复制一份可写的隔离 runtime、构造读 Session/向量库/Embedding
-依赖、把独立批次预算与 ``Stage08CostGuard`` 注入 A 的适配器。
+依赖、把独立批次预算与 ``Stage08CostGuard`` 注入 A 的适配器。exp1/exp3
+为零 LLM 实验，只注入 ``ZeroBudget`` 客户端，禁止任何模型/HTTP 调用。
 
 当前代码库未包含 A 的 ``app.experiments.stage08_adapter`` 与
 ``app.core.cost_guard`` 时，构造会明确失败，绝不退化为离线/合成实现。
@@ -21,6 +22,9 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 RUNTIME_SOURCE_ENV = "XUEMAI_STAGE08_RUNTIME_DIR"
+ZERO_LLM_EXPERIMENTS = frozenset(
+    {"exp1_vector_hybrid", "exp3_retrieval_vs_cross_semester_trace"}
+)
 
 
 class RealAdapterUnavailableError(RuntimeError):
@@ -38,16 +42,22 @@ def _sha256_file(path: Path) -> str:
 def _relative_target(root: Path, relative: str) -> Path:
     posix = PurePosixPath(relative)
     if posix.is_absolute() or ".." in posix.parts or not posix.parts:
-        raise RealAdapterUnavailableError(f"runtime_export 含非法相对路径: {relative!r}")
+        raise RealAdapterUnavailableError(
+            f"runtime_export 含非法相对路径: {relative!r}"
+        )
     if any(":" in part for part in posix.parts):
-        raise RealAdapterUnavailableError(f"runtime_export 含非法相对路径: {relative!r}")
+        raise RealAdapterUnavailableError(
+            f"runtime_export 含非法相对路径: {relative!r}"
+        )
     return root.joinpath(*posix.parts)
 
 
 def _verify_inventory(root: Path, expected: dict[str, Any]) -> None:
     for relative, wanted in expected.items():
         if not isinstance(relative, str) or not isinstance(wanted, str):
-            raise RealAdapterUnavailableError("runtime_files_sha256 必须是 path->sha256 字符串映射")
+            raise RealAdapterUnavailableError(
+                "runtime_files_sha256 必须是 path->sha256 字符串映射"
+            )
         candidate = _relative_target(root, relative)
         if not candidate.is_file():
             raise RealAdapterUnavailableError(f"隔离 runtime 缺少文件: {relative}")
@@ -97,7 +107,9 @@ def _validate_runtime_content(
     if isinstance(expected_mapping_sha, str):
         actual_mapping_sha = _sha256_file(mapping_path)
         if actual_mapping_sha != expected_mapping_sha:
-            raise RealAdapterUnavailableError("runtime chunk mapping SHA 与 runtime_export 不一致")
+            raise RealAdapterUnavailableError(
+                "runtime chunk mapping SHA 与 runtime_export 不一致"
+            )
     try:
         mapping = json.loads(mapping_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -122,7 +134,9 @@ def _validate_runtime_content(
         )
         try:
             with Session(engine) as session:
-                report = validate_runtime_content(session, store, mapping=mapping, export=export)
+                report = validate_runtime_content(
+                    session, store, mapping=mapping, export=export
+                )
         finally:
             store.close()
             engine.dispose()
@@ -150,7 +164,9 @@ def prepare_isolated_runtime(
         or export.get("provenance") != "real_runtime"
         or export.get("synthetic_test_only") is not False
     ):
-        raise RealAdapterUnavailableError("runtime_export 身份字段不符合 stage08-runtime-state-v1")
+        raise RealAdapterUnavailableError(
+            "runtime_export 身份字段不符合 stage08-runtime-state-v1"
+        )
     expected = export.get("runtime_files_sha256")
     if not isinstance(expected, dict) or not expected:
         raise RealAdapterUnavailableError("runtime_export 缺 runtime_files_sha256 清单")
@@ -187,7 +203,9 @@ def prepare_isolated_runtime(
             marker_fp != content["vector_content_fingerprint_sha256"]
             or marker_map != content["vector_content_sha256_by_chunk_id"]
         ):
-            raise RealAdapterUnavailableError("隔离 runtime 向量内容指纹与首次隔离身份不一致")
+            raise RealAdapterUnavailableError(
+                "隔离 runtime 向量内容指纹与首次隔离身份不一致"
+            )
 
     if target.exists():
         # A resumed run reuses the SAME isolated runtime directory. Chroma is
@@ -204,7 +222,8 @@ def prepare_isolated_runtime(
             try:
                 marker = json.loads(identity_path.read_text(encoding="utf-8"))
                 reusable = (
-                    marker.get("schema_version") == "stage08-runtime-isolation-identity-v2"
+                    marker.get("schema_version")
+                    == "stage08-runtime-isolation-identity-v2"
                     and marker.get("runtime_export_sha256") == export_sha
                     and marker.get("runtime_files_sha256") == expected
                 )
@@ -214,7 +233,9 @@ def prepare_isolated_runtime(
             for relative in expected:
                 candidate = _relative_target(target, relative)
                 if not candidate.is_file():
-                    raise RealAdapterUnavailableError(f"隔离 runtime 缺少文件: {relative}")
+                    raise RealAdapterUnavailableError(
+                        f"隔离 runtime 缺少文件: {relative}"
+                    )
                 # Chroma legitimately rewrites its own files during queries
                 # (e.g. length.bin). All non-Chroma files, including
                 # runtime.sqlite3 and stored originals, must still match the
@@ -229,7 +250,11 @@ def prepare_isolated_runtime(
             _verify_reused_content(marker)
             return target, export
         _verify_inventory(target, expected)
-        content = _validate_runtime_content(target, plan, export) if content_required else None
+        content = (
+            _validate_runtime_content(target, plan, export)
+            if content_required
+            else None
+        )
         identity_path.write_text(
             json.dumps(_identity_for(content), ensure_ascii=False, sort_keys=True),
             encoding="utf-8",
@@ -247,7 +272,9 @@ def prepare_isolated_runtime(
         staging.replace(target)
         try:
             staged_content = (
-                _validate_runtime_content(target, plan, export) if content_required else None
+                _validate_runtime_content(target, plan, export)
+                if content_required
+                else None
             )
         except Exception:
             # Validation opened the isolated Chroma/SQLite copy; never leave an
@@ -255,7 +282,9 @@ def prepare_isolated_runtime(
             shutil.rmtree(target, ignore_errors=True)
             raise
         identity_path.write_text(
-            json.dumps(_identity_for(staged_content), ensure_ascii=False, sort_keys=True),
+            json.dumps(
+                _identity_for(staged_content), ensure_ascii=False, sort_keys=True
+            ),
             encoding="utf-8",
         )
     except Exception:
@@ -264,7 +293,9 @@ def prepare_isolated_runtime(
     return target, export
 
 
-def build_leader_adapter(plan: dict[str, Any], *, repo_root: Path, output_dir: Path) -> Any:
+def build_leader_adapter(
+    plan: dict[str, Any], *, repo_root: Path, output_dir: Path
+) -> Any:
     """构造 A 的真实适配器并注入独立预算；任何缺件都失败关闭。"""
     if plan.get("mode") != "real":
         raise RealAdapterUnavailableError("只能为 real 模式构造队长 A 的真实适配器")
@@ -272,6 +303,7 @@ def build_leader_adapter(plan: dict[str, Any], *, repo_root: Path, output_dir: P
     if backend not in sys.path:
         sys.path.insert(0, backend)
     try:
+        from app.core.budget import ZeroBudget
         from app.core.budget_store import SqliteBatchBudget
         from app.core.cost_guard import Stage08CostGuard
         from app.experiments.stage08_adapter import LeaderStage08Adapter
@@ -290,7 +322,9 @@ def build_leader_adapter(plan: dict[str, Any], *, repo_root: Path, output_dir: P
     if not isinstance(budget_plan, dict):
         raise RealAdapterUnavailableError("real 模式缺独立 budget 对象")
     try:
-        database_uri = "sqlite:///" + (runtime_dir / "runtime.sqlite3").resolve().as_posix()
+        database_uri = (
+            "sqlite:///" + (runtime_dir / "runtime.sqlite3").resolve().as_posix()
+        )
         engine = create_engine(
             database_uri,
             connect_args={"check_same_thread": False},
@@ -307,20 +341,33 @@ def build_leader_adapter(plan: dict[str, Any], *, repo_root: Path, output_dir: P
             persist_dir=runtime_dir / "chroma",
             collection_name=str(export.get("collection")),
         )
-        # 独立批次原子预算：只供本轮 adapter 的 DeepSeekClient 使用；
-        # 不复用阶段七的任何 state_file。
-        batch = SqliteBatchBudget(
-            batch_id=str(budget_plan["batch_id"]),
-            max_calls=int(budget_plan["max_calls"]),
-            state_file=Path(str(budget_plan["state_file"])),
-        )
-        guard = Stage08CostGuard(
-            state_file=output_dir / "cost_guard.sqlite3",
-            batch_id=str(budget_plan["batch_id"]),
-            max_cost_cny=float(budget_plan["max_cost_cny"]),
-            max_input_tokens_per_call=int(budget_plan["max_input_tokens_per_call"]),
-        )
-        client = DeepSeekClient(batch_budget=batch, cost_guard=guard)
+        if str(plan.get("experiment_id") or "") in ZERO_LLM_EXPERIMENTS:
+            # exp1/exp3 have no model call sites. Do not construct a paid
+            # SqliteBatchBudget/Stage08CostGuard with a positive "sentinel"
+            # quota: hand the adapter a real client whose only budget is
+            # ZeroBudget. Every chat/stream entry then raises
+            # CallNotAuthorizedError before API-key access or HTTP, even if
+            # a future code path accidentally calls a planner/answer model.
+            if budget_plan.get("max_http_calls") != 0:
+                raise RealAdapterUnavailableError(
+                    "零LLM实验必须锁定 budget.max_http_calls=0，拒绝构造真实付费客户端"
+                )
+            client = DeepSeekClient(budget=ZeroBudget())
+        else:
+            # 独立批次原子预算：只供本轮 adapter 的 DeepSeekClient 使用；
+            # 不复用阶段七的任何 state_file。
+            batch = SqliteBatchBudget(
+                batch_id=str(budget_plan["batch_id"]),
+                max_calls=int(budget_plan["max_calls"]),
+                state_file=Path(str(budget_plan["state_file"])),
+            )
+            guard = Stage08CostGuard(
+                state_file=output_dir / "cost_guard.sqlite3",
+                batch_id=str(budget_plan["batch_id"]),
+                max_cost_cny=float(budget_plan["max_cost_cny"]),
+                max_input_tokens_per_call=int(budget_plan["max_input_tokens_per_call"]),
+            )
+            client = DeepSeekClient(batch_budget=batch, cost_guard=guard)
         mapping = plan.get("mapping_path")
         adapter = LeaderStage08Adapter(
             session_factory=session_factory,
