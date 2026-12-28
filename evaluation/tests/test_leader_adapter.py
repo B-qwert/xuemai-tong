@@ -142,7 +142,7 @@ def test_build_leader_adapter_injects_independent_budget_and_guard(
         def __init__(self, **kwargs: object) -> None:
             captured["budget"] = kwargs
 
-    class FakeZeroBudget:
+    class FakeZeroCallClient:
         pass
 
     class FakeGuard:
@@ -170,13 +170,14 @@ def test_build_leader_adapter_injects_independent_budget_and_guard(
             captured["adapter"] = kwargs
 
     fake_modules = {
-        "app.core.budget": types.SimpleNamespace(ZeroBudget=FakeZeroBudget),
         "app.core.budget_store": types.SimpleNamespace(SqliteBatchBudget=FakeBudget),
         "app.core.cost_guard": types.SimpleNamespace(Stage08CostGuard=FakeGuard),
         "app.experiments.stage08_adapter": types.SimpleNamespace(
             LeaderStage08Adapter=FakeAdapter
         ),
-        "app.llm.deepseek_client": types.SimpleNamespace(DeepSeekClient=FakeClient),
+        "app.llm.deepseek_client": types.SimpleNamespace(
+            DeepSeekClient=FakeClient, ZeroCallClient=FakeZeroCallClient
+        ),
         "app.rag.embedding.ollama_provider": types.SimpleNamespace(
             OllamaEmbeddingProvider=FakeProvider
         ),
@@ -214,7 +215,7 @@ def test_build_leader_adapter_injects_independent_budget_and_guard(
 @pytest.mark.parametrize(
     "experiment_id", ["exp1_vector_hybrid", "exp3_retrieval_vs_cross_semester_trace"]
 )
-def test_zero_llm_experiments_get_zero_budget_only(
+def test_zero_llm_experiments_get_zero_call_client_only(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     experiment_id: str,
@@ -232,13 +233,14 @@ def test_zero_llm_experiments_get_zero_budget_only(
         def __init__(self, **kwargs: object) -> None:
             captured["guard"] = kwargs
 
-    class FakeZeroBudget:
-        pass
-
     class FakeClient:
         def __init__(self, **kwargs: object) -> None:
             captured["client"] = kwargs
             captured["client_instance"] = self
+
+    class FakeZeroCallClient:
+        def __init__(self) -> None:
+            captured["zero_call_instance"] = self
 
     class FakeProvider:
         def __init__(self, **kwargs: object) -> None:
@@ -256,13 +258,14 @@ def test_zero_llm_experiments_get_zero_budget_only(
             captured["adapter"] = kwargs
 
     fake_modules = {
-        "app.core.budget": types.SimpleNamespace(ZeroBudget=FakeZeroBudget),
         "app.core.budget_store": types.SimpleNamespace(SqliteBatchBudget=FakeBudget),
         "app.core.cost_guard": types.SimpleNamespace(Stage08CostGuard=FakeGuard),
         "app.experiments.stage08_adapter": types.SimpleNamespace(
             LeaderStage08Adapter=FakeAdapter
         ),
-        "app.llm.deepseek_client": types.SimpleNamespace(DeepSeekClient=FakeClient),
+        "app.llm.deepseek_client": types.SimpleNamespace(
+            DeepSeekClient=FakeClient, ZeroCallClient=FakeZeroCallClient
+        ),
         "app.rag.embedding.ollama_provider": types.SimpleNamespace(
             OllamaEmbeddingProvider=FakeProvider
         ),
@@ -280,12 +283,9 @@ def test_zero_llm_experiments_get_zero_budget_only(
     assert isinstance(adapter, FakeAdapter)
     assert "budget" not in captured
     assert "guard" not in captured
-    client_kwargs = captured["client"]
-    assert isinstance(client_kwargs, dict)
-    assert isinstance(client_kwargs.get("budget"), FakeZeroBudget)
-    assert client_kwargs.get("batch_budget") is None
-    assert client_kwargs.get("cost_guard") is None
-    assert captured["adapter"]["client"] is captured["client_instance"]
+    assert "client" not in captured
+    assert isinstance(captured["adapter"]["client"], FakeZeroCallClient)
+    assert captured["adapter"]["client"] is captured["zero_call_instance"]
 
 
 def test_zero_llm_experiment_rejects_nonzero_http_budget(

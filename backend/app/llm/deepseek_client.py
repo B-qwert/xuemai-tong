@@ -44,6 +44,7 @@ from app.core.budget import (
     CallNotAuthorizedError,
     TaskBudget,
     UpstreamCallError,
+    ZeroBudget,
 )
 from app.core.budget_store import BudgetStateError, SqliteBatchBudget
 from app.core.config import settings
@@ -612,6 +613,50 @@ def make_client(
     )
 
 
+class ZeroCallClient:
+    """Immutable deny-all model client for experiments with no LLM call sites.
+
+    Deliberately not a ``DeepSeekClient`` subclass: ``ProductionAgent._llm``
+    rewrites a ``DeepSeekClient.budget`` field with ``_ForwardTaskBudget`` for
+    normal experiments, so a mutable ZeroBudget on that class is not a hard
+    zero-call boundary. This client has no transport, no API-key access path,
+    and read-only budget/batch/cost attributes. All model entrypoints raise
+    ``CallNotAuthorizedError`` before any key lookup or HTTP.
+    """
+
+    __slots__ = ("_zero_budget", "audit", "http_request_count")
+
+    _allow_direct = False
+    synthetic_test_only = False
+
+    def __init__(self) -> None:
+        self.audit: list[Any] = []
+        self.http_request_count = 0
+        self._zero_budget = ZeroBudget()
+
+    @property
+    def budget(self) -> ZeroBudget:
+        return self._zero_budget
+
+    @budget.setter
+    def budget(self, _value: Any) -> None:
+        raise CallNotAuthorizedError("零调用客户端禁止替换 budget")
+
+    @property
+    def batch_budget(self) -> None:
+        return None
+
+    @property
+    def cost_guard(self) -> None:
+        return None
+
+    def chat(self, *_args: Any, **_kwargs: Any) -> Any:
+        raise CallNotAuthorizedError("零调用客户端禁止任何模型调用")
+
+    def stream_chat(self, *_args: Any, **_kwargs: Any) -> Any:
+        raise CallNotAuthorizedError("零调用客户端禁止任何模型流调用")
+
+
 __all__ = [
     "BudgetExceededError",
     "BudgetStateError",
@@ -620,5 +665,6 @@ __all__ = [
     "ChatResult",
     "ChatStreamEvent",
     "DeepSeekClient",
+    "ZeroCallClient",
     "make_client",
 ]

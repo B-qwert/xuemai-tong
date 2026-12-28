@@ -303,11 +303,10 @@ def build_leader_adapter(
     if backend not in sys.path:
         sys.path.insert(0, backend)
     try:
-        from app.core.budget import ZeroBudget
         from app.core.budget_store import SqliteBatchBudget
         from app.core.cost_guard import Stage08CostGuard
         from app.experiments.stage08_adapter import LeaderStage08Adapter
-        from app.llm.deepseek_client import DeepSeekClient
+        from app.llm.deepseek_client import DeepSeekClient, ZeroCallClient
         from app.rag.embedding.ollama_provider import OllamaEmbeddingProvider
         from app.rag.indexing.store import ChromaVectorStore
         from sqlalchemy import create_engine
@@ -344,15 +343,17 @@ def build_leader_adapter(
         if str(plan.get("experiment_id") or "") in ZERO_LLM_EXPERIMENTS:
             # exp1/exp3 have no model call sites. Do not construct a paid
             # SqliteBatchBudget/Stage08CostGuard with a positive "sentinel"
-            # quota: hand the adapter a real client whose only budget is
-            # ZeroBudget. Every chat/stream entry then raises
-            # CallNotAuthorizedError before API-key access or HTTP, even if
-            # a future code path accidentally calls a planner/answer model.
+            # quota: hand the adapter an immutable deny-all ZeroCallClient.
+            # It is deliberately not a DeepSeekClient subclass, so the agent's
+            # _ForwardTaskBudget replacement branch cannot overwrite its
+            # budget. Every chat/stream entry then raises CallNotAuthorizedError
+            # before API-key access or HTTP, even if a future code path
+            # accidentally calls a planner/answer model.
             if budget_plan.get("max_http_calls") != 0:
                 raise RealAdapterUnavailableError(
                     "零LLM实验必须锁定 budget.max_http_calls=0，拒绝构造真实付费客户端"
                 )
-            client = DeepSeekClient(budget=ZeroBudget())
+            client = ZeroCallClient()
         else:
             # 独立批次原子预算：只供本轮 adapter 的 DeepSeekClient 使用；
             # 不复用阶段七的任何 state_file。
