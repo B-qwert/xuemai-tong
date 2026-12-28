@@ -9,15 +9,39 @@ on:
     branches: [main, develop]
     paths:
       - 'evaluation/**'
+      - 'backend/app/__init__.py'
+      - 'backend/app/agent/**'
+      - 'backend/app/core/**'
+      - 'backend/app/experiments/**'
+      - 'backend/app/knowledge_graph/**'
+      - 'backend/app/llm/**'
+      - 'backend/app/models/**'
       - 'backend/app/parsers/**'
-      - 'backend/app/rag/chunking/**'
+      - 'backend/app/rag/**'
+      - 'backend/app/schemas/**'
+      - 'backend/app/services/**'
+      - 'backend/app/utils/**'
+      - 'backend/pyproject.toml'
+      - 'backend/uv.lock'
       - '.github/workflows/evaluation-ci.yml'
   pull_request:
     branches: [main, develop]
     paths:
       - 'evaluation/**'
+      - 'backend/app/__init__.py'
+      - 'backend/app/agent/**'
+      - 'backend/app/core/**'
+      - 'backend/app/experiments/**'
+      - 'backend/app/knowledge_graph/**'
+      - 'backend/app/llm/**'
+      - 'backend/app/models/**'
       - 'backend/app/parsers/**'
-      - 'backend/app/rag/chunking/**'
+      - 'backend/app/rag/**'
+      - 'backend/app/schemas/**'
+      - 'backend/app/services/**'
+      - 'backend/app/utils/**'
+      - 'backend/pyproject.toml'
+      - 'backend/uv.lock'
       - '.github/workflows/evaluation-ci.yml'
   workflow_dispatch:
 

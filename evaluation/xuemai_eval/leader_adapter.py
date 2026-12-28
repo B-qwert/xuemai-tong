@@ -2,7 +2,8 @@
 
 真实实验的请求仍只走 A 的统一预算/费用守卫/DeepSeekClient；本模块只做
 三件事：复制一份可写的隔离 runtime、构造读 Session/向量库/Embedding
-依赖、把独立批次预算与 ``Stage08CostGuard`` 注入 A 的适配器。
+依赖、把独立批次预算与 ``Stage08CostGuard`` 注入 A 的适配器。exp1/exp3
+为零 LLM 实验，只注入 ``ZeroBudget`` 客户端，禁止任何模型/HTTP 调用。
 
 当前代码库未包含 A 的 ``app.experiments.stage08_adapter`` 与
 ``app.core.cost_guard`` 时，构造会明确失败，绝不退化为离线/合成实现。
@@ -21,6 +22,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 RUNTIME_SOURCE_ENV = "XUEMAI_STAGE08_RUNTIME_DIR"
+ZERO_LLM_EXPERIMENTS = frozenset({"exp1_vector_hybrid", "exp3_retrieval_vs_cross_semester_trace"})
 
 
 class RealAdapterUnavailableError(RuntimeError):
@@ -268,6 +270,16 @@ def build_leader_adapter(plan: dict[str, Any], *, repo_root: Path, output_dir: P
     """构造 A 的真实适配器并注入独立预算；任何缺件都失败关闭。"""
     if plan.get("mode") != "real":
         raise RealAdapterUnavailableError("只能为 real 模式构造队长 A 的真实适配器")
+    budget_plan = plan.get("budget")
+    if not isinstance(budget_plan, dict):
+        raise RealAdapterUnavailableError("real 模式缺独立 budget 对象")
+    if (
+        str(plan.get("experiment_id") or "") in ZERO_LLM_EXPERIMENTS
+        and budget_plan.get("max_http_calls") != 0
+    ):
+        raise RealAdapterUnavailableError(
+            "零LLM实验必须锁定 budget.max_http_calls=0，拒绝构造真实付费客户端"
+        )
     backend = str((repo_root / "backend").resolve())
     if backend not in sys.path:
         sys.path.insert(0, backend)
@@ -275,7 +287,7 @@ def build_leader_adapter(plan: dict[str, Any], *, repo_root: Path, output_dir: P
         from app.core.budget_store import SqliteBatchBudget
         from app.core.cost_guard import Stage08CostGuard
         from app.experiments.stage08_adapter import LeaderStage08Adapter
-        from app.llm.deepseek_client import DeepSeekClient
+        from app.llm.deepseek_client import DeepSeekClient, ZeroCallClient
         from app.rag.embedding.ollama_provider import OllamaEmbeddingProvider
         from app.rag.indexing.store import ChromaVectorStore
         from sqlalchemy import create_engine
@@ -307,20 +319,35 @@ def build_leader_adapter(plan: dict[str, Any], *, repo_root: Path, output_dir: P
             persist_dir=runtime_dir / "chroma",
             collection_name=str(export.get("collection")),
         )
-        # 独立批次原子预算：只供本轮 adapter 的 DeepSeekClient 使用；
-        # 不复用阶段七的任何 state_file。
-        batch = SqliteBatchBudget(
-            batch_id=str(budget_plan["batch_id"]),
-            max_calls=int(budget_plan["max_calls"]),
-            state_file=Path(str(budget_plan["state_file"])),
-        )
-        guard = Stage08CostGuard(
-            state_file=output_dir / "cost_guard.sqlite3",
-            batch_id=str(budget_plan["batch_id"]),
-            max_cost_cny=float(budget_plan["max_cost_cny"]),
-            max_input_tokens_per_call=int(budget_plan["max_input_tokens_per_call"]),
-        )
-        client = DeepSeekClient(batch_budget=batch, cost_guard=guard)
+        if str(plan.get("experiment_id") or "") in ZERO_LLM_EXPERIMENTS:
+            # exp1/exp3 have no model call sites. Do not construct a paid
+            # SqliteBatchBudget/Stage08CostGuard with a positive "sentinel"
+            # quota: hand the adapter an immutable deny-all ZeroCallClient.
+            # It is deliberately not a DeepSeekClient subclass, so the agent's
+            # _ForwardTaskBudget replacement branch cannot overwrite its
+            # budget. Every chat/stream entry then raises CallNotAuthorizedError
+            # before API-key access or HTTP, even if a future code path
+            # accidentally calls a planner/answer model.
+            if budget_plan.get("max_http_calls") != 0:
+                raise RealAdapterUnavailableError(
+                    "零LLM实验必须锁定 budget.max_http_calls=0，拒绝构造真实付费客户端"
+                )
+            client = ZeroCallClient()
+        else:
+            # 独立批次原子预算：只供本轮 adapter 的 DeepSeekClient 使用；
+            # 不复用阶段七的任何 state_file。
+            batch = SqliteBatchBudget(
+                batch_id=str(budget_plan["batch_id"]),
+                max_calls=int(budget_plan["max_calls"]),
+                state_file=Path(str(budget_plan["state_file"])),
+            )
+            guard = Stage08CostGuard(
+                state_file=output_dir / "cost_guard.sqlite3",
+                batch_id=str(budget_plan["batch_id"]),
+                max_cost_cny=float(budget_plan["max_cost_cny"]),
+                max_input_tokens_per_call=int(budget_plan["max_input_tokens_per_call"]),
+            )
+            client = DeepSeekClient(batch_budget=batch, cost_guard=guard)
         mapping = plan.get("mapping_path")
         adapter = LeaderStage08Adapter(
             session_factory=session_factory,

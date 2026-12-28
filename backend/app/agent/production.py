@@ -44,6 +44,7 @@ from app.core.budget import (
     TaskBudget,
     TaskTimeoutError,
     UpstreamCallError,
+    ZeroBudget,
 )
 from app.core.config import settings
 from app.core.logging import get_logger
@@ -1019,6 +1020,8 @@ class ProductionAgent:
                     FINAL_ANSWER_MAX_TOKENS if purpose == "agent_answer" else PLANNER_MAX_TOKENS
                 )
                 if isinstance(self.client, DeepSeekClient) and self.client.budget is None:
+                    if self.client.batch_budget is None:
+                        raise CallNotAuthorizedError("LLM 客户端缺少预算，拒绝调用")
                     # Persistent SqliteBatchBudget stays global; TaskBudget was
                     # reserved exactly once at the top of this attempt.
                     result = self.client.chat(
@@ -1032,6 +1035,8 @@ class ProductionAgent:
                     )
                 elif isinstance(self.client, DeepSeekClient):
                     prior_budget = self.client.budget
+                    if isinstance(prior_budget, ZeroBudget):
+                        raise CallNotAuthorizedError("ZeroBudget 客户端禁止被任务预算替换")
                     self.client.budget = _ForwardTaskBudget(self.budget)  # type: ignore[assignment]
                     try:
                         result = self.client.chat(
