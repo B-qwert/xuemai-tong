@@ -47,6 +47,8 @@ export interface GraphEdgeData {
   relation_id?: string | null;
   /** 真实源的 directed 字段；related_to 必须 false，prerequisite_of 必须 true 且有证据。 */
   directed?: boolean | null;
+  /** 仅先修边：当前返回图中 target 可沿先修方向回到 source，存在依赖环。 */
+  cycle?: boolean;
   cross_semester?: boolean;
   cross_course?: boolean;
   line_style: 'solid' | 'dashed' | 'dotted';
@@ -104,6 +106,8 @@ export interface ConceptRelated {
 
 export interface ConceptDetail extends Concept {
   semesters?: Array<{ id: string; name: string }>;
+  /** 当前 READY 版本中该概念的真实子块证据定位。 */
+  occurrences?: ConceptOccurrence[];
   related_concepts?: ConceptRelated[];
   created_at?: ISODateTime;
   updated_at?: ISODateTime;
@@ -186,4 +190,42 @@ export interface RelationDetail {
   cross_course?: boolean;
   evidence?: RelationEvidence | null;
   created_at?: ISODateTime;
+  /** R7: only semantic_verified prerequisites count as confirmed edges. */
+  verification_status?: 'semantic_verified' | 'legacy_unverified' | 'not_applicable';
+}
+
+export type PrerequisiteOutcome =
+  | 'created'
+  | 'updated'
+  | 'unchanged'
+  | 'reverse_conflict_kept_existing'
+  | 'reverse_conflict_replaced_existing';
+
+export interface PrerequisiteCreate {
+  source_concept_id: string;
+  target_concept_id: string;
+  evidence_chunk_id: string;
+  /** Optional human-selected exact sentence hint; server still gates it. */
+  evidence_quote?: string | null;
+  /** Explicit human confirmation is mandatory, but never replaces server verification. */
+  human_confirmed: true;
+}
+
+export interface PrerequisiteAssessment {
+  classification: 'prerequisite' | 'related_to' | 'unsupported';
+  reason_code: string;
+  direction: 'A_to_B' | 'B_to_A' | 'none';
+  sentence?: string | null;
+  evidence_strength?: number;
+  llm_confidence?: number | null;
+  final_confidence?: number | null;
+  reason?: string;
+}
+
+export interface PrerequisiteMutationResponse {
+  outcome: PrerequisiteOutcome;
+  relation: RelationDetail;
+  related_relation_id?: string | null;
+  message: string;
+  assessment?: PrerequisiteAssessment | null;
 }

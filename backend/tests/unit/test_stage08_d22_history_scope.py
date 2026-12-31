@@ -23,6 +23,8 @@ from tests.stage08_helpers import (
     seed_d06_d07_runtime,
 )
 
+HISTORY_NAMES = ("索引", "数据库", "事务", "SQL")
+
 
 @pytest.fixture(autouse=True)
 def _isolated_storage(tmp_path, monkeypatch):
@@ -53,7 +55,9 @@ def _add_stale_old_occurrences(db_session, runtime: Stage08Runtime) -> None:
     """Simulate a historical derived cache row that a current-only read must ignore."""
     graph.refresh_user_concepts(db_session, user_id=C.DEFAULT_USER_ID)
     db_session.commit()
-    for name in ("程序设计", "排序", "算法", "索引"):
+    # R7 quality gate removed generic standalone terms (程序设计/排序/算法);
+    # use concepts that remain selected by the deterministic dictionary pool.
+    for name in HISTORY_NAMES:
         db_session.add(
             ConceptOccurrence(
                 id=new_uuid(),
@@ -73,14 +77,14 @@ def _add_stale_old_occurrences(db_session, runtime: Stage08Runtime) -> None:
 def test_d22_old_occurrence_and_stats_are_excluded_from_current_graph_reads(db_session, runtime):
     graph.refresh_user_concepts(db_session, user_id=C.DEFAULT_USER_ID)
     db_session.commit()
-    concept_ids = [_concept_id(db_session, name) for name in ("索引", "算法", "排序", "程序设计")]
+    concept_ids = [_concept_id(db_session, name) for name in HISTORY_NAMES]
     before = {
         name: graph._stats(
             db_session, user_id=C.DEFAULT_USER_ID, concept_ids=[_concept_id(db_session, name)]
         )
         .get(_concept_id(db_session, name), {})
         .get("occurrence_count", 0)
-        for name in ("索引", "算法", "排序", "程序设计")
+        for name in HISTORY_NAMES
     }
     _add_stale_old_occurrences(db_session, runtime)
     # Baseline after our refresh has no old occurrences; the simulated stale rows
@@ -100,7 +104,7 @@ def test_d22_old_occurrence_and_stats_are_excluded_from_current_graph_reads(db_s
     assert occs and all(occ["version_id"] == runtime.v2_id for occ in occs)
     assert timeline.earliest_observed is not None
     assert timeline.earliest_observed["scope"] == "current_ready_library_query_visible"
-    for name in ("索引", "算法", "排序", "程序设计"):
+    for name in HISTORY_NAMES:
         assert (
             graph._stats(
                 db_session,
@@ -239,7 +243,7 @@ def test_d22_agent_current_trace_filters_stale_history_and_keeps_history_path_sc
         ),
         trace=functools.partial(trace_concepts, provider=runtime.provider, store=runtime.store),
     )
-    for query in ("索引", "算法"):
+    for query in ("索引", "事务"):
         result = services.trace_knowledge({"query": query, "top_n": 5})
         assert result["evidence"]
         assert all(item["version_id"] == runtime.v2_id for item in result["evidence"])
@@ -285,13 +289,15 @@ def test_d22_adapter_trace_rejects_old_occurrence_and_explicit_history_stays_whi
 ):
     from app.experiments.stage08_adapter import EXP3
 
-    from tests.stage08_helpers import load_query
     from tests.unit.test_stage08_adapter import _adapter, _history_query, _package, _plan
 
     runtime_input, _ = _package(tmp_path, runtime, mapping)
     adapter = _adapter(db_engine, runtime, mapping, tmp_path)
     _add_stale_old_occurrences(db_session, runtime)
-    query = {"id": "q001", "query": str(load_query("q001")["query"])}
+    # R7 quality gate removed generic standalone concepts from q001's wording
+    # (程序设计/排序/算法); use a query naming surviving concepts so this test
+    # still exercises the current-only trace axes filter.
+    query = {"id": "q001", "query": "数据库中的索引有什么作用？"}
     plan = _plan(group="cross_semester_trace", adapter=adapter, runtime_input=runtime_input)
     # Group-specific experiment id for exp3 trace.
     plan["experiment_id"] = EXP3

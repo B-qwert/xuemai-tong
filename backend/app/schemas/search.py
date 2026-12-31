@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import Field, ValidationInfo, field_validator
 
 from app.core.constants import DocType
+from app.schemas.chat import PdfLocationPrecision
 from app.schemas.common import ApiModel
 
 
@@ -98,6 +99,9 @@ class SearchResultItem(ApiModel):
     document: dict[str, str] | None = None
     version: dict[str, str | int] | None = None
     page: int | None = None
+    page_end: int | None = None
+    location_precision: PdfLocationPrecision = "not_applicable"
+    location_reason: str | None = None
     section: str | None = None
     doc_type: DocType
 

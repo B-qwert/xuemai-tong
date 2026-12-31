@@ -19,8 +19,11 @@ import {
   parsePageInput,
   previousPage,
   resolvePreviewUrl,
+  normalizePdfText,
+  findAllExactMatches,
   type PdfErrorKind,
 } from '@/utils/pdf';
+import type { PdfHighlightSegment } from '@/types/chat';
 
 import styles from './PdfViewer.module.css';
 
@@ -30,6 +33,86 @@ interface PdfViewerProps {
   fileUrl: string;
   initialPage?: number | null;
   fileLabel?: string;
+  highlightSegments?: PdfHighlightSegment[];
+  locationPrecision?: string;
+  locationReason?: string | null;
+  highlightComplete?: boolean;
+}
+
+interface HighlightState {
+  kind: 'matched' | 'partial' | 'not_found' | 'unavailable' | 'unsupported' | 'idle';
+  message: string;
+}
+
+interface NormalizedCharPosition {
+  node: Text;
+  start: number;
+  end: number;
+}
+
+function buildNormalizedLayerText(textDivs: HTMLElement[]): {
+  text: string;
+  positions: NormalizedCharPosition[];
+} {
+  let text = '';
+  const positions: NormalizedCharPosition[] = [];
+  for (const div of textDivs) {
+    const walker = document.createTreeWalker(div, NodeFilter.SHOW_TEXT);
+    let current = walker.nextNode();
+    while (current) {
+      const node = current as Text;
+      const value = node.nodeValue ?? '';
+      let offset = 0;
+      while (offset < value.length) {
+        const codePoint = value.codePointAt(offset);
+        if (codePoint === undefined) break;
+        const width = codePoint > 0xffff ? 2 : 1;
+        const normalized = normalizePdfText(value.slice(offset, offset + width));
+        for (const char of Array.from(normalized)) {
+          text += char;
+          positions.push({ node, start: offset, end: offset + width });
+        }
+        offset += width;
+      }
+      current = walker.nextNode();
+    }
+  }
+  return { text, positions };
+}
+
+function addHighlightBoxes(
+  textDivs: HTMLElement[],
+  segmentText: string,
+  highlightLayer: HTMLDivElement,
+): number {
+  const { text, positions } = buildNormalizedLayerText(textDivs);
+  const starts = findAllExactMatches(text, segmentText);
+  if (starts.length === 0) return 0;
+  const layerRect = highlightLayer.getBoundingClientRect();
+  const normalizedLength = normalizePdfText(segmentText).length;
+  let boxes = 0;
+  for (const start of starts) {
+    const endIndex = start + normalizedLength - 1;
+    const first = positions[start];
+    const last = positions[endIndex];
+    if (!first || !last) continue;
+    const range = document.createRange();
+    range.setStart(first.node, first.start);
+    range.setEnd(last.node, last.end);
+    for (const rect of Array.from(range.getClientRects())) {
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      const box = document.createElement('div');
+      box.className = styles.highlightBox ?? '';
+      box.dataset.pdfHighlight = 'true';
+      box.style.left = `${rect.left - layerRect.left}px`;
+      box.style.top = `${rect.top - layerRect.top}px`;
+      box.style.width = `${rect.width}px`;
+      box.style.height = `${rect.height}px`;
+      highlightLayer.appendChild(box);
+      boxes += 1;
+    }
+  }
+  return boxes;
 }
 
 const ZOOM_OPTIONS = [75, 100, 125, 150, 200];
@@ -38,6 +121,10 @@ export function PdfViewer({
   fileUrl,
   initialPage = 1,
   fileLabel,
+  highlightSegments = [],
+  locationPrecision = 'not_applicable',
+  locationReason = null,
+  highlightComplete = false,
 }: PdfViewerProps): React.ReactElement {
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [totalPages, setTotalPages] = useState(0);
@@ -50,7 +137,14 @@ export function PdfViewer({
   const [renderError, setRenderError] = useState<string | null>(null);
   const [rendering, setRendering] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [highlightState, setHighlightState] = useState<HighlightState>({
+    kind: 'idle',
+    message: '',
+  });
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const textLayerRef = useRef<HTMLDivElement>(null);
+  const highlightLayerRef = useRef<HTMLDivElement>(null);
+  const textLayerInstanceRef = useRef<InstanceType<typeof pdfjsLib.TextLayer> | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const renderTaskRef = useRef<RenderTask | null>(null);
   const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
@@ -77,6 +171,7 @@ export function PdfViewer({
     setPdfDoc(null);
     setTotalPages(0);
     setPageNotice(null);
+    setHighlightState({ kind: 'idle', message: '' });
     const absoluteUrl = resolvePreviewUrl(fileUrl);
     const loadingTask = pdfjsLib.getDocument({ url: absoluteUrl });
     loadingTask.promise.then(
@@ -119,6 +214,7 @@ export function PdfViewer({
     if (!pdfDoc || totalPages === 0) return;
     let cancelled = false;
     let task: RenderTask | null = null;
+    let textLayerInstance: InstanceType<typeof pdfjsLib.TextLayer> | null = null;
     const render = async (): Promise<void> => {
       setRendering(true);
       setRenderError(null);
@@ -150,6 +246,103 @@ export function PdfViewer({
         });
         renderTaskRef.current = task;
         await task.promise;
+        const textLayerDiv = textLayerRef.current;
+        const highlightLayer = highlightLayerRef.current;
+        if (textLayerDiv && highlightLayer && !cancelled) {
+          textLayerInstanceRef.current?.cancel();
+          textLayerDiv.replaceChildren();
+          highlightLayer.replaceChildren();
+          const pageSegments = highlightSegments.filter(
+            (segment) => segment.page_no === pageNumber,
+          );
+          const segmentPages = Array.from(
+            new Set(highlightSegments.map((segment) => segment.page_no)),
+          ).sort((left, right) => left - right);
+          let textContent = null;
+          try {
+            textContent = await page.getTextContent();
+          } catch {
+            if (!cancelled) {
+              setHighlightState({
+                kind: 'unsupported',
+                message: '该页文本层读取失败，已保留真实页码定位，无法执行精确高亮。',
+              });
+            }
+          }
+          if (cancelled) return;
+          const hasText =
+            textContent !== null &&
+            textContent.items.some(
+              (item) => 'str' in item && Boolean((item as { str?: string }).str?.trim()),
+            );
+          if (textContent !== null && !hasText) {
+            setHighlightState({
+              kind: 'unsupported',
+              message: '该页没有可用的 PDF 文本层，保留页级定位，无法执行精确高亮。',
+            });
+          } else if (textContent !== null) {
+            textLayerDiv.style.setProperty('--scale-factor', String(viewport.scale));
+            const layer = new pdfjsLib.TextLayer({
+              textContentSource: textContent,
+              container: textLayerDiv,
+              viewport,
+            });
+            textLayerInstance = layer;
+            textLayerInstanceRef.current = layer;
+            await layer.render();
+            if (cancelled) return;
+            if (pageSegments.length === 0) {
+              if (segmentPages.length > 0) {
+                setHighlightState({
+                  kind: 'partial',
+                  message:
+                    segmentPages.length > 1
+                      ? `引用原文跨页，当前第 ${pageNumber} 页没有可匹配片段；已记录片段位于第 ${segmentPages.join('、')} 页，请翻页核对。`
+                      : `当前查看第 ${pageNumber} 页；引用原文的精确定位片段位于第 ${segmentPages[0] ?? pageNumber} 页，请返回该页查看高亮与摘录。`,
+                });
+              } else {
+                const degradedReason =
+                  locationReason ??
+                  (locationPrecision === 'not_applicable'
+                    ? '后端未提供可匹配的原文片段'
+                    : locationPrecision);
+                setHighlightState({
+                  kind: 'unavailable',
+                  message: `后端未能提供可可靠精确匹配的原文片段（${degradedReason}）；已保留真实页码定位与引用摘录，未绘制猜测高亮。`,
+                });
+              }
+            } else {
+              let boxes = 0;
+              for (const segment of pageSegments) {
+                boxes += addHighlightBoxes(layer.textDivs, segment.text, highlightLayer);
+              }
+              if (boxes > 0) {
+                const prefixOnly = !highlightComplete;
+                const crossPage = segmentPages.length > 1;
+                setHighlightState({
+                  kind: 'matched',
+                  message:
+                    (prefixOnly
+                      ? '已在当前页精确匹配并高亮引用原文前缀片段（未匹配全文，故不宣称完整高亮）。'
+                      : '已在当前页精确匹配并高亮引用原文（依据 PDF.js 真实文本行几何计算，不是固定色块）。') +
+                    (crossPage
+                      ? `该引用跨页，当前仅在页内显示匹配片段；可翻到第 ${segmentPages.join('、')} 页查看。`
+                      : ''),
+                });
+                requestAnimationFrame(() => {
+                  highlightLayer
+                    .querySelector<HTMLElement>('[data-pdf-highlight="true"]')
+                    ?.scrollIntoView({ block: 'center', inline: 'nearest' });
+                });
+              } else {
+                setHighlightState({
+                  kind: 'not_found',
+                  message: `在 PDF 第 ${pageNumber} 页文本层中未找到与引用片段完全一致的文本；已保留真实页码定位与摘录，未绘制模糊高亮。`,
+                });
+              }
+            }
+          }
+        }
         if (!cancelled && mountedRef.current) {
           setRendering(false);
           renderTaskRef.current = null;
@@ -170,8 +363,21 @@ export function PdfViewer({
     return () => {
       cancelled = true;
       task?.cancel();
+      textLayerInstance?.cancel();
+      if (textLayerInstanceRef.current === textLayerInstance) {
+        textLayerInstanceRef.current = null;
+      }
     };
-  }, [pdfDoc, pageNumber, zoom, totalPages]);
+  }, [
+    pdfDoc,
+    pageNumber,
+    zoom,
+    totalPages,
+    highlightSegments,
+    highlightComplete,
+    locationPrecision,
+    locationReason,
+  ]);
 
   const goToPage = (target: number, preserveNotice = false): void => {
     if (totalPages === 0) return;
@@ -322,22 +528,35 @@ export function PdfViewer({
           description={renderError}
         />
       )}
+      {highlightState.kind !== 'idle' && (
+        <Alert
+          className={styles.notice}
+          type={highlightState.kind === 'matched' ? 'success' : 'warning'}
+          showIcon
+          message="PDF 原文匹配"
+          description={highlightState.message}
+        />
+      )}
       <div className={styles.scrollArea} ref={scrollRef}>
         <div className={styles.canvasWrap}>
-          <canvas
-            ref={canvasRef}
-            className={styles.canvas}
-            aria-label={`PDF 第 ${pageNumber} 页，共 ${totalPages} 页${rendering ? '，正在渲染' : ''}`}
-          />
-          {rendering && (
-            <div className={styles.renderingBadge} role="status">
-              正在渲染第 {pageNumber} 页…
-            </div>
-          )}
+          <div className={styles.pageStage}>
+            <canvas
+              ref={canvasRef}
+              className={styles.canvas}
+              aria-label={`PDF 第 ${pageNumber} 页，共 ${totalPages} 页${rendering ? '，正在渲染' : ''}`}
+            />
+            <div ref={textLayerRef} className={styles.textLayer} aria-hidden="true" />
+            <div ref={highlightLayerRef} className={styles.highlightLayer} aria-hidden="true" />
+            {rendering && (
+              <div className={styles.renderingBadge} role="status">
+                正在渲染第 {pageNumber} 页…
+              </div>
+            )}
+          </div>
         </div>
       </div>
       <p className={styles.footnote}>
-        当前按后端返回的真实页码进行页级定位；未伪造文本坐标或精确高亮。
+        优先按 PDF.js 真实文本层精确匹配 quote 并高亮；无法可靠匹配时保留真实页码、引用摘录与明确降级提示，不绘制固定位置或模糊猜测色块。
       </p>
     </div>
   );

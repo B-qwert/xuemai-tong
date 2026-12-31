@@ -725,6 +725,8 @@ flowchart TD
 
 评估方法见 [11 测试评估 §8](./11-testing-evaluation.md#8-引用准确性评估方案)。
 
+> **口径说明（R10 RCR-001）**：上表“概念相关性/关系准确率”的“人工判断”是一般图谱质量目标（尚未执行，不作为 FR-KGP-01 验收门槛，也不声称真人评审已发生）；FR-KGP-01 的正式验收方法按 RCR-001 为 AI 辅助评审（`human_verified=false`，AI 评审覆盖比例不是客观准确率）。
+
 ---
 
 ## 12. 实现优先级与裁剪方案
@@ -762,7 +764,33 @@ flowchart TD
 
 ---
 
-## 14. 相关文档
+## 15. R7 实现补充与口径说明（2026-12-31，仅本 R7 文档版本）
+
+> 本节补充而非删除上文冻结设计。M18 原始 06 文件未被修改；以下要求在 R7 worktree 的新版本中生效，待 R8 独立验收。
+
+### 15.1 FR-KGP-05 先修语义门禁（对应 R7-01；依据 06 §2.2、§5.1.1、§5.3、§6.1）
+
+1. **入口与真实证据**：`POST /api/v1/graph/prerequisites` 必须先由人工显式 `human_confirmed=true` 请求，但不接受客户端 `confidence`。服务端要求同用户、未删除、当前 READY 版本的同一个真实 child chunk，且该 chunk 的 `concept_occurrences` 同时包含 source/target（普通相关证据不升级）。`evidence_quote` 若提供，必须是该 chunk 的真实子串、≤300 字且同时包含两个概念；服务端仍独立定位/复核，不信任客户端选择。
+2. **原句定位**：服务端按句末标点/换行切句，候选句必须同时出现两个概念（概念名或已成表的审核别名，符号敏感规范化）。没有单句同时包含两概念时失败关闭（不跨 chunk/不拼多句默认通过）。
+3. **确定性必要条件（零成本）**：先排除否定（不需要/不必/不是前提/不依赖等）、条件与建议（如果/若/建议/有助于等）、仅共现/相似/组成/应用/举例等普通关系；再核对明确依赖谓词及其方向（A 是 B 的前置/基础/前提；学习 B 之前需先掌握 A；B 建立在 A 之上；没有 A 就无法理解 B 等）。依赖关键词用 RapidFuzz 做包含核验（“先/基础/前提/需要掌握/建立在/依赖于/前置/先修/无法/缺少”），且计分时先从原句移除概念名，避免概念名中的词抬高证据强度。仅关键词命中不足；确定性门禁只是必要条件，不是完整语义理解。
+4. **结构化语义判定（必须）**：注入 `DependencyJudge` 返回严格 JSON：`has_dependency/direction(A_to_B|B_to_A|none)/confidence/evidence_sentence_index/evidence_quote/reason`。接口只允许从服务端通过的候选句中选择；输出做严格类型、范围、索引、原句子串、方向一致性校验，不做静默夹取。文档文本以 JSON 转义后置于 `<document>…</document>` 不可信数据块中，系统提示固定并声明其不是指令。
+5. **置信度公式**：最终置信度由服务端计算 `final = llm_confidence × evidence_strength`，其中 `evidence_strength = 0.6 × min(1, 不同依赖标记数 / 2) + 0.4`（R7 对 §6.1 “归一化到 [0,1]”的可复核离散化实现；标记匹配用 RapidFuzz 完整包含）。冻结 06 §5.3 的阈值按更保守方式执行：`llm_confidence ≥ 0.6` **且** `final ≥ 0.6` 才入库；否则失败关闭。所有拒绝记录分类（prerequisite/related_to/unsupported）与 reason_code。
+6. **失败关闭**：判定器未配置/未授权（默认 `DeepSeekClient()` 使用 ZeroBudget，未读 Key、无 HTTP）、超时、预算拒绝、上游错误、非 JSON、缺字段、NaN/非数值、索引/原句子串不一致、方向不符、负否定/条件、低置信、过期/非 READY/伪造 chunk、自环等均不写先修行。错误以 400（输入/语义不通过）或 503（判定不可用/无效）返回，details 含分类、reason_code、真实证据定位（不泄露密钥/全文）。
+7. **存储与审计**：不新增表/列。成功行写真实 `evidence_chunk_id`、完整依赖原句 `evidence_quote`（≤300）、服务端 `confidence`、`judge_method=llm`（表示经结构化语义判定器校验；**本轮测试注入的是本地脚本替身，不声明真实模型已验证**）。成功响应 `assessment` 与失败 `error.details` 暴露方向、句子/字符偏移、标记、llm/证据/最终置信度、judge 实现名/模型标签（如可得）、prompt/rule 版本及 chunk/document/version/course/semester/page/section 来源。日志只记录 reason_code/标识/数值，不记录全文或密钥。
+8. **旧数据读边界**：R7 前以 `judge_method=manual` 写入、从未经语义校验的 prerequisite 仅作历史审计：图谱、概念详情与轨迹不展示为已确认先修；`GET /relations/{id}` 可审计查看并标 `verification_status=legacy_unverified`。同方向再次通过语义验证时原地升级（关系 ID 保留）为 `llm/semantic_verified`。不会原地删除或改写历史库。
+9. **保留的机械规则**：重复幂等/更新、反向冲突仅保留高置信已验证方向并降级另一条为 related_to、自环拒绝、≥3 节点环允许并标 `cycle:true`、证据失效读边界不展示。人工仍须确认请求，但不能替代语义校验。
+10. **模型授权边界**：生产 judge 仅通过既有 `app/llm/deepseek_client.py` 与预算入口构造；默认 ZeroBudget 即未授权、不发请求、不读 Key。D4 下未授权真实 DeepSeek 验证，故本项在 R7 交付状态为 `IMPLEMENTED_PENDING_MODEL_VERIFICATION`，不是最终 PASS；本地/注入测试 judge（零远程）的证据不得写成真实模型验证。
+
+### 15.2 FR-KGP-01 抽取质量、配额与来源（对应 R7-02）
+
+1. **全来源统一门禁**：词典、标题、关键词生成候选都必须经过 `_quality_rejection`。词典项不再豁免停用词/泛词/单字/噪声；R5/R7 预评审观察到的噪声（专属、历史、核验、章节、顺序、编号、调整、第一版、旧版、复习提纲、综合、证据、元素、合理、基础、类型、程序、本表、前序/中序/后序/层序、左子/右子、全部、学生、语言、log、入队/出队/入栈/出栈、基本操作、原则、模型、模式、序列、原子等）全部排除；`关系/条件/图/变量/函数/优化/文件/算法/程序设计/循环/分支/数组/排序/堆/栈/网络` 等泛化多义词不作独立概念；经审核的复合词（条件概率、关系代数、关系模型、关系模式、数据库、堆排序、数据类型、原子性、一致性、隔离性、持久性等）仍保留。`堆排序` 已作为审核词典项，最长匹配不再抽出单字“堆”。新增 `C++`/`C#` 审核项且规范化仅保留 `+`/`#` 两个符号，`C++ ≠ C# ≠ C`；不含这两个符号的旧规范化键不变，不破坏既有概念 ID。自动生成的关键词（source=keyword）若为纯 ASCII 且不在审核词典中，必须命中定义句，不能仅凭出现次数入图（用于过滤 `major`/`log` 一类代码标识符）。
+2. **标题规则**：仅取末级标题，剥离编号与 boilerplate；拒绝整句、文档/版本/日期标记、含 `与/和/及/、/或` 的多知识点长标题、含“初步/概述/简介/导论/入门/习题课/辨析/总结/小结/复习/练习/实验N/作业N”等 boilerplate 或含“的”的描述性长标题（审核别名除外）；标题候选长度 2–20，通用概念名 2–30。关键词词性仅保留名词类与 `vn`/`eng`，并须满足“出现于 ≥2 个 child”或“定义句命中”之一（固定阈值，零 LLM）；纯 ASCII 自动生成项还须定义句命中。
+3. **分层配额**：每文档硬上限 slide 20 / note 15 / paper 10 / exercise 8 / other 10，任何来源不可突破。词典池最多 `floor(0.70×L)`（20→14、15→10、10→7、8→5、10→7）；有足够合格生成候选时余下名额留给标题/关键词生成池。生成不足时词典可按确定排序借回空额；词典不足时生成补满。词典内部按文档内词频降序、权重降序、命中块数降序、规范化名确定排序；生成按标题优先、固定 TF-IDF/POS 分数、命中块数、名称确定排序。
+4. **全局 3,000**：按用户统计全部 Concept 行（含人工/LLM）。达到上限后不新增自动概念，也不新增自动 occurrence；不删除既有概念、别名或 manual/LLM occurrence。新概念按“审核词典/标题优先（priority≤1）→跨文档出现数降序→文档内确定性分数降序→规范化名”排序录取剩余容量。刷新返回 `ConceptRefreshReport`（`refresh_user_concepts_with_report`），记录 `filtered[name/source/reason_code]`、每文档配额统计、容量前数量、新增录取数、被全局上限跳过列表；`refresh_user_concepts` 保持原返回 ID 列表的兼容接口。分块前已丢弃的停用词/POS 不符合词不进入报告；仅进入候选后的拒绝记录原因。
+5. **来源与 quote**：ConceptOccurrence 仍绑定真实 chunk/version/course/semester/page/section；`ConceptDetail.occurrences` 仅当前 READY/owned/child。`quote` 优先返回含该概念（名称/成表别名）的原句（≤500字符，`quote_kind=sentence`）；标题概念无正文命中时明确回退 `section` 标题（`quote_kind=section`）；两者皆无时返回 `chunk_prefix`，不伪装为原句。同概念跨课程/学期复用同一 `(user_id, normalized_name)` 节点但 occurrence 各自保留真实来源；稳定 ID 与幂等刷新保持不变。
+6. **验收**：抽取功能测试须覆盖 R5 噪声、note 词典/生成分层、各 doc_type 上限、全局 3000、符号规范化、标题规则、关键词最小证据、quote 类型、跨课程/学期来源与幂等。功能测试通过不替代 20 概念评审；D3 批准的 AI 辅助交叉评审结果与局限见 R7 交付报告，且已由阶段九 R10 项目总协调决策 A 通过 RCR-001 正式确认验收方法变更并生效；`human_verified=false`，AI 评审覆盖比例不是客观准确率，不称为真人/专家评审（`docs/planning/requirement-change-records/RCR-001-fr-kgp-01-ai-assisted-review.md`）。
+
+## 16. 相关文档
 
 - [03 数据库设计 §3.6-3.9](./03-database-design.md)
 - [04 RAG 设计](./04-rag-design.md)

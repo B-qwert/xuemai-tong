@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.chat import (
     ConceptDetail,
@@ -15,6 +15,36 @@ from app.schemas.chat import (
     ConceptRelationEvidence,
     RelationDetail,
 )
+
+
+class PrerequisiteCreate(BaseModel):
+    """Explicit human-confirmed prerequisite registration request (R7).
+
+    Clients no longer submit a confidence: the server computes
+    ``llm_confidence × evidence_strength`` after sentence and judge gates.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_concept_id: str = Field(min_length=1, max_length=200)
+    target_concept_id: str = Field(min_length=1, max_length=200)
+    evidence_chunk_id: str = Field(min_length=1, max_length=200)
+    evidence_quote: str | None = Field(default=None, max_length=300)
+    human_confirmed: Literal[True]
+
+
+class PrerequisiteMutationResponse(BaseModel):
+    outcome: Literal[
+        "created",
+        "updated",
+        "unchanged",
+        "reverse_conflict_kept_existing",
+        "reverse_conflict_replaced_existing",
+    ]
+    relation: RelationDetail
+    related_relation_id: str | None = None
+    message: str
+    assessment: dict[str, Any] | None = None
 
 
 class ConceptTimelineItem(BaseModel):
@@ -72,6 +102,8 @@ __all__ = [
     "ConceptTimeline",
     "ConceptTimelineItem",
     "KnowledgeAxes",
+    "PrerequisiteCreate",
+    "PrerequisiteMutationResponse",
     "RelationDetail",
     "ToolError",
     "TraceToolResult",

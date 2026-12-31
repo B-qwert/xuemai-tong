@@ -350,9 +350,13 @@ export function CitationDrawer({ citation, onClose }: CitationDrawerProps): Reac
                     initialPage={detail.page_no ?? 1}
                     fileLabel={`${detail.document?.title || '来源资料'} · v${detail.version?.version_no ?? '—'} · ${versionRoleLabel} · ${
                       detail.page_no != null
-                        ? `定位到后端返回的第 ${detail.page_no} 页`
+                        ? citationLocationLabel(detail)
                         : '后端未提供页码，从第 1 页开始，仅可手动翻阅'
                     }`}
+                    highlightSegments={detail.highlight_segments ?? []}
+                    highlightComplete={detail.highlight_complete ?? false}
+                    locationPrecision={detail.location_precision}
+                    locationReason={detail.location_reason}
                   />
                 </Suspense>
               </div>

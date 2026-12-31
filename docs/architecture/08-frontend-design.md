@@ -1319,3 +1319,8 @@ fetch('/api/v1/chat/stream', {
 - [09 工程结构](./09-project-structure.md)
 - [10 开发规范](./10-development-standards.md)
 - [Mock 数据](../contracts/mock/)
+
+## 18. R7 前端增量（2026-12-31）
+
+- 先修关系表单 `PrerequisiteForm` 不再提供/提交人工 `confidence`；新增必选的人工核对复选框（原文必须明确表达依赖），提交 `human_confirmed=true` 请求。提交后由服务端定位原句并执行确定性必要条件与结构化语义判定；前端只展示接口成功响应的 `assessment.sentence`、服务端 `final_confidence` 与失败消息，若判定器未授权/不可用则显示失败且不刷新关系。Mock/只读模式仍禁止写入。相关 Vitest 覆盖“未确认不可提交、请求字段为 human_confirmed、服务端 assessment 展示”。
+- 类型 `PrerequisiteCreate`/`PrerequisiteMutationResponse`/`RelationDetail` 同步 OpenAPI：不含客户端 confidence，包含可选 assessment 与 `verification_status`；`ConceptOccurrence.quote_kind` 可选。

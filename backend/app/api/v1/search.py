@@ -5,6 +5,12 @@ from __future__ import annotations
 from app.api.deps import CurrentUserDep, DbSession
 from app.core import constants as C
 from app.core.exceptions import AppError
+from app.rag.citation.pdf_location import (
+    locate_pdf_quote,
+    resolve_pdf_path,
+    select_pdf_quote,
+    snapshot_location,
+)
 from app.rag.retrieval.hybrid import RetrievalError, retrieve
 from app.schemas.search import (
     SearchFilterEcho,
@@ -62,10 +68,34 @@ def search_for_user(db, *, user_id: str, payload: SearchRequest) -> SearchRespon
             details=details,
             http_status=exc.http_status,
         ) from exc
-    return SearchResponse(
-        query=payload.query,
-        total=len(hits),
-        results=[
+    results: list[SearchResultItem] = []
+    for item in hits:
+        page = item.page
+        page_end = None
+        precision = "not_applicable"
+        reason = None
+        if item.file_ext == "pdf":
+            source_path = resolve_pdf_path(
+                db,
+                user_id=user_id,
+                document_id=item.document_id,
+                version_id=item.version_id,
+            )
+            target_quote = select_pdf_quote(item.content, query=payload.query)
+            if source_path is not None:
+                loc = locate_pdf_quote(
+                    source_path,
+                    target_quote,
+                    scope_page_start=item.page,
+                    scope_page_end=item.page_end,
+                )
+            else:
+                loc = snapshot_location(item.page, reason="source_unavailable")
+            page = loc.page_no if loc.page_no is not None else item.page
+            page_end = loc.page_end
+            precision = loc.precision
+            reason = loc.reason
+        results.append(
             SearchResultItem(
                 chunk_id=item.chunk_id,
                 parent_id=item.parent_id,
@@ -82,12 +112,18 @@ def search_for_user(db, *, user_id: str, payload: SearchRequest) -> SearchRespon
                 course={"id": item.course_id, "name": item.course_name},
                 document={"id": item.document_id, "title": item.document_title},
                 version={"id": item.version_id, "version_no": item.version_no},
-                page=item.page,
+                page=page,
+                page_end=page_end,
+                location_precision=precision,  # type: ignore[arg-type]
+                location_reason=reason,
                 section=item.section,
                 doc_type=item.doc_type,  # type: ignore[arg-type]
             )
-            for item in hits
-        ],
+        )
+    return SearchResponse(
+        query=payload.query,
+        total=len(hits),
+        results=results,
         filters_applied=SearchFilterEcho(
             semester_ids=payload.semester_ids,
             course_ids=payload.course_ids,

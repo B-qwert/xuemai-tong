@@ -1,0 +1,10 @@
+## 2026-12-31 阶段九 R7 协调修复开发记录（R7-01/02/03/04 + D1–D4）
+
+- 使用工具：DeepSeek Harness（模型标签 `deepseek-v4.1-flash`）；本地 Ollama（`qwen3-embedding:0.6b`、`qwen3:1.7b`、`deepseek-r1:1.5b`）仅用于本地 embedding 与 D3 概念评审；Python 3.12、pytest、Ruff、Node/npm、Vitest、Playwright（msedge）、OpenAPI validator。
+- 任务：按阶段九 R6 冻结矩阵与队长 D1–D4 决策，在独立 R7 分支/worktree 落实 FR-KGP-05 先修语义门禁、FR-KGP-01 抽取质量/配额/全局上限/quote、D-03 显式历史多版本检索与需求口径修订、D1 compare_versions P1/DEFERRED 文档裁决、D3 AI 辅助独立评审、D4 零付费/无真实模型边界；生成 R7 交付物；不提交/推送/合并/新建 Binding/正式实验。
+- 输入上下文：R6 README/协调报告/02–09 报告、R5 总报告与 6 专项、R4 报告与 42 文件基线、冻结 01/04/05/06/07/11、验收/追踪/任务清单；M18/R2/R4 Git 身份与历史清单；公开合成样例（只读）。未读取真实 API Key，未调用 DeepSeek。
+- 输出（源工作树）：新增 `backend/app/knowledge_graph/normalization.py`、`dependency_semantics.py`；修改 `knowledge_graph/service.py`、`api/v1/graph.py`、`schemas/knowledge.py`、`schemas/chat.py`、`main.py`、`rag/retrieval/dedup.py`、`hybrid.py`；前端 `PrerequisiteForm.tsx`、`types/graph.ts`；文档 00/01/04/06/07/08/11、OpenAPI、acceptance/mapping/task-backlog；新增测试 4 文件 + helper，迁移 R4/R2/stage07/D22 旧断言。R7 交付目录新增脚本、夹具、证据、日志、截图、报告、final-status/README/SHA256 清单。
+- 人工修改：无真人开发修改；AI 按冻结规范实现并用本地测试 judge 验证，不以人工/AI 评审替代独立验收。D3 AI 评审已在 R7 交付报告 06 中标注 `AI_REVIEW != HUMAN_REVIEW`、`human_verified=false`。
+- 验证方式（本轮实际）：后端全量 pytest 1956 tests / 1924 passed / 32 skipped / 0 failed（183.6s，JUnit 见 R7 logs）；R7 新增 51 tests；契约 pytest 48/48、OpenAPI 7/7、Mock 17/17；Ruff check/format 通过（217 files formatted）；前端 ESLint/TypeScript 通过、Vitest 247/247、build 成功；真实隔离 API 24/24（本地注入测试 judge，非 LLM/非 DeepSeek）；真实 Edge 1/1（含失败提交与成功创建）；零付费 R7 Plan-A 16 查询×2 模式，history_both Recall@2/填充由 R4 after 0.5 恢复为 1.0、Hybrid Hit@1 回到 0.25；D3 AI 评审 42 次本地调用、A/B 18/20 一致、2 分歧仲裁、最终 20/20 相关（局限见报告）。详见 R7 `reports/09-test-report.md`、`10-api-validation-report.md`、`06-fr-kgp-01-ai-review-report.md`。
+- 遗留问题：FR-KGP-05 = `IMPLEMENTED_PENDING_MODEL_VERIFICATION`（真实 DeepSeek 另批，D4 未授权）；原 FR-KGP-01 人工字面门槛未由真人执行（D3 方法变更，human_verified=false）；R6 R7-04 qrels 治理未获本轮范围；公开样例 10 文件去重后为 8 文档已披露；完整审计字段未新增表/迁移，随响应与日志摘要返回；R8 独立验收待开展。未 commit/push/merge/tag/release/PR，未进入阶段十。
+

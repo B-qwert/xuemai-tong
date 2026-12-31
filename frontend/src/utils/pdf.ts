@@ -68,3 +68,28 @@ export function resolvePreviewUrl(fileUrl: string, origin?: string): string {
     origin ?? (typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1');
   return new URL(fileUrl, base).toString();
 }
+
+const IGNORED_PDF_CHARS = new Set(['\u00ad', '\u200b', '\u200c', '\u200d', '\ufeff']);
+
+/** Mirrors backend normalize_pdf_text: NFKC + remove whitespace/zero-width. */
+export function normalizePdfText(value: string): string {
+  return Array.from((value ?? '').normalize('NFKC'))
+    .filter((char) => !/\s/u.test(char) && !IGNORED_PDF_CHARS.has(char))
+    .join('');
+}
+
+/** All exact normalized occurrences (overlaps included); no fuzzy fallback. */
+export function findAllExactMatches(pageText: string, quote: string): number[] {
+  const normalizedPage = normalizePdfText(pageText);
+  const normalizedQuote = normalizePdfText(quote);
+  if (!normalizedQuote) return [];
+  const starts: number[] = [];
+  let cursor = 0;
+  while (cursor <= normalizedPage.length - normalizedQuote.length) {
+    const found = normalizedPage.indexOf(normalizedQuote, cursor);
+    if (found < 0) break;
+    starts.push(found);
+    cursor = found + 1;
+  }
+  return starts;
+}

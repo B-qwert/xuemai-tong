@@ -141,9 +141,21 @@ export function canAccessCitationFile(
 export function citationLocationLabel(detail: CitationDetail): string {
   const ext = detail.version?.file_ext?.toLowerCase() ?? '';
   if (ext === 'pdf') {
-    return detail.page_no != null
-      ? `PDF 第 ${detail.page_no} 页`
-      : 'PDF 未提供可靠页码，仅展示原文摘录';
+    if (detail.page_no == null) return 'PDF 未提供可靠页码，仅展示原文摘录';
+    const pageRange =
+      detail.page_end != null && detail.page_end !== detail.page_no
+        ? `第 ${detail.page_no}–${detail.page_end} 页`
+        : `第 ${detail.page_no} 页`;
+    if (
+      detail.location_precision === 'ambiguous' ||
+      detail.location_precision === 'chunk_start_fallback'
+    ) {
+      return `PDF 证据范围${pageRange}（未能确定精确目标页）`;
+    }
+    if (detail.location_precision === 'snapshot_only') {
+      return `PDF 引用快照${pageRange}（原文件不可用）`;
+    }
+    return `PDF ${pageRange}`;
   }
   if (ext) {
     return detail.section_path

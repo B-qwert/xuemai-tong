@@ -104,13 +104,41 @@ def _file_url(citation: Citation, *, valid: bool, available: bool) -> str | None
 def _summary(session: Session, *, user_id: str, c: Citation) -> CitationSummary:
     locate_source_for_snapshot(c)
     available = bool(c.is_valid and _file_availability(session, user_id=user_id, c=c))
+    loc = (
+        locate_source(session, user_id=user_id, citation_id=c.id)
+        if c.chunk_id and c.version_id and c.document_id
+        else None
+    )
+    is_pdf = bool(c.page_no is not None or (loc is not None and loc.page_no is not None))
+    if loc is not None and loc.is_valid:
+        page_no = loc.page_no
+        page_end = loc.page_end
+        precision = loc.location_precision
+        reason = loc.location_reason
+        complete = loc.highlight_complete
+    elif is_pdf:
+        page_no = c.page_no
+        page_end = None
+        precision = "snapshot_only"
+        reason = "citation_source_unavailable"
+        complete = False
+    else:
+        page_no = None
+        page_end = None
+        precision = "not_applicable"
+        reason = None
+        complete = False
     return CitationSummary(
         citation_index=c.citation_index,
         citation_id=c.id,
         document_title=c.document_title,
         semester_name=c.semester_name,
         course_name=c.course_name,
-        page_no=c.page_no,
+        page_no=page_no,
+        page_end=page_end,
+        location_precision=precision,  # type: ignore[arg-type]
+        location_reason=reason,
+        highlight_complete=complete,
         section_path=c.section_path,
         quote=c.quote,
         relevance=c.relevance if c.relevance in {"high", "medium", "low"} else None,
@@ -214,12 +242,37 @@ def citation_detail(
     # Stored is_valid is updated on document deletion. On read also require
     # currently available source so stale legacy snapshots aren't labeled live.
     is_valid = False
+    loc = None
     if citation.chunk_id and citation.version_id and citation.document_id:
         loc = locate_source(session, user_id=user_id, citation_id=citation.id)
         is_valid = bool(citation.is_valid and loc is not None and loc.is_valid)
     available = bool(
         include_file_check and is_valid and _file_availability(session, user_id=user_id, c=citation)
     )
+    is_pdf = bool(version is not None and version.get("file_ext") == "pdf")
+    if loc is not None and loc.is_valid:
+        page_no = loc.page_no
+        page_end = loc.page_end
+        precision = loc.location_precision
+        reason = loc.location_reason
+        complete = loc.highlight_complete
+        segments = [
+            {"page_no": segment.page_no, "text": segment.text} for segment in loc.highlight_segments
+        ]
+    elif is_pdf:
+        page_no = citation.page_no
+        page_end = None
+        precision = "snapshot_only"
+        reason = "citation_source_unavailable"
+        complete = False
+        segments = []
+    else:
+        page_no = None
+        page_end = None
+        precision = "not_applicable"
+        reason = None
+        complete = False
+        segments = []
     return CitationDetail(
         id=citation.id,
         message_id=citation.message_id,
@@ -233,7 +286,12 @@ def citation_detail(
         version=version if version is not None else None,
         semester=semester,
         course=course,
-        page_no=citation.page_no,
+        page_no=page_no,
+        page_end=page_end,
+        location_precision=precision,  # type: ignore[arg-type]
+        location_reason=reason,
+        highlight_complete=complete,
+        highlight_segments=segments,
         section_path=citation.section_path,
         quote=citation.quote,
         char_offset_start=citation.char_offset_start,
@@ -896,11 +954,16 @@ def _execute(
         if evidence is None:
             source_stale = True
             continue
+        citation_evidence = {
+            **evidence,
+            "_r2_question": payload.question,
+            "_r2_answer": outcome["answer"],
+        }
         citation = create_citation_at_index(
             session,
             user_id=user_id,
             message=assistant,
-            evidence=evidence,
+            evidence=citation_evidence,
             index=index,
         )
         if citation is None:

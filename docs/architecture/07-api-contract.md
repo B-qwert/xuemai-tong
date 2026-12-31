@@ -189,6 +189,7 @@
 | 39 | 图谱 | GET | `/api/v1/graph/concepts/{concept_id}` | 概念详情 | — |
 | 40 | 图谱 | GET | `/api/v1/graph/concepts/{concept_id}/timeline` | 概念时间线 | — |
 | 41 | 图谱 | GET | `/api/v1/graph/relations/{relation_id}` | 关系详情（含证据） | — |
+| 42 | 图谱 | POST | `/api/v1/graph/prerequisites` | 人工确认后经服务端原句/语义门禁登记先修关系（R7） | — |
 | 42 | 版本 | GET | `/api/v1/documents/{document_id}/diff` | 版本对比 | — |
 | 43 | 智能体 | GET | `/api/v1/agent/runs/{run_id}` | 执行轨迹 | — |
 
@@ -2303,6 +2304,47 @@ version 的完整标识（不再用 8 字符截断占位）；同一轮仅修前
   在已有 `provenance_mode_and_export_trust` 检查中额外核对 provenance/export 的
   `source_fingerprint_sha256` 一致，并按实际 tracked 文件内容重算 source fingerprint
   比对；篡改两处标记并同步重签 package manifest 仍会失败关闭。检查总数保持 13。
+
+## 10.12 阶段九 R4：跨版本去重指标与人工确认先修（2026-12-31）
+
+- `POST /api/v1/graph/prerequisites`：请求体
+  `{source_concept_id, target_concept_id, evidence_chunk_id, confidence}`。
+  `source` 是先修、`target` 是后继；`confidence` 必须在 [0.6, 1.0]。
+  证据必须是同用户、当前 READY 版本的 child chunk，且 `concept_occurrences`
+  同时包含两个概念。普通 `related_to` 不会被该接口或刷新自动升级为先修。
+  重复同方向登记按判定方式/置信度保留更高者；反向冲突保留高置信方向，另一条
+  降级为 `related_to`。响应 `outcome` 为 `created`/`updated`/`unchanged`/
+  `reverse_conflict_kept_existing`/`reverse_conflict_replaced_existing`，
+  返回 `relation`、`related_relation_id` 与 `message`。
+- `ConceptDetail.occurrences` 返回当前 READY 版本中该概念的真实 child 证据定位
+  （`chunk_id/page/section/quote`），供前端人工选择先修证据；它不是历史图谱。
+- `GraphEdgeData.cycle` 仅可能出现在先修边：当前返回图中沿先修方向可从 target
+  回到 source 时为 true，前端提示人工复核；关系仍按真实证据展示。
+- 检索内部信息新增 `cross_version_dedup_degraded` 与
+  `near_duplicate_policy.current_authority_diagnostics`，仅用于审计：current
+  指针缺失、非 READY、非候选或歧义时不做跨版本去重，保留分版本去重结果。
+  对客户端既有 Search 字段语义不变。
+
+## 10.13 阶段九 R7：先修语义门禁、概念 quote 与显式历史检索（2026-12-31）
+
+- `POST /api/v1/graph/prerequisites`（R7 契约变更，OpenAPI 同步）：请求体为
+  `{source_concept_id, target_concept_id, evidence_chunk_id, human_confirmed: true, evidence_quote?}`；
+  **不接受客户端 `confidence`**（未知字段返回 400）。`source` 是先修、`target` 是后继。
+  服务端要求同用户、未删除、当前 READY 版本的真实 child chunk 的 occurrence 同时包含两概念；
+  在 chunk 内按句定位同时含两概念的原句，执行否定/条件/建议/普通相关/方向等确定性必要条件，
+  再调用注入的 `DependencyJudge` 返回结构化 `has_dependency/direction/confidence/evidence_sentence_index/evidence_quote/reason`。
+  判定器只允许从服务端通过必要条件的候选句中选；输出严格校验，不做静默夹取。
+  最终置信度由服务端计算 `llm_confidence × evidence_strength`（`evidence_strength = 0.6×min(1,不同依赖标记数/2)+0.4`；标记用 RapidFuzz 做包含核验并排除概念名中的词），
+  `llm_confidence ≥ 0.6` 且 `final ≥ 0.6` 才入库。所有失败均不写先修行：
+  语义/证据不通过返回 **400 VALIDATION_ERROR**；判定器未配置/未授权/超时/输出无效返回 **503 LLM_UNAVAILABLE**，
+  `error.details` 带 `classification`（prerequisite/related_to/unsupported）、`reason_code`、真实 chunk/document/version/course/semester 定位；
+  方向相反时 `reason_code=direction_mismatch` 并给出 `suggested_source_concept_id/suggested_target_concept_id`，不自动建反向边。
+  成功响应除原 `outcome/relation/related_relation_id/message` 外新增 `assessment`（分类、方向、原句与字符偏移、标记、llm/证据/最终置信度、judge 实现/模型标签、prompt/rule 版本、来源定位）。
+  新登记 prerequisite 的 `judge_method=llm`、`verification_status=semantic_verified`；R4 `manual` 未核实边不再进入当前图谱/概念详情/轨迹，只在 `GET /relations/{id}` 审计可见并标 `legacy_unverified`；同方向通过校验后原地升级（ID 保留）。重复/反向冲突规则保留，但仅对已验证方向处理。
+  生产判定器默认由既有 `DeepSeekClient` + ZeroBudget 构造，未授权不会发 HTTP/读 Key；本轮测试为本地注入测试 judge，不代表真实模型验证。
+- `ConceptOccurrence`（R7 增量）：新增 `quote_kind`（`sentence`/`section`/`chunk_prefix`）；`quote` 优先为含该概念的原句（≤500 字符），无正文命中时明确回退章节标题或 chunk 前缀，不再把整块前缀冒充概念级证据。OpenAPI 同步。
+- 检索去重 `include_history` 语义（R7 D2，OpenAPI 既有参数说明补充）：普通检索只 current READY；仅 `include_history=true` 且多个 `version_ids` 时保留同文档跨版本 exact/near 请求版本证据（版本内仍去重）；`near_duplicate_policy` 增加 `explicit_history_multi_version` 与 `requested_history_version_count` 审计字段，`cross_version_dedup_degraded` 与 Top-K 回补保留。R4 的 `>95 current 优先` 策略已移除。FR-RAG-05/04 §3.7 与验收矩阵已同步；旧 F6/M18 记录不改。
+- 本轮未修改任何付费门禁/预算默认值；未新增真实模型调用；未修改数据库表/列（无迁移）。
 
 ## 11. 相关文档
 

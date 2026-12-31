@@ -80,6 +80,54 @@
   box-shadow: 0 2px 14px rgba(16, 42, 67, 0.18);
 }
 
+.pageStage {
+  position: relative;
+  display: inline-block;
+}
+
+.textLayer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: hidden;
+  opacity: 1;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: transparent;
+  z-index: 2;
+}
+
+.textLayer :global(span),
+.textLayer :global(br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.textLayer :global(span)::selection {
+  background: rgba(59, 130, 246, 0.25);
+}
+
+.highlightLayer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.highlightBox {
+  position: absolute;
+  border-radius: 2px;
+  background: rgba(250, 204, 21, 0.5);
+  box-shadow: 0 0 0 1px rgba(202, 138, 4, 0.22);
+  mix-blend-mode: multiply;
+}
+
 .renderingBadge {
   position: absolute;
   top: 10px;

@@ -151,6 +151,13 @@ def create_app() -> FastAPI:
     # 业务路由
     application.include_router(api_router, prefix=settings.API_PREFIX)
 
+    # R7 FR-KGP-05: production judge boundary uses the existing budgeted
+    # DeepSeekClient. Its default ZeroBudget rejects before reading a key or
+    # sending HTTP; tests/future authorised runs inject a judge explicitly.
+    from app.knowledge_graph.dependency_semantics import DeepSeekDependencyJudge
+
+    application.state.dependency_judge = DeepSeekDependencyJudge()
+
     @application.get("/", include_in_schema=False)
     def root() -> dict[str, str]:
         """根路径：返回项目标识与服务入口。"""

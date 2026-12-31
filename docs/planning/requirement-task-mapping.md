@@ -189,3 +189,38 @@ C-02/C-07 是**范围收窄**而非取消，C-10/C-11 暂未裁剪（第二道�
 - [验收标准](./acceptance-criteria.md) §2 不变量 · §3 P0 验收
 - [开发排期](./development-roadmap.md) §4.2 功能裁剪清单
 - [AGENTS.md](../../AGENTS.md) §8.3 四条核心不变量
+
+---
+
+## 8. R7 协调修复的增量追踪（2026-12-31，开发自测，非独立验收）
+
+> 依据：队长书面决策 D1–D4 与 R6 `reports/08-r7-repair-task-freeze-matrix.md`。本表只记录 R7 worktree 新版本；原 2026-12-19 映射保留以便审计。R7 的“证据”路径相对阶段九 R7 交付根（`stage-09-final-acceptance-work/round-07-coordination-repairs/`），待 R8 独立复核。
+
+| 原始需求 | R6 决策/任务 | R7 决策 | R7 实现（源码/文档） | 自动化测试（R7 本轮新增/迁移） | R7 证据 |
+| --- | --- | --- | --- | --- | --- |
+| 01 §4.6 FR-AGT-01 旧示例 compare_versions；§7.2/T-511/AC-903 为 P1 | R6 R7-05A（选 A 后文档裁决）；R7-05B 不启动 | D1=A：`compare_versions = P1 / DEFERRED`，不实现 | `docs/architecture/01-requirements.md`、`00-project-overview.md` S3、`docs/planning/acceptance-criteria.md` AC-903、`task-backlog.md` T-511；本文件 §3.1 第 6 行只保留 D1 确认的三工具 P0 | 文档口径/链接一致性脚本 + 源码无 compare 工具的三工具回归（见测试总报告）；非产品功能测试 | `reports/06-fr-agt-01-requirement-change.md`、`reports/07-d03-rule-revision.md`、`reports/10-test-report.md` |
+| 01 L165 FR-RAG-05；04 §3.7 去重规则 | R6 R7-03B（B）；R7-03A 被 B 取代不单独实施 | D2=B：普通 current 优先；显式 `include_history=true`+多版本保留跨版本 exact/near；单版本仅版本内；移除未冻结 current-near 优先 | `backend/app/rag/retrieval/dedup.py`、`hybrid.py`、`04-rag-design.md` §3.7、`07-api-contract.md` §10.12 | `tests/unit/test_r7_cross_version_dedup.py`、迁移后的 `test_r4_cross_version_dedup.py`/pipeline、R7 真实 API 检索验证（本地 Ollama） | `reports/07-d03-rule-revision.md`、`reports/11-api-validation-report.md`、`evidence/r7-plan-a-*.json`（若重跑） |
+| 01 L196/L408 FR-KGP-01 20 概念人工相关率；06 §3.1–3.4/§4.2.1.1 | R6 R7-02 + R7-06（原人工）；AI 替代需另批 | D3：AI 辅助独立交叉评审替代人工方法；保留 20/60%；`human_verified=false` | `backend/app/knowledge_graph/service.py`（全来源质量门、分层配额、全局 3000、符号敏感规范化、标题/关键词规则、ConceptRefreshReport）、`normalization.py`、`docs/architecture/06` §15.2/`01`/`acceptance-criteria` | `tests/unit/test_r7_concept_extraction.py`、迁移后的 `test_r4_concept_extraction.py`/`test_r4_knowledge_graph.py`（来源/quote/幂等）、真实 API 抽取验证 | `reports/06-fr-kgp-01-repair.md`、`reports/08-fr-kgp-01-ai-review-report.md`、`evidence/r7-kgp01-ai-samples.json` |
+| 01 L200 FR-KGP-05 先修依赖；06 §2.2/§5.1.1/§5.3/§6.1/§7.2 | R6 R7-01；真实 LLM 验证另批 | D4=later；本地测试 judge 零远程，生产 DeepSeekClient 默认 ZeroBudget | `backend/app/knowledge_graph/dependency_semantics.py`、`service.py`、`api/v1/graph.py`、`schemas/knowledge.py`、`schemas/chat.py`、`main.py`、`frontend/src/components/graph/PrerequisiteForm.tsx`、`types/graph.ts`、OpenAPI/07/06 §15.1 | `tests/unit/test_r7_dependency_semantics.py`、`tests/api/test_r7_dependency_api.py`、迁移后的 `test_r4_knowledge_graph.py`/`test_r4_graph_api.py`、前端 `prerequisite-form.test.tsx`、真实隔离 API + 注入本地 judge、Edge | `reports/04-fr-kgp-05-repair.md`、`reports/11-api-validation-report.md` |
+| 01 FR-KGP-01/06 概念来源与关系证据 | R6 R7-02 来源精度（关联 FR-KGP-03/06） | 无新增需求变更 | `ConceptOccurrence` 增加 `quote_kind`；`concept_detail` 返回含概念原句或明确 section；`_evidence` 优先返回存储依赖句；保留真实 chunk/document/version/course/semester | `test_r7_concept_extraction.py::test_quote_kinds_and_cross_course_semester_provenance`、`test_r7_dependency_semantics.py::test_assessment_keeps_full_provenance...` | `reports/04`、`reports/06`、OpenAPI |
+| R4/R5 qrels/Binding 口径治理 | R6 R7-04 | 本轮任务书未列独立启动项/未授权 | **不实施**；不改 qrels/Binding/F6/历史指标 | 不适用（仅只读校验器未新增） | `reports/12-git-and-history-protection.md` 待批事项 |
+| FR-RAG-07/FR-AGT-02 真实模型验证 | R6 R7-07 | D4=later：`REAL_MODEL_VERIFICATION = NOT_AUTHORIZED` | 不实现验证执行、不读 Key、不发真实请求 | 默认 ZeroBudget/无真实 HTTP 的测试与边界证据 | `final-status.json`、`reports/12`、`reports/10` |
+
+**重要边界**：本表是开发实现与自测追踪，不改变原 P0/P1 优先级，也不代表 R7 已通过独立验收或阶段九/产品最终验收。D3 是已记录的验收方法变更，原“人工判断”字面要求与 `human_verified=false` 的差异必须在 R8 复核中保留披露。
+
+---
+
+## 9. R10 正式需求变更追踪（2026-12-31，FR-KGP-01 验收方法）
+
+> 依据：阶段九 R10 项目总协调正式决策 A。本节只记录 FR-KGP-01 验收方法的正式变更追踪，不改变实现与其他需求。原 2026-12-19 映射、R7 §8 增量与历史要求版本均保留。
+
+| 追踪项 | 变更前（M18 原始，`4cce088`） | R7 中期（D3） | R10 正式变更后（RCR-001 / 决策 A） | 证据 |
+| --- | --- | --- | --- | --- |
+| 原始需求 FR-KGP-01 | `01-requirements.md` L196：抽样 20 个概念**人工判断**相关性 ≥60% | 追加“R7 D3 验收方法变更”说明，未正式受理 | 标注 **R10 正式需求变更 RCR-001**：验收方法正式变更为 **AI 辅助评审**（双轮独立 + 第三上下文仲裁 + 一致率统计）；样本 20/阈值 60% 不变 | `docs/architecture/01-requirements.md` L196；`round-10-authorized-verification/reports/01-fr-kgp-01-requirement-change-report.md` |
+| 验收标准 AC-601 | 人工抽查准确率 ≥60%（目标，待实测） | 写入 AI 辅助独立交叉评审与 `human_verified=false` | 标注 RCR-001 正式生效；强制披露 `AI_REVIEW != HUMAN_REVIEW`、`human_verified=false`、AI 覆盖比例不是客观准确率、不称真人/专家评审、原历史版本保留 | `docs/planning/acceptance-criteria.md` AC-601 |
+| 设计/测试条款 | 功能测试与 20 概念评审分离 | 06 §15.2、11 §15.2 引用 D3 | 06 §15.2 / 11 §15.2 追加 RCR-001 正式变更引用与局限 | `docs/architecture/06-knowledge-graph-design.md` §15.2；`11-testing-evaluation.md` §15.2 |
+| 变更记录 | 无 | 无独立 RCR | 新增 `docs/planning/requirement-change-records/RCR-001-fr-kgp-01-ai-assisted-review.md`（含变更前原文、过程、变更后口径、追踪表、强制披露） | RCR-001 |
+| 原始评审证据 | 无 | 20 条冻结样本、双轮独立评审、第三上下文仲裁、一致率 18/20 | **保留只读引用，不修改、不重抽样、不重跑原始评审数据** | `round-07-coordination-repairs/reports/06-fr-kgp-01-ai-review-report.md`、`evidence/r7-kgp01-ai-samples.json`（SHA256 `4e3ec014...`）、`evidence/ai-review/r7-ai-review-final.json`（SHA256 `e12aac0b...`） |
+| FR-KGP-01 验收口径状态 | 未执行（无真人评审） | 方法未正式受理 | 按正式变更后口径：**满足**（仅表示该方法与冻结证据满足新验收口径；不声称原始人工评审发生） | R10 `reports/01`、`final-status.json` |
+
+**R10 边界声明**：人工评审仍未发生，`human_verified=false`；AI 评审覆盖比例（R7：20/20）不是客观准确率；本节不把 AI 评审等同于真人或专家评审；不改变其他 P0/P1 状态，不代表阶段九或产品最终验收已通过。

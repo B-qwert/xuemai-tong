@@ -184,6 +184,17 @@ describe('问答终态与信任展示', () => {
       section_path: '第2章',
     };
     expect(citationLocationLabel(base)).toBe('PDF 第 18 页');
+    expect(citationLocationLabel({ ...base, page_end: 19 })).toBe('PDF 第 18–19 页');
+    expect(
+      citationLocationLabel({
+        ...base,
+        page_end: 19,
+        location_precision: 'ambiguous',
+      }),
+    ).toBe('PDF 证据范围第 18–19 页（未能确定精确目标页）');
+    expect(
+      citationLocationLabel({ ...base, location_precision: 'snapshot_only' }),
+    ).toContain('PDF 引用快照第 18 页（原文件不可用）');
     expect(citationLocationLabel({ ...base, page_no: null })).toContain('未提供可靠页码');
     const word = { ...base, version: { id: 'v', version_no: 1, file_ext: 'docx' }, page_no: 99 };
     expect(citationLocationLabel(word)).toContain('非 PDF（DOCX）');
