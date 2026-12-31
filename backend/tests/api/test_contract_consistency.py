@@ -55,6 +55,7 @@ IMPLEMENTED_PATHS = {
     "/api/v1/graph/concepts/{concept_id}",
     "/api/v1/graph/concepts/{concept_id}/timeline",
     "/api/v1/graph/relations/{relation_id}",
+    "/api/v1/graph/prerequisites",
 }
 
 

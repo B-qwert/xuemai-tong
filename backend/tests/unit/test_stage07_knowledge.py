@@ -386,7 +386,10 @@ def test_backend_citations_snapshot_pdf_md_and_deleted_history(db_session):
     )
     db_session.commit()
     assert len(citations) == 1 and citations[0].quote == "导数描述变化率。"
-    assert citations[0].page_no is None  # evidence did not identify a PDF ext
+    # R2 D-01: the backend now uses authoritative DocumentVersion.file_ext
+    # (PDF here, even though test evidence merely said doc_type=slide) and the
+    # missing physical source degrades to the chunk-start page snapshot = 2.
+    assert citations[0].page_no == 2
     assert citations[0].char_offset_start == 0
     assert citations[0].char_offset_end == len(citations[0].quote)
 
@@ -467,7 +470,16 @@ def test_stage5_degradation_rules(raw, status, degraded, marker, db_session):
 
 
 def test_manual_prerequisite_has_real_evidence_direction_and_never_inferred(db_session):
-    _seed(db_session, C.DEFAULT_USER_ID, texts=["导数用于描述梯度下降。"], starts=["2024-09-01"])
+    from tests.unit._dependency_test_helpers import positive_judge
+
+    # R7: only an explicit dependency sentence may create a prerequisite; the
+    # old "导数用于描述梯度下降" sentence is rejected by the semantic gate.
+    _seed(
+        db_session,
+        C.DEFAULT_USER_ID,
+        texts=["导数是梯度下降的前置基础。"],
+        starts=["2024-09-01"],
+    )
     graph.refresh_user_concepts(db_session, user_id=C.DEFAULT_USER_ID)
     db_session.commit()
     concepts = {c.name: c for c in db_session.query(Concept).all()}
@@ -484,11 +496,12 @@ def test_manual_prerequisite_has_real_evidence_direction_and_never_inferred(db_s
         source_id=concepts["导数"].id,
         target_id=concepts["梯度下降"].id,
         evidence_chunk_id=cite_chunk,
-        evidence_quote="导数用于描述梯度下降。",
-        confidence=0.9,
+        evidence_quote="导数是梯度下降的前置基础。",
+        human_confirmed=True,
+        judge=positive_judge(0.9),
     )
     db_session.commit()
-    assert relation.relation_type == "prerequisite_of" and relation.judge_method == "manual"
+    assert relation.relation_type == "prerequisite_of" and relation.judge_method == "llm"
     detail = graph.get_relation(db_session, user_id=C.DEFAULT_USER_ID, relation_id=relation.id)
     assert detail is not None and detail.source.name == "导数" and detail.target.name == "梯度下降"
     assert detail.evidence is not None and detail.evidence.chunk_id == cite_chunk
@@ -501,7 +514,8 @@ def test_manual_prerequisite_has_real_evidence_direction_and_never_inferred(db_s
             target_id=concepts["导数"].id,
             evidence_chunk_id="fake-chunk",
             evidence_quote="",
-            confidence=0.8,
+            human_confirmed=True,
+            judge=positive_judge(0.8),
         )
     with pytest.raises(ValueError):
         graph.add_manual_prerequisite(
@@ -511,7 +525,8 @@ def test_manual_prerequisite_has_real_evidence_direction_and_never_inferred(db_s
             target_id=concepts["导数"].id,
             evidence_chunk_id=cite_chunk,
             evidence_quote="fake",
-            confidence=0.8,
+            human_confirmed=True,
+            judge=positive_judge(0.8),
         )
     # Derived auto-refresh does not remove the explicit manual relation.
     graph.refresh_user_concepts(db_session, user_id=C.DEFAULT_USER_ID)

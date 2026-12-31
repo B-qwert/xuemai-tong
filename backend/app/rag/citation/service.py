@@ -36,6 +36,14 @@ from app.models import (
     DocumentVersion,
     Semester,
 )
+from app.rag.citation.pdf_location import (
+    PDF_LOCATION_NOT_APPLICABLE,
+    PdfHighlightSegment,
+    locate_pdf_quote,
+    resolve_pdf_path,
+    select_pdf_quote,
+    snapshot_location,
+)
 from app.services import document_service
 from app.utils.ids import make_prefixed_id
 
@@ -45,6 +53,44 @@ _CITATION_MARK = re.compile(r"\[(\d+)\]")
 
 def _relevance(value: object) -> str | None:
     return value if value in {"high", "medium", "low"} else None
+
+
+def _select_quote_and_location(
+    *,
+    content: str,
+    file_ext: str,
+    source_path: Any | None,
+    page_start: int | None,
+    page_end: int | None,
+    question: str | None,
+    answer: str | None,
+) -> tuple[str, int, int, int | None]:
+    """Return a verbatim quote, child-local offsets, and a truthful PDF page."""
+    if file_ext != "pdf":
+        quote = content[:MAX_QUOTE_LENGTH]
+        return quote, 0, len(quote), None
+    quote = select_pdf_quote(
+        content,
+        query=question,
+        answer=answer,
+        max_chars=MAX_QUOTE_LENGTH,
+    )
+    start = content.find(quote) if quote else -1
+    if start < 0:
+        quote = content[:MAX_QUOTE_LENGTH]
+        start = 0
+    end = start + len(quote)
+    if source_path is not None:
+        loc = locate_pdf_quote(
+            source_path,
+            quote,
+            scope_page_start=page_start,
+            scope_page_end=page_end,
+        )
+    else:
+        loc = snapshot_location(page_start, reason="source_unavailable_at_capture")
+    page_no = loc.page_no if loc.page_no is not None else page_start
+    return quote, start, end, page_no
 
 
 def normalize_citation_markers(
@@ -216,6 +262,9 @@ def create_citations(
                 Document.deleted_at,
                 Document.user_id,
                 DocumentVersion.user_id,
+                Chunk.page_end,
+                DocumentVersion.file_ext,
+                Chunk.page_start,
             )
             .join(DocumentVersion, DocumentVersion.id == Chunk.version_id)
             .join(Document, Document.id == DocumentVersion.document_id)
@@ -237,9 +286,29 @@ def create_citations(
             select(DocumentVersion.document_id).where(DocumentVersion.id == row[3])
         ):
             continue
-        # Store verbatim authoritative quote; offsets are child-local.
-        # There is no fabricated PDF highlight rectangle or OCR coordinate.
-        quote = content[:MAX_QUOTE_LENGTH]
+        # Store a verbatim, target-relevant quote and its real child-local
+        # offsets. PDF source availability is resolved independently below.
+        source_path = None
+        try:
+            _version, source_path = document_service.resolve_version_file(
+                session,
+                user_id=user_id,
+                document_id=str(item.get("document_id")),
+                version_id=str(row[3]),
+            )
+        except Exception:
+            source_path = None
+        quote, quote_start, quote_end, located_page = _select_quote_and_location(
+            content=content,
+            file_ext=str(row[9]),
+            source_path=source_path,
+            page_start=int(row[10]) if row[10] is not None else None,
+            page_end=int(row[8]) if row[8] is not None else None,
+            question=(
+                str(item.get("_r2_question")) if item.get("_r2_question") is not None else None
+            ),
+            answer=(str(item.get("_r2_answer")) if item.get("_r2_answer") is not None else None),
+        )
         values = {
             "citation_index": position,
             "user_id": user_id,
@@ -252,13 +321,11 @@ def create_citations(
             "semester_name": item.get("semester_name"),
             "course_name": item.get("course_name"),
             "version_no": item.get("version_no"),
-            "page_no": item.get("page_no")
-            if item.get("doc_type") == "pdf" or item.get("file_ext") == "pdf"
-            else None,
+            "page_no": located_page if row[9] == "pdf" else None,
             "section_path": item.get("section_path"),
             "quote": quote,
-            "char_offset_start": 0,
-            "char_offset_end": len(quote),
+            "char_offset_start": quote_start,
+            "char_offset_end": quote_end,
             "relevance": _relevance(item.get("relevance")),
             "is_valid": 1,
             "source_available": 1,
@@ -317,6 +384,7 @@ def create_citation_at_index(
             Course.name,
             Course.semester_id,
             Semester.name,
+            Chunk.page_end,
         )
         .select_from(Chunk)
         .join(DocumentVersion, DocumentVersion.id == Chunk.version_id)
@@ -339,18 +407,31 @@ def create_citation_at_index(
     ):
         return None
     content = str(row[0])
-    quote = content[:MAX_QUOTE_LENGTH]
     # File type/page and document metadata come from current owned SQLite rows,
     # never from an LLM-suggested field. Offset is child-local [0, len(quote)).
     from app.utils.ids import make_prefixed_id
 
+    source_path = None
     try:
-        document_service.resolve_version_file(
+        _source_version, source_path = document_service.resolve_version_file(
             session, user_id=user_id, document_id=row[8], version_id=row[3]
         )
         source_available = 1
     except Exception:
         source_available = 0
+    quote, quote_start, quote_end, located_page = _select_quote_and_location(
+        content=content,
+        file_ext=str(row[12]),
+        source_path=source_path,
+        page_start=int(row[13]) if row[13] is not None else None,
+        page_end=int(row[19]) if row[19] is not None else None,
+        question=(
+            str(evidence.get("_r2_question")) if evidence.get("_r2_question") is not None else None
+        ),
+        answer=(
+            str(evidence.get("_r2_answer")) if evidence.get("_r2_answer") is not None else None
+        ),
+    )
     citation = Citation(
         id=make_prefixed_id("cit"),
         user_id=user_id,
@@ -365,11 +446,11 @@ def create_citation_at_index(
         semester_name=row[18],
         course_name=row[16],
         version_no=int(row[11]),
-        page_no=row[13] if row[12] == "pdf" else None,
+        page_no=located_page if row[12] == "pdf" else None,
         section_path=row[14],
         quote=quote,
-        char_offset_start=0,
-        char_offset_end=len(quote),
+        char_offset_start=quote_start,
+        char_offset_end=quote_end,
         relevance=_relevance(evidence.get("relevance")),
         is_valid=1,
         source_available=source_available,
@@ -398,6 +479,11 @@ class SourceLocation:
     is_valid: bool
     file_available: bool
     semantic_support: str = SUPPORT_STATUS_NOT_CHECKED
+    page_end: int | None = None
+    location_precision: str = "unavailable"
+    location_reason: str | None = None
+    highlight_segments: tuple[PdfHighlightSegment, ...] = ()
+    highlight_complete: bool = False
 
 
 def locate_source(
@@ -436,9 +522,96 @@ def locate_source(
             chunk_id=citation.chunk_id,
         )
         if stored_location is not None and citation.is_valid:
-            return stored_location
+            version = session.get(DocumentVersion, citation.version_id)
+            is_pdf = bool(version is not None and version.file_ext == "pdf")
+            if is_pdf:
+                source_path = resolve_pdf_path(
+                    session,
+                    user_id=user_id,
+                    document_id=citation.document_id or "",
+                    version_id=citation.version_id or "",
+                )
+                if source_path is not None:
+                    loc = locate_pdf_quote(
+                        source_path,
+                        citation.quote,
+                        scope_page_start=stored_location.page_no,
+                        scope_page_end=(
+                            stored_location.page_end
+                            if stored_location.page_end is not None
+                            else stored_location.page_no
+                        ),
+                    )
+                else:
+                    loc = snapshot_location(citation.page_no, reason="source_unavailable")
+                page_no = loc.page_no if loc.page_no is not None else citation.page_no
+                return SourceLocation(
+                    chunk_id=stored_location.chunk_id,
+                    document_id=stored_location.document_id,
+                    version_id=stored_location.version_id,
+                    version_no=stored_location.version_no,
+                    document_title=stored_location.document_title,
+                    semester_id=stored_location.semester_id,
+                    semester_name=stored_location.semester_name,
+                    course_id=stored_location.course_id,
+                    course_name=stored_location.course_name,
+                    page_no=page_no,
+                    section_path=citation.section_path,
+                    quote=citation.quote,
+                    char_offset_start=(
+                        citation.char_offset_start
+                        if citation.char_offset_start is not None
+                        else stored_location.char_offset_start
+                    ),
+                    char_offset_end=(
+                        citation.char_offset_end
+                        if citation.char_offset_end is not None
+                        else stored_location.char_offset_end
+                    ),
+                    is_valid=True,
+                    file_available=stored_location.file_available,
+                    semantic_support=SUPPORT_STATUS_NOT_CHECKED,
+                    page_end=loc.page_end,
+                    location_precision=loc.precision,
+                    location_reason=loc.reason,
+                    highlight_segments=loc.segments,
+                    highlight_complete=loc.highlight_complete,
+                )
+            return SourceLocation(
+                chunk_id=stored_location.chunk_id,
+                document_id=stored_location.document_id,
+                version_id=stored_location.version_id,
+                version_no=stored_location.version_no,
+                document_title=stored_location.document_title,
+                semester_id=stored_location.semester_id,
+                semester_name=stored_location.semester_name,
+                course_id=stored_location.course_id,
+                course_name=stored_location.course_name,
+                page_no=None,
+                section_path=citation.section_path,
+                quote=citation.quote,
+                char_offset_start=(
+                    citation.char_offset_start
+                    if citation.char_offset_start is not None
+                    else stored_location.char_offset_start
+                ),
+                char_offset_end=(
+                    citation.char_offset_end
+                    if citation.char_offset_end is not None
+                    else stored_location.char_offset_end
+                ),
+                is_valid=True,
+                file_available=stored_location.file_available,
+                semantic_support=SUPPORT_STATUS_NOT_CHECKED,
+                page_end=None,
+                location_precision=PDF_LOCATION_NOT_APPLICABLE,
+                location_reason=None,
+                highlight_segments=(),
+                highlight_complete=False,
+            )
         # Soft-deleted source: preserve the stored snapshot, mark it invalid,
         # and never offer download or pretend current READY eligibility.
+        snapshot = snapshot_location(citation.page_no, reason="citation_invalid_source_unavailable")
         return SourceLocation(
             chunk_id=citation.chunk_id or "",
             document_id=citation.document_id or "",
@@ -449,13 +622,16 @@ def locate_source(
             semester_name=citation.semester_name,
             course_id=citation.course_id or "",
             course_name=citation.course_name,
-            page_no=citation.page_no,
+            page_no=snapshot.page_no if snapshot.page_no is not None else citation.page_no,
             section_path=citation.section_path,
             quote=citation.quote,
             char_offset_start=citation.char_offset_start,
             char_offset_end=citation.char_offset_end,
             is_valid=False,
             file_available=False,
+            page_end=snapshot.page_end,
+            location_precision=snapshot.precision,
+            location_reason=snapshot.reason,
         )
     if not chunk_id:
         return None
@@ -489,14 +665,37 @@ def locate_source(
 
     course = session.get(Course, document.course_id)
     semester = session.get(Semester, course.semester_id) if course is not None else None
+    source_path = None
     try:
-        document_service.resolve_version_file(
+        _source_version, source_path = document_service.resolve_version_file(
             session, user_id=user_id, document_id=document.id, version_id=version.id
         )
         file_available = True
     except Exception:
         file_available = False
     quote = chunk.content[:MAX_QUOTE_LENGTH]
+    page_end: int | None = None
+    location_precision = PDF_LOCATION_NOT_APPLICABLE
+    location_reason: str | None = None
+    highlight_segments: tuple[PdfHighlightSegment, ...] = ()
+    highlight_complete = False
+    page_no: int | None = None
+    if version.file_ext == "pdf":
+        if file_available and source_path is not None:
+            loc = locate_pdf_quote(
+                source_path,
+                quote,
+                scope_page_start=chunk.page_start,
+                scope_page_end=chunk.page_end,
+            )
+        else:
+            loc = snapshot_location(chunk.page_start, reason="source_unavailable")
+        page_no = loc.page_no if loc.page_no is not None else chunk.page_start
+        page_end = loc.page_end
+        location_precision = loc.precision
+        location_reason = loc.reason
+        highlight_segments = loc.segments
+        highlight_complete = loc.highlight_complete
     return SourceLocation(
         chunk_id=chunk.id,
         document_id=document.id,
@@ -507,7 +706,7 @@ def locate_source(
         semester_name=semester.name if semester is not None else "",
         course_id=course.id if course is not None else "",
         course_name=course.name if course is not None else "",
-        page_no=chunk.page_start if version.file_ext == "pdf" else None,
+        page_no=page_no,
         section_path=chunk.section_path,
         quote=quote,
         char_offset_start=0,
@@ -515,6 +714,11 @@ def locate_source(
         is_valid=True,
         file_available=file_available,
         semantic_support=SUPPORT_STATUS_NOT_CHECKED,
+        page_end=page_end,
+        location_precision=location_precision,
+        location_reason=location_reason,
+        highlight_segments=highlight_segments,
+        highlight_complete=highlight_complete,
     )
 
 

@@ -6,14 +6,17 @@ from app.api.deps import CurrentUserDep, DbSession, Pagination
 from app.core import constants as C
 from app.core.exceptions import AppError
 from app.knowledge_graph import service as graph_service
+from app.knowledge_graph.dependency_semantics import DependencyGateError
 from app.schemas.chat import GraphResponse
 from app.schemas.knowledge import (
     ConceptDetail,
     ConceptListResponse,
     ConceptTimeline,
+    PrerequisiteCreate,
+    PrerequisiteMutationResponse,
     RelationDetail,
 )
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request, Response
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/graph", tags=["graph"])
@@ -155,3 +158,58 @@ def get_relation(db: DbSession, user: CurrentUserDep, relation_id: str) -> Relat
     if detail is None:
         raise _not_found("relation")
     return detail
+
+
+@router.post(
+    "/prerequisites",
+    response_model=PrerequisiteMutationResponse,
+    status_code=201,
+    summary="人工确认并登记有证据的先修关系",
+)
+def create_prerequisite(
+    payload: PrerequisiteCreate,
+    response: Response,
+    request: Request,
+    db: DbSession,
+    user: CurrentUserDep,
+) -> PrerequisiteMutationResponse:
+    """Register ``source prerequisite_of target`` after the R7 semantic gates.
+
+    The evidence must be a current READY child chunk containing both concepts,
+    a real dependency sentence, a structured judge confirmation and a
+    server-computed confidence ≥ 0.6. Client confidence is never accepted.
+    Any failed gate returns 400/503 and writes no prerequisite row.
+    """
+    judge = getattr(request.app.state, "dependency_judge", None)
+    try:
+        mutation = graph_service.register_prerequisite(
+            db,
+            user_id=user.id,
+            source_id=payload.source_concept_id,
+            target_id=payload.target_concept_id,
+            evidence_chunk_id=payload.evidence_chunk_id,
+            evidence_quote=payload.evidence_quote,
+            human_confirmed=payload.human_confirmed,
+            judge=judge,
+        )
+    except DependencyGateError as exc:
+        code = C.ERR_LLM_UNAVAILABLE if exc.http_status >= 500 else C.ERR_VALIDATION
+        raise AppError(
+            exc.message,
+            code=code,
+            http_status=exc.http_status,
+            details=exc.details or None,
+        ) from exc
+    except ValueError as exc:
+        raise AppError(str(exc), code=C.ERR_VALIDATION, http_status=400) from exc
+    detail = graph_service.relation_detail(db, user_id=user.id, relation=mutation.relation)
+    if detail is None:
+        raise _not_found("relation")
+    response.status_code = 201 if mutation.outcome == "created" else 200
+    return PrerequisiteMutationResponse(
+        outcome=mutation.outcome,
+        relation=detail,
+        related_relation_id=mutation.related_relation_id,
+        message=mutation.message,
+        assessment=mutation.assessment.to_dict() if mutation.assessment is not None else None,
+    )

@@ -21,6 +21,7 @@ import { getConcept, getRelation, listConcepts } from '@/api/graph';
 import { listSemesters } from '@/api/semesters';
 import { ConceptTimelineDrawer } from '@/components/graph/ConceptTimelineDrawer';
 import { GraphLegend } from '@/components/graph/GraphLegend';
+import { PrerequisiteForm } from '@/components/graph/PrerequisiteForm';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews';
 import { useGraphStore, type GraphFilters } from '@/stores/graphStore';
 import type {
@@ -337,6 +338,12 @@ export function GraphPage(): React.ReactElement {
     void useGraphStore.getState().fetchGraph(draft);
   };
 
+  const handlePrerequisiteChanged = (): void => {
+    setRootReloadKey((value) => value + 1);
+    setRelationReloadKey((value) => value + 1);
+    void useGraphStore.getState().fetchGraph();
+  };
+
   const handleNodeSelect = (id: string): void => {
     setTimelineOpen(false);
     selectNode(id);
@@ -605,6 +612,14 @@ export function GraphPage(): React.ReactElement {
               : meta.description
           }
         />
+        {isPrerequisite && selectedEdge.cycle && (
+          <Alert
+            type="warning"
+            showIcon
+            message="检测到先修依赖环"
+            description="沿先修方向可从后继回到先修（后端标记 cycle=true）。关系仍按证据展示，但请人工复核方向与证据，避免把相关关系误当先修。"
+          />
+        )}
         <dl className={styles.factList}>
           <div>
             <dt>关系类型</dt>
@@ -927,6 +942,11 @@ export function GraphPage(): React.ReactElement {
           >
             应用筛选
           </Button>
+          <PrerequisiteForm
+            concepts={rootOptions.concept}
+            onChanged={handlePrerequisiteChanged}
+            disabled={mode === 'mock'}
+          />
         </aside>
 
         <section
@@ -1165,6 +1185,7 @@ export function GraphPage(): React.ReactElement {
                           </span>
                           <small>
                             {meta?.label ?? RELATION_LABEL[edge.type] ?? `未知关系（${edge.type}）`}
+                            {edge.cycle ? ' · 依赖环，请人工复核' : ''}
                           </small>
                         </button>
                       );

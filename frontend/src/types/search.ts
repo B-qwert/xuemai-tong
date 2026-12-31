@@ -53,6 +53,9 @@ export interface SearchResultItem {
   document?: { id: string; title: string };
   version?: { id: string; version_no: number };
   page?: number | null;
+  page_end?: number | null;
+  location_precision?: string;
+  location_reason?: string | null;
   section?: string | null;
   doc_type?: DocType;
 }

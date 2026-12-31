@@ -1204,6 +1204,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/graph/prerequisites:
+    post:
+      tags:
+      - graph
+      operationId: createPrerequisite
+      summary: 人工确认后经服务端语义校验登记先修关系
+      description: 'R7：source_concept_id 是先修，target_concept_id 是后继。必须显式 human_confirmed=true，但人工确认不替代校验。服务端要求同用户当前 READY child 证据块同时包含两个概念、定位同时包含两概念的原句、通过否定/条件/方向必要条件门禁，并由注入的结构化语义判定器确认；confidence 由服务端按 llm_confidence×evidence_strength 计算且两项均须≥0.6。任何一步失败或判定器未授权/不可用均不写先修行（400/503）。客户端提交 confidence 属未知字段并返回 400。重复登记保留更高服务端置信度者；反向冲突仅保留一条已验证方向，另一条降级 related_to。R4 manual 未核实行只作审计、不展示为已确认先修。'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrerequisiteCreate'
+      responses:
+        '201':
+          description: 新建先修关系
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrerequisiteMutationResponse'
+        '200':
+          description: 幂等重复或反向冲突处理结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrerequisiteMutationResponse'
+        '400':
+          description: 自环、无效/过期/非READY/伪造证据、仅共现/否定/条件/方向错误/低置信，或概念/证据不属于当前用户；error.details 含 classification 与 reason_code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 语义判定器未配置、未授权、预算拒绝、超时或输出无效；失败关闭且 0 新增先修行
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/agent/runs/{run_id}:
     parameters:
     - $ref: '#/components/parameters/RunId'
@@ -2908,6 +2946,29 @@ components:
           type:
           - integer
           - 'null'
+          description: 真实证据目标页（PDF）；有可靠定位时不再无条件取 chunk 起始页。非 PDF 为 null。
+        page_end:
+          type:
+          - integer
+          - 'null'
+          description: PDF 精确 quote 覆盖的末页；仅定位成功时有值。与 page 相同表示单页。
+        location_precision:
+          type: string
+          enum:
+          - exact_page
+          - page_range
+          - ambiguous
+          - chunk_start_fallback
+          - snapshot_only
+          - unavailable
+          - not_applicable
+          default: not_applicable
+          description: PDF 定位精度；fallback/ambiguous 明确表示不能确定精确目标页，不伪造。
+        location_reason:
+          type:
+          - string
+          - 'null'
+          description: 降级或不确定性原因；如 quote_repeated_in_scope、quote_not_found_in_pdf_text_layer。
         section:
           type:
           - string
@@ -3023,6 +3084,18 @@ components:
             minLength: 1
             maxLength: 200
           description: 与 include_history=true 配套的非空完整历史版本 UUID 列表；仅允许当前用户、请求的学期/课程/资料类型范围内、未删除且 READY 并有合法索引状态的版本。重复项按请求顺序去重；任一非法或越权即拒绝，不回退当前版本。false 时非空数组拒绝，true 时 null/空数组拒绝；纯空白/首尾空白 ID 拒绝。
+    PdfHighlightSegment:
+      type: object
+      required:
+      - page_no
+      - text
+      properties:
+        page_no:
+          type: integer
+          minimum: 1
+        text:
+          type: string
+          description: 后端在对应 PDF 页文本中精确匹配的归一化 quote 片段；不是矩形或固定坐标。
     CitationSummary:
       type: object
       required:
@@ -3057,6 +3130,30 @@ components:
           type:
           - integer
           - 'null'
+        page_end:
+          type:
+          - integer
+          - 'null'
+          description: PDF 引用精确 quote 覆盖的末页。
+        location_precision:
+          type: string
+          enum:
+          - exact_page
+          - page_range
+          - ambiguous
+          - chunk_start_fallback
+          - snapshot_only
+          - unavailable
+          - not_applicable
+          default: not_applicable
+        location_reason:
+          type:
+          - string
+          - 'null'
+        highlight_complete:
+          type: boolean
+          default: false
+          description: 仅当后端精确匹配完整 quote 时为 true；prefix/ambiguous/fallback 均为 false。
         quote:
           type: string
         relevance:
@@ -3180,7 +3277,39 @@ components:
           type:
           - integer
           - 'null'
-          description: 仅PDF提供真实1-based page_no；DOCX/MD/TXT为null，分段章节见 section_path。
+          description: 仅PDF提供真实1-based 目标页；优先由精确 quote 与 PDF 文本/来源确定，不再无条件取 chunk 起始页；DOCX/MD/TXT为null。
+        page_end:
+          type:
+          - integer
+          - 'null'
+          description: PDF 精确 quote 覆盖的末页；单页时等于 page_no；不可靠定位时为 null。
+        location_precision:
+          type: string
+          enum:
+          - exact_page
+          - page_range
+          - ambiguous
+          - chunk_start_fallback
+          - snapshot_only
+          - unavailable
+          - not_applicable
+          default: not_applicable
+          description: 定位精度与降级状态；只有精确匹配才允许前端显示高亮。
+        location_reason:
+          type:
+          - string
+          - 'null'
+          description: 无法精确匹配/重复/源不可用等原因。
+        highlight_complete:
+          type: boolean
+          default: false
+          description: 完整 quote 是否被精确匹配；prefix 匹配为 false。
+        highlight_segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PdfHighlightSegment'
+          default: []
+          description: 供 PDF.js TextLayer 精确匹配的真实片段（可能多页）；不是固定坐标色块。
         section_path:
           type:
           - string
@@ -3708,6 +3837,9 @@ components:
           - 'null'
         directed:
           type: boolean
+        cycle:
+          type: boolean
+          description: 仅先修关系可能为true：当前图中沿先修方向从target可回到source，即存在依赖环。
     GraphResponse:
       type: object
       required:
@@ -3825,6 +3957,11 @@ components:
                   type: string
                 name:
                   type: string
+          occurrences:
+            type: array
+            description: 当前 READY 版本中该概念的真实子块证据定位，供人工确认先修关系时选择。
+            items:
+              $ref: '#/components/schemas/ConceptOccurrence'
           related_concepts:
             type: array
             items:
@@ -3881,7 +4018,15 @@ components:
           description: 真实章节路径。
         quote:
           type: string
-          description: 真实子块原文的前500字符；非父块冒充。
+          description: R7：优先返回该概念出现的完整原句（≤500字符），否则按 quote_kind 明确为 section 标题或无句可用时的 chunk 前缀；不伪装成概念级原句。
+        quote_kind:
+          type: string
+          enum:
+          - sentence
+          - section
+          - chunk_prefix
+          default: chunk_prefix
+          description: quote 的真实类型；sentence=含概念原句，section=明确回退章节标题，chunk_prefix=无句无章节时的块前缀。
     ConceptTimeline:
       type: object
       required:
@@ -4016,7 +4161,7 @@ components:
           - rule
           - manual
           - llm
-          description: P0 prerequisite 仅接受显式人工证据登记（manual）；不会根据学期顺序自动推断。
+          description: R7 新登记的 prerequisite 经结构化语义判定器校验，记为 llm（非真实模型验证声明）；R4 遗留 manual prerequisite 只作审计。不会根据学期顺序自动推断。
         cross_semester:
           type: boolean
         cross_course:
@@ -4094,6 +4239,79 @@ components:
           format: date-time
         evidence_snapshot_available:
           type: boolean
+        verification_status:
+          type: string
+          enum:
+          - semantic_verified
+          - legacy_unverified
+          - not_applicable
+          default: not_applicable
+          description: R7 读边界。仅 semantic_verified（judge_method=llm 的 prerequisite）进入当前图谱/详情/轨迹；legacy_unverified 仅在关系详情中审计展示。
+    PrerequisiteCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - source_concept_id
+      - target_concept_id
+      - evidence_chunk_id
+      - human_confirmed
+      properties:
+        source_concept_id:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 先修概念（边的起点）。
+        target_concept_id:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 后继概念（边的终点）。
+        evidence_chunk_id:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 当前 READY 子块完整 ID；必须同时包含先修与后继概念。
+        evidence_quote:
+          type:
+          - string
+          - 'null'
+          maxLength: 300
+          description: 可选的人工选定原句提示；必须是证据块真实子串且同时含两概念。服务端仍独立定位并复核原句，不能以该字段替代语义判定。
+        human_confirmed:
+          type: boolean
+          enum:
+          - true
+          description: 必须显式 true；仅表示人工核对并请求登记，不等于语义通过或置信度。
+    PrerequisiteMutationResponse:
+      type: object
+      required:
+      - outcome
+      - relation
+      - message
+      properties:
+        outcome:
+          type: string
+          enum:
+          - created
+          - updated
+          - unchanged
+          - reverse_conflict_kept_existing
+          - reverse_conflict_replaced_existing
+        relation:
+          $ref: '#/components/schemas/RelationDetail'
+        related_relation_id:
+          type:
+          - string
+          - 'null'
+          description: 反向冲突时被保留或降级的普通相关关系ID。
+        message:
+          type: string
+        assessment:
+          type:
+          - object
+          - 'null'
+          description: 服务端结构化判定记录（仅测试/真实判定器成功时）；含 classification(prerequisite/related_to/unsupported)、reason_code、direction、sentence、char_start/char_end、markers、evidence_strength、llm_confidence、final_confidence、judge_method/impl/model_label、prompt/rule 版本及真实 chunk/document/version/course/semester 来源。失败时同类字段在 error.details 中。
+          additionalProperties: true
     DiffChange:
       type: object
       required:

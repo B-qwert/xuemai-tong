@@ -6,6 +6,8 @@ import type {
   ConceptTimeline,
   GraphQuery,
   GraphResponse,
+  PrerequisiteCreate,
+  PrerequisiteMutationResponse,
   RelationDetail,
 } from '@/types/graph';
 
@@ -46,6 +48,18 @@ export function getConceptTimeline(
 export function getRelation(relationId: string, signal?: AbortSignal): Promise<RelationDetail> {
   return apiRequest<RelationDetail>({
     url: `/graph/relations/${encodeURIComponent(relationId)}`,
+    signal,
+  });
+}
+
+export function createPrerequisite(
+  payload: PrerequisiteCreate,
+  signal?: AbortSignal,
+): Promise<PrerequisiteMutationResponse> {
+  return apiRequest<PrerequisiteMutationResponse>({
+    url: '/graph/prerequisites',
+    method: 'POST',
+    data: payload,
     signal,
   });
 }

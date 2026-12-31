@@ -1,0 +1,77 @@
+.form {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.form summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.note,
+.hint {
+  display: block;
+  margin: 8px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.field {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.field label {
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.field select,
+.field input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 13px;
+}
+
+.field select:focus-visible,
+.field input:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: 1px;
+}
+
+.direction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: #64748b;
+}
+
+.quote {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid #f97316;
+  background: #fff7ed;
+  color: #7c2d12;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.form :global(.ant-alert) {
+  margin-top: 10px;
+}
+
+.form :global(.ant-btn) {
+  margin-top: 12px;
+}

@@ -8,7 +8,9 @@ import { PdfViewer } from '@/components/citations/PdfViewer';
 import {
   classifyPdfError,
   clampPage,
+  findAllExactMatches,
   nextPage,
+  normalizePdfText,
   parsePageInput,
   previousPage,
   resolvePreviewUrl,
@@ -105,6 +107,19 @@ describe('PDF 页码纯逻辑与错误分类', () => {
     expect(resolvePreviewUrl('https://files.example.test/a.pdf', 'http://x')).toBe(
       'https://files.example.test/a.pdf',
     );
+  });
+
+  it('R2：quote 归一化保留中文并移除空白/零宽字符', () => {
+    expect(normalizePdfText(' 梯度\u00a0下降\n法\u200b ')).toBe('梯度下降法');
+    expect(normalizePdfText('Ｇradient  Descent')).toBe('GradientDescent');
+    expect(normalizePdfText('')).toBe('');
+  });
+
+  it('R2：仅在归一化文本完全一致时返回所有匹配位置（含重复）', () => {
+    expect(findAllExactMatches('Alpha Beta AlphaBeta', 'AlphaBeta')).toEqual([0, 9]);
+    expect(findAllExactMatches('梯度 下降与学习率', '梯度下降')).toEqual([0]);
+    expect(findAllExactMatches('abc def', 'abc xyz')).toEqual([]);
+    expect(findAllExactMatches('abc', '')).toEqual([]);
   });
 });
 

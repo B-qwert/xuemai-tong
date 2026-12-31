@@ -80,6 +80,28 @@ class SessionUpdate(ApiModel):
         return value
 
 
+PdfLocationPrecision = Literal[
+    "exact_page",
+    "page_range",
+    "ambiguous",
+    "chunk_start_fallback",
+    "snapshot_only",
+    "unavailable",
+    "not_applicable",
+]
+
+
+class PdfHighlightSegment(ApiModel):
+    """Normalized exact quote text for one PDF page.
+
+    The frontend maps this text to real PDF.js TextLayer nodes. It is not a
+    rectangle/coordinate claim; the UI computes boxes from actual text items.
+    """
+
+    page_no: int
+    text: str
+
+
 class CitationSummary(ApiModel):
     citation_index: int
     citation_id: str
@@ -87,6 +109,10 @@ class CitationSummary(ApiModel):
     semester_name: str | None = None
     course_name: str | None = None
     page_no: int | None = None
+    page_end: int | None = None
+    location_precision: PdfLocationPrecision = "unavailable"
+    location_reason: str | None = None
+    highlight_complete: bool = False
     section_path: str | None = None
     quote: str
     relevance: Literal["high", "medium", "low"] | None = None
@@ -127,6 +153,11 @@ class CitationDetail(ApiModel):
     semester: CitationEntity | None = None
     course: CitationEntity | None = None
     page_no: int | None = None
+    page_end: int | None = None
+    location_precision: PdfLocationPrecision = "unavailable"
+    location_reason: str | None = None
+    highlight_complete: bool = False
+    highlight_segments: list[PdfHighlightSegment] = Field(default_factory=list)
     section_path: str | None = None
     quote: str
     char_offset_start: int | None = None
@@ -305,6 +336,7 @@ class ConceptOccurrence(ApiModel):
     page: int | None = None
     section: str | None = None
     quote: str
+    quote_kind: Literal["sentence", "section", "chunk_prefix"] = "chunk_prefix"
 
 
 class ConceptModel(ApiModel):
@@ -322,6 +354,7 @@ class ConceptModel(ApiModel):
 
 class ConceptDetail(ConceptModel):
     semesters: list[dict[str, str]] = Field(default_factory=list)
+    occurrences: list[ConceptOccurrence] = Field(default_factory=list)
     related_concepts: list[dict[str, object]] = Field(default_factory=list)
     created_at: str | None = None
     updated_at: str | None = None
@@ -371,6 +404,9 @@ class RelationDetail(ApiModel):
     evidence: ConceptRelationEvidence | None = None
     evidence_snapshot_available: bool = True
     created_at: str | None = None
+    verification_status: Literal["semantic_verified", "legacy_unverified", "not_applicable"] = (
+        "not_applicable"
+    )
 
 
 class GraphNodeData(BaseModel):

@@ -162,7 +162,7 @@
 | FR-RAG-02 | BM25 中文检索（jieba 分词） | P0 | 关键词精确命中场景下，BM25 Top-5 含目标 chunk |
 | FR-RAG-03 | RRF 融合两路排名 | P0 | 融合结果按 `rrf_score` 降序；同分时按向量排名优先 |
 | FR-RAG-04 | 学期/课程元数据过滤 | P0 | 指定 `semester_id` 后，返回结果 100% 属于该学期 |
-| FR-RAG-05 | 结果去重（同 chunk、近重复文本） | P0 | 融合后无重复 `chunk_id`；相似度 > 0.95 的 chunk 仅保留一个 |
+| FR-RAG-05 | 结果去重（同 chunk、近重复文本） | P0 | 融合后无重复 `chunk_id`；同版本内相似度 > 0.95 的 chunk 仅保留 RRF 更高分者；普通查询仅当前 READY 版本（current 优先）。**R7 D2 批准的需求变更**：`include_history=true` 且显式请求多个 `version_ids` 时，同一文档跨版本 exact/near 证据均保留（版本内仍去重），不再因 current-only 删除指定历史证据；单历史版本仅版本内去重。跨版本近似文本按同文档高分保留，不得把 current 优先扩展到 >95 近似。未显式请求多版本时不扩大范围、不返回历史证据。 |
 | FR-RAG-06 | 上下文组织（父块扩展 + token 预算） | P0 | 上下文总 token ≤ 配置上限；超限时按分数截断并记录 |
 | FR-RAG-07 | DeepSeek 生成答案 | P0 | 有资料时答案包含 ≥1 条引用；无资料时明确说明未找到 |
 | FR-RAG-08 | 引用由后端绑定，模型不得自造编号 | P0 | 答案中的 `[n]` 必须能在 `citations` 数组中找到；后端校验失败则剥离该角标 |
@@ -180,7 +180,7 @@
 
 | 编号 | 需求 | 优先级 | 验收标准 |
 | --- | --- | --- | --- |
-| FR-AGT-01 | LangGraph 状态图驱动，含意图识别节点 | P0 | 输入"比较两个版本"问题，轨迹中出现 `compare_versions` 而非 `search_knowledge` |
+| FR-AGT-01 | LangGraph 状态图驱动，含意图识别节点 | P0 | LangGraph 状态图含意图识别节点，P0 的 `search_knowledge`/`trace_knowledge`/`locate_source` 三工具可动态选择并经轨迹复核。**R7 D1 裁决（A）**：`compare_versions` 为 P1/DEFERRED，不属 P0 验收范围；未实现时比较两个版本的意图由检索两版本内容降级（05 §5.3），不得在轨迹或演示中声称已实现该工具。替代旧版 §4.6 中“轨迹中必须出现 compare_versions”的过期示例。 |
 | FR-AGT-02 | **P0 的 3 个工具**可被动态选择（`search_knowledge`/`trace_knowledge`/`locate_source`） | P0 | 构造 3 类问题，各自触发对应工具（工具选择正确率目标 ≥ 70%，**待实验验证**） |
 | FR-AGT-03 | 多步骤执行（≥2 次工具调用） | P0 | 跨学期溯源问题轨迹含 ≥2 个 `tool_start` |
 | FR-AGT-04 | 证据不足时重新检索 | P0 | 构造低分召回场景，轨迹出现 `retry` 计数递增，且 `retry_count ≤ 2` |
@@ -193,11 +193,11 @@
 
 | 编号 | 需求 | 优先级 | 验收标准 |
 | --- | --- | --- | --- |
-| FR-KGP-01 | 从文档中抽取知识概念 | P0 | 对样例集抽取概念数 > 0，抽样 20 个概念人工判断相关性 ≥ 60% |
+| FR-KGP-01 | 从文档中抽取知识概念 | P0 | 对样例集抽取概念数 > 0；抽样 20 个固定概念按批准 rubric 判断相关性 ≥ 60%（≥12/20）。**R7 D3 验收方法变更**：由 AI 辅助独立交叉评审替代原“人工判断”方法；`AI_REVIEW != HUMAN_REVIEW`、`human_verified=false`，本方法不等于真人/专家验收，原人工门槛未被声称已执行。样本 20 与 60% 阈值不变，且评审前冻结样本与 SHA256。 |
 | FR-KGP-02 | 概念名称规范化与同义合并（**基于规范名/别名/显式同义，不依赖向量自动合并**） | P0 | "梯度下降法"/"Gradient Descent"/"梯度下降" 合并为同一 `concept`；向量相似仅作候选，不单独决定合并 |
 | FR-KGP-03 | 构建"出现于"关系（概念→文档） | P0 | 每个概念至少 1 条 `appears_in` 关系 |
 | FR-KGP-04 | 构建跨课程语义相关关系 | P0 | 图谱中存在跨 ≥2 门课程的 `related_to` 边 |
-| FR-KGP-05 | 区分"语义相关"与"前置依赖" | P0 | `prerequisite_of` 边必须带 `evidence_chunk_id` 与 `confidence`；无证据不得建边 |
+| FR-KGP-05 | 区分"语义相关"与"前置依赖" | P0 | `prerequisite_of` 边必须带真实当前 READY child 的 `evidence_chunk_id`、`evidence_quote`（原始依赖句）与 `confidence`；无证据不得建边。须由服务端检查否定/条件/普通相关/方向等必要条件，并经结构化语义判定（LLM 判定 + 原文，失败关闭）复核；仅同块共现不得建先修。`confidence = llm_confidence × evidence_strength`，两项均须 ≥ 0.6（R7 实现；真实模型验证未授权时标记 `IMPLEMENTED_PENDING_MODEL_VERIFICATION`）。R4 遗留 manual 未核实边不展示为已确认先修。 |
 | FR-KGP-06 | 关系证据绑定 | P0 | 每条 `related_to`/`prerequisite_of` 边可查到 ≥1 个支撑 chunk |
 | FR-KGP-07 | 图谱查询 API（按学期/课程/概念/深度） | P0 | `GET /api/v1/graph?root_type=course&root_id=&depth=2` 返回 Cytoscape 格式 |
 | FR-KGP-08 | 版本演化关系 | P1 | 同一文档两版本间存在 `evolves_to` 边 |
@@ -371,7 +371,7 @@ sequenceDiagram
 | 7 | 完整 Docker 部署 | P0 | 非演示必需 | 保留 Dockerfile 设计，P0 只保证本地直跑 |
 | 8 | 大规模性能测试（5 万 chunk 压测） | P0 | 数据规模达不到 | 保留基础性能记录（1 万 chunk 量级） |
 | 9 | 基础登录注册与用户数据隔离 | P2 | **本次调整为 P1** | 保留 users 表、user_id 字段、`get_current_user()` 桩（见 §8） |
-| 10 | 版本对比工具（`compare_versions`） | P0 | 依赖版本分析 | 保留接口，未实现时智能体改用检索 |
+| 10 | 版本对比工具（`compare_versions`） | **P1（R7 D1：P1/DEFERRED）** | 依赖版本分析 | 保留接口，未实现时智能体改用检索；不属 P0 验收，见 AC-903 与 T-511 |
 
 ### 7.3 降为 P2 或明确不实现
 

@@ -31,6 +31,10 @@ export interface CitationSummary {
   semester_name?: string | null;
   course_name?: string | null;
   page_no?: number | null;
+  page_end?: number | null;
+  location_precision?: PdfLocationPrecision;
+  location_reason?: string | null;
+  highlight_complete?: boolean;
   section_path?: string | null;
   quote?: string | null;
   relevance?: Relevance | null;
@@ -65,6 +69,11 @@ export interface CitationDetail extends AnswerTrustFields {
   semester?: { id: string; name: string } | null;
   course?: { id: string; name: string } | null;
   page_no?: number | null;
+  page_end?: number | null;
+  location_precision?: PdfLocationPrecision;
+  location_reason?: string | null;
+  highlight_complete?: boolean;
+  highlight_segments?: PdfHighlightSegment[];
   section_path?: string | null;
   quote: string;
   char_offset_start?: number | null;
@@ -77,6 +86,20 @@ export interface CitationDetail extends AnswerTrustFields {
   created_at?: ISODateTime;
   /** 后端当前实现已返回的不可变标题快照。 */
   document_title?: string | null;
+}
+
+export type PdfLocationPrecision =
+  | 'exact_page'
+  | 'page_range'
+  | 'ambiguous'
+  | 'chunk_start_fallback'
+  | 'snapshot_only'
+  | 'unavailable'
+  | 'not_applicable';
+
+export interface PdfHighlightSegment {
+  page_no: number;
+  text: string;
 }
 
 export interface ChatMessage extends AnswerTrustFields {

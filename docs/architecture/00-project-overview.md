@@ -117,11 +117,11 @@
 
 系统行为：`search_knowledge`（当前课程上下文）+ `analyze_application`（历史资料可复用性分析）→ 输出"可复用要点 + 差异点 + 引用"。
 
-### S3 课件版本对比
+### S3 课件版本对比（R7 D1：MVP 降级为检索；`compare_versions` 为 P1/DEFERRED）
 
 > "这门课第 3 版课件比第 1 版多了什么？"
 
-系统行为：`compare_versions` → 段落级 diff → 变更摘要 + 新增/删除片段引用。
+系统行为（R7 D1 = A，替代旧愿景式描述）：MVP/P0 **不实现** `compare_versions`；用户比较两个版本的意图由 `search_knowledge` 分别检索两版本内容并区分引用版本降级处理（05 §5.3）。`compare_versions` 的段落级 diff、变更摘要与新增/删除片段引用仅作为 P1/DEFERRED 目标保留（T-511、AC-903，未实现时标注“未实现”）；演示与验收不得声称已交付该 P0 工具。
 
 ### S4 原文定位核验
 
