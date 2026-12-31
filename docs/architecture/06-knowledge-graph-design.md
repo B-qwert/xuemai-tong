@@ -725,6 +725,8 @@ flowchart TD
 
 评估方法见 [11 测试评估 §8](./11-testing-evaluation.md#8-引用准确性评估方案)。
 
+> **口径说明（R10 RCR-001）**：上表“概念相关性/关系准确率”的“人工判断”是一般图谱质量目标（尚未执行，不作为 FR-KGP-01 验收门槛，也不声称真人评审已发生）；FR-KGP-01 的正式验收方法按 RCR-001 为 AI 辅助评审（`human_verified=false`，AI 评审覆盖比例不是客观准确率）。
+
 ---
 
 ## 12. 实现优先级与裁剪方案
@@ -786,7 +788,7 @@ flowchart TD
 3. **分层配额**：每文档硬上限 slide 20 / note 15 / paper 10 / exercise 8 / other 10，任何来源不可突破。词典池最多 `floor(0.70×L)`（20→14、15→10、10→7、8→5、10→7）；有足够合格生成候选时余下名额留给标题/关键词生成池。生成不足时词典可按确定排序借回空额；词典不足时生成补满。词典内部按文档内词频降序、权重降序、命中块数降序、规范化名确定排序；生成按标题优先、固定 TF-IDF/POS 分数、命中块数、名称确定排序。
 4. **全局 3,000**：按用户统计全部 Concept 行（含人工/LLM）。达到上限后不新增自动概念，也不新增自动 occurrence；不删除既有概念、别名或 manual/LLM occurrence。新概念按“审核词典/标题优先（priority≤1）→跨文档出现数降序→文档内确定性分数降序→规范化名”排序录取剩余容量。刷新返回 `ConceptRefreshReport`（`refresh_user_concepts_with_report`），记录 `filtered[name/source/reason_code]`、每文档配额统计、容量前数量、新增录取数、被全局上限跳过列表；`refresh_user_concepts` 保持原返回 ID 列表的兼容接口。分块前已丢弃的停用词/POS 不符合词不进入报告；仅进入候选后的拒绝记录原因。
 5. **来源与 quote**：ConceptOccurrence 仍绑定真实 chunk/version/course/semester/page/section；`ConceptDetail.occurrences` 仅当前 READY/owned/child。`quote` 优先返回含该概念（名称/成表别名）的原句（≤500字符，`quote_kind=sentence`）；标题概念无正文命中时明确回退 `section` 标题（`quote_kind=section`）；两者皆无时返回 `chunk_prefix`，不伪装为原句。同概念跨课程/学期复用同一 `(user_id, normalized_name)` 节点但 occurrence 各自保留真实来源；稳定 ID 与幂等刷新保持不变。
-6. **验收**：抽取功能测试须覆盖 R5 噪声、note 词典/生成分层、各 doc_type 上限、全局 3000、符号规范化、标题规则、关键词最小证据、quote 类型、跨课程/学期来源与幂等。功能测试通过不替代 20 概念评审；D3 批准的 AI 辅助交叉评审结果与局限见 R7 交付报告，`human_verified=false`。
+6. **验收**：抽取功能测试须覆盖 R5 噪声、note 词典/生成分层、各 doc_type 上限、全局 3000、符号规范化、标题规则、关键词最小证据、quote 类型、跨课程/学期来源与幂等。功能测试通过不替代 20 概念评审；D3 批准的 AI 辅助交叉评审结果与局限见 R7 交付报告，且已由阶段九 R10 项目总协调决策 A 通过 RCR-001 正式确认验收方法变更并生效；`human_verified=false`，AI 评审覆盖比例不是客观准确率，不称为真人/专家评审（`docs/planning/requirement-change-records/RCR-001-fr-kgp-01-ai-assisted-review.md`）。
 
 ## 16. 相关文档
 

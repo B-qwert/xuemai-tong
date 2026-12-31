@@ -207,3 +207,20 @@ C-02/C-07 是**范围收窄**而非取消，C-10/C-11 暂未裁剪（第二道�
 | FR-RAG-07/FR-AGT-02 真实模型验证 | R6 R7-07 | D4=later：`REAL_MODEL_VERIFICATION = NOT_AUTHORIZED` | 不实现验证执行、不读 Key、不发真实请求 | 默认 ZeroBudget/无真实 HTTP 的测试与边界证据 | `final-status.json`、`reports/12`、`reports/10` |
 
 **重要边界**：本表是开发实现与自测追踪，不改变原 P0/P1 优先级，也不代表 R7 已通过独立验收或阶段九/产品最终验收。D3 是已记录的验收方法变更，原“人工判断”字面要求与 `human_verified=false` 的差异必须在 R8 复核中保留披露。
+
+---
+
+## 9. R10 正式需求变更追踪（2026-12-31，FR-KGP-01 验收方法）
+
+> 依据：阶段九 R10 项目总协调正式决策 A。本节只记录 FR-KGP-01 验收方法的正式变更追踪，不改变实现与其他需求。原 2026-12-19 映射、R7 §8 增量与历史要求版本均保留。
+
+| 追踪项 | 变更前（M18 原始，`4cce088`） | R7 中期（D3） | R10 正式变更后（RCR-001 / 决策 A） | 证据 |
+| --- | --- | --- | --- | --- |
+| 原始需求 FR-KGP-01 | `01-requirements.md` L196：抽样 20 个概念**人工判断**相关性 ≥60% | 追加“R7 D3 验收方法变更”说明，未正式受理 | 标注 **R10 正式需求变更 RCR-001**：验收方法正式变更为 **AI 辅助评审**（双轮独立 + 第三上下文仲裁 + 一致率统计）；样本 20/阈值 60% 不变 | `docs/architecture/01-requirements.md` L196；`round-10-authorized-verification/reports/01-fr-kgp-01-requirement-change-report.md` |
+| 验收标准 AC-601 | 人工抽查准确率 ≥60%（目标，待实测） | 写入 AI 辅助独立交叉评审与 `human_verified=false` | 标注 RCR-001 正式生效；强制披露 `AI_REVIEW != HUMAN_REVIEW`、`human_verified=false`、AI 覆盖比例不是客观准确率、不称真人/专家评审、原历史版本保留 | `docs/planning/acceptance-criteria.md` AC-601 |
+| 设计/测试条款 | 功能测试与 20 概念评审分离 | 06 §15.2、11 §15.2 引用 D3 | 06 §15.2 / 11 §15.2 追加 RCR-001 正式变更引用与局限 | `docs/architecture/06-knowledge-graph-design.md` §15.2；`11-testing-evaluation.md` §15.2 |
+| 变更记录 | 无 | 无独立 RCR | 新增 `docs/planning/requirement-change-records/RCR-001-fr-kgp-01-ai-assisted-review.md`（含变更前原文、过程、变更后口径、追踪表、强制披露） | RCR-001 |
+| 原始评审证据 | 无 | 20 条冻结样本、双轮独立评审、第三上下文仲裁、一致率 18/20 | **保留只读引用，不修改、不重抽样、不重跑原始评审数据** | `round-07-coordination-repairs/reports/06-fr-kgp-01-ai-review-report.md`、`evidence/r7-kgp01-ai-samples.json`（SHA256 `4e3ec014...`）、`evidence/ai-review/r7-ai-review-final.json`（SHA256 `e12aac0b...`） |
+| FR-KGP-01 验收口径状态 | 未执行（无真人评审） | 方法未正式受理 | 按正式变更后口径：**满足**（仅表示该方法与冻结证据满足新验收口径；不声称原始人工评审发生） | R10 `reports/01`、`final-status.json` |
+
+**R10 边界声明**：人工评审仍未发生，`human_verified=false`；AI 评审覆盖比例（R7：20/20）不是客观准确率；本节不把 AI 评审等同于真人或专家评审；不改变其他 P0/P1 状态，不代表阶段九或产品最终验收已通过。

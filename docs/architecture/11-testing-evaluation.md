@@ -713,6 +713,6 @@ evaluation/
 ## 15. R7 协调修复测试规范增量（2026-12-31）
 
 1. **FR-KGP-05（R7-01）**：默认 `pytest` 使用本地注入脚本 judge（零远程）验证原句/方向/否定/条件/普通相关/不完整句/方向颠倒/过期版本/非 READY/伪造 chunk/低置信/重复/自环/依赖环/判定器未配置或超时/非 JSON/索引或引文不合法/提示注入；同时保留 R4 冲突/环/失效/跨用户机械回归。真实本地 HTTP 测试和 Edge 使用同一注入测试 judge，明确不称为真实 DeepSeek 验证。默认生产边界 ZeroBudget 的 503 失败关闭测试必须存在；真实模型真实输出单独授权（D4 未授权，不执行）。
-2. **FR-KGP-01（R7-02）**：新增噪声词/词典泛词排除、词典/生成分层配额（note 19 词典+合格生成）、各 doc_type 硬上限、用户级 3,000（含不删除人工 occurrence）、符号敏感规范化、标题规则、关键词最小证据、quote_kind、跨课程/学期来源与幂等；`refresh_user_concepts_with_report` 的过滤原因和配额统计需有断言。功能测试通过后冻结 20 个样本与 SHA256，按 D3 做 AI 辅助两独立评分+第三仲裁，报告 `human_verified=false`。
+2. **FR-KGP-01（R7-02）**：新增噪声词/词典泛词排除、词典/生成分层配额（note 19 词典+合格生成）、各 doc_type 硬上限、用户级 3,000（含不删除人工 occurrence）、符号敏感规范化、标题规则、关键词最小证据、quote_kind、跨课程/学期来源与幂等；`refresh_user_concepts_with_report` 的过滤原因和配额统计需有断言。功能测试通过后冻结 20 个样本与 SHA256，按 D3 做 AI 辅助两独立评分+第三仲裁，报告 `human_verified=false`；该方法变更已由 R10 项目总协调决策 A 通过 RCR-001 正式确认生效（见 `docs/planning/requirement-change-records/RCR-001-fr-kgp-01-ai-assisted-review.md`），AI 评审覆盖比例不得写成客观准确率。
 3. **D-03（R7-04）**：单元覆盖普通 current、显式单历史、显式多版本 exact/near 保留、版本内去重、current 缺失/歧义/非 READY、不同文档、阈值=95、Top-K 回补/审计、确定性；真实隔离 API 以本地 Ollama embedding 上传两版本并验证三种请求模式，零 DeepSeek。原 R4 的 near current 优先断言迁移为高分保留并记录理由；R4 before/after 原始结果不改。
 4. **测试报告口径**：必须披露 collected/passed/failed/skipped/未执行/耗时/跳过原因；skipped 不计 passed；Mock/本地注入 judge/真实本地 API 分开陈述；不得把 R4/R5 历史数字当作 R7 本轮结果。
