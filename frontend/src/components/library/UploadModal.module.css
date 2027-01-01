@@ -99,6 +99,43 @@
   gap: 12px;
 }
 
+.moreOptions {
+  border: 1px solid var(--xm-line-soft);
+  border-radius: 12px;
+  background: #fbfcfe;
+  padding: 0 14px;
+}
+
+.moreOptions summary {
+  padding: 10px 0;
+  color: var(--xm-ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.moreOptions summary::-webkit-details-marker {
+  display: none;
+}
+
+.moreOptions summary::after {
+  content: '展开';
+  float: right;
+  color: var(--xm-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.moreOptions[open] summary::after {
+  content: '收起';
+}
+
+.moreOptions > .field,
+.moreOptions > .fieldsGrid {
+  margin-bottom: 12px;
+}
+
 .field {
   display: flex;
   flex-direction: column;

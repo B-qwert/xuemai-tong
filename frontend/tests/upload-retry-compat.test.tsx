@@ -145,25 +145,24 @@ describe('上传任务查询重试与重新索引', () => {
 
     setup();
     const dialog = await chooseAndStart(user);
-    expect(await within(dialog).findByText('无法获取处理任务状态')).toBeInTheDocument();
+    expect(await within(dialog).findByText('暂时无法获取处理进度')).toBeInTheDocument();
     expect(within(dialog).getByText(/任务查询暂时失败/)).toBeInTheDocument();
     expect(reindexDocument).not.toHaveBeenCalled();
     expect(getTask).toHaveBeenCalledTimes(1);
     expect(getTask).toHaveBeenLastCalledWith('task_1', expect.any(AbortSignal));
 
-    await user.click(within(dialog).getByRole('button', { name: '重试查询' }));
-    expect(await within(dialog).findByText('后端处理失败')).toBeInTheDocument();
-    expect(within(dialog).getByText(/PARSE_FAILED/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: '重试' }));
+    expect(await within(dialog).findByText('资料处理失败')).toBeInTheDocument();
     expect(within(dialog).getByText(/后端解析失败/)).toBeInTheDocument();
     expect(getTask).toHaveBeenCalledTimes(2);
     expect(getTask).toHaveBeenLastCalledWith('task_1', expect.any(AbortSignal));
     expect(reindexDocument).not.toHaveBeenCalled();
 
-    await user.click(within(dialog).getByRole('button', { name: /重新索引（重试）/ }));
+    await user.click(within(dialog).getByRole('button', { name: '重新处理' }));
     await waitFor(() =>
       expect(reindexDocument).toHaveBeenCalledWith('doc_upload_1', 'ver_upload_1'),
     );
-    expect(await within(dialog).findByText('模拟处理完成：索引状态为可检索')).toBeInTheDocument();
+    expect(await within(dialog).findByText('演示流程完成')).toBeInTheDocument();
     expect(getTask).toHaveBeenCalledTimes(3);
     expect(getTask).toHaveBeenLastCalledWith('task_2', expect.any(AbortSignal));
   }, 60000);
@@ -174,10 +173,10 @@ describe('上传任务查询重试与重新索引', () => {
     vi.mocked(getDocumentVersionStatus).mockResolvedValue('embedding');
     setup();
     const dialog = await chooseAndStart(user);
-    expect(await within(dialog).findByText('处理任务已完成，但资料尚未就绪')).toBeInTheDocument();
+    expect(await within(dialog).findByText('处理已结束，但资料尚未就绪')).toBeInTheDocument();
     expect(
-      within(dialog).getByText(/当前版本索引状态为“向量化中”，尚未可检索/),
+      within(dialog).getByText(/当前资料状态为“正在整理”，请稍后在资料详情里查看/),
     ).toBeInTheDocument();
-    expect(within(dialog).queryByText('模拟处理完成：索引状态为可检索')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('演示流程完成')).not.toBeInTheDocument();
   }, 60000);
 });

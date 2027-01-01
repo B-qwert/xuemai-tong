@@ -50,35 +50,23 @@ export function HistoryScopeControl({
           aria-haspopup="dialog"
           aria-expanded={controller.pickerOpen}
         >
-          版本范围
+          查找旧版本
         </Button>
         {!controller.enabled ? (
           <span className={styles.summary}>
             <Tag color="default">默认</Tag>
-            <span className={styles.summaryText}>仅当前版本 · 不发送历史字段</span>
+            <span className={styles.summaryText}>只查最新版本</span>
           </span>
         ) : controller.selectedIds.length === 0 ? (
           <span className={styles.summary}>
-            <Tag color="warning">显式历史范围</Tag>
-            <span className={styles.summaryText}>尚未选择版本 · 禁止发送</span>
+            <Tag color="warning">尚未选择</Tag>
+            <span className={styles.summaryText}>请选择要查找的版本</span>
           </span>
         ) : (
           <span className={styles.summary} title={selectedNames}>
-            <Tag color="blue">显式历史范围</Tag>
-            <span className={styles.summaryText}>
-              已选 {controller.selectedIds.length} 个版本：{selectedNames}
-            </span>
+            <Tag color="blue">查找旧版本</Tag>
+            <span className={styles.summaryText}>已选 {controller.selectedIds.length} 个版本</span>
           </span>
-        )}
-        {controller.enabled && !locked && (
-          <Button
-            type="link"
-            size="small"
-            className={styles.clearButton}
-            onClick={() => controller.setHistoryEnabled(false)}
-          >
-            恢复默认
-          </Button>
         )}
       </div>
       {controller.notice && (
@@ -98,7 +86,7 @@ export function HistoryScopeControl({
       <Drawer
         open={controller.pickerOpen}
         onClose={controller.closePicker}
-        title="选择版本范围"
+        title="查找旧版本"
         width={640}
         destroyOnHidden
         className={styles.drawer}
@@ -106,10 +94,10 @@ export function HistoryScopeControl({
           <div className={styles.drawerFooter}>
             <span>
               {!controller.enabled
-                ? '当前为默认：仅当前版本，不发送历史字段。'
+                ? '当前只查找最新版本。'
                 : controller.selectedIds.length === 0
-                  ? '未选择版本：页面会阻止发送历史请求。'
-                  : `将发送 include_history=true 和 ${controller.selectedIds.length} 个实际选中的 version_ids；后端仍负责最终校验。`}
+                  ? '请至少选择一个版本。'
+                  : `将在所选的 ${controller.selectedIds.length} 个版本中查找。`}
             </span>
             <Button type="primary" onClick={controller.closePicker}>
               完成
@@ -119,62 +107,58 @@ export function HistoryScopeControl({
       >
         <div className={styles.drawerContent}>
           <p className={styles.lead}>
-            默认只使用当前版本。只有在这里主动启用并勾选版本后，下一次提问才会携带显式历史范围；
-            页面不会自动加入所有历史版本，也不会让模型自行扩大范围。
+            默认只查找每份资料的最新版本。开启后，可以指定要查找的旧版本。
           </p>
           <div className={styles.modeRow}>
             <div>
-              <strong>启用历史版本范围</strong>
-              <p>
-                关闭开关会立即清空已选版本，恢复默认仅当前版本。切换会话或学期、课程、资料类型时，
-                本页选择也会被清除。
-              </p>
+              <strong>查找旧版本</strong>
+              <p>关闭后会恢复为只查最新版本；更改上面的资料范围时，这里的选择也会被清空。</p>
             </div>
             <Switch
               checked={controller.enabled}
               onChange={controller.setHistoryEnabled}
               disabled={locked}
-              aria-label="启用历史版本范围"
+              aria-label="查找旧版本"
             />
           </div>
           {locked && (
             <Alert
               type="info"
               showIcon
-              message="当前暂不能修改版本范围"
-              description="正在接收回答或核验版本列表。完成或停止本次请求后可重新选择。"
+              message="请稍后再选择"
+              description="回答生成完成后，就可以在这里选择旧版本了。"
             />
           )}
           {mode === 'mock' && (
             <Alert
               type="warning"
               showIcon
-              message="临时 Mock：仅验证范围字段与回显"
-              description="这里的版本来自前端 Mock 资料/版本接口，回答仍是固定剧本；范围回显不代表真实历史检索或真实模型结果。"
+              message="演示模式"
+              description="这里的版本来自演示数据，回答也是预先准备的示例。"
             />
           )}
           {!controller.enabled ? (
             <Alert
               type="info"
               showIcon
-              message="当前请求范围：默认仅当前版本"
-              description="启用开关后才会读取可选版本；未选择任何版本时无法发送显式历史请求。"
+              message="当前只查找最新版本"
+              description="打开上面的开关后，才会让你选择要查找的旧版本。"
             />
           ) : controller.loading && !controller.loaded ? (
-            <LoadingState label="正在从资料与版本接口读取可选版本" rows={5} />
+            <LoadingState label="正在读取可选版本" rows={4} />
           ) : controller.error ? (
             <Alert
               type="error"
               showIcon
-              message="版本列表读取失败，不能选择历史范围"
-              description={`${controller.error.code} · ${controller.error.message}。未发送任何历史请求，也不会自动回退到当前版本。`}
+              message="可选版本加载失败"
+              description={controller.error.message}
               action={
                 <Button
                   size="small"
                   icon={<RefreshCw size={12} aria-hidden="true" />}
                   onClick={() => void controller.refresh()}
                 >
-                  重试读取
+                  重试
                 </Button>
               }
             />
@@ -182,11 +166,9 @@ export function HistoryScopeControl({
             <>
               <div className={styles.catalogSummary} role="status">
                 <span>
-                  共 <strong>{selectableCount}</strong> 个可选版本
+                  共 <strong>{selectableCount}</strong> 个版本可选
                 </span>
-                {unavailableCount > 0 && (
-                  <span>{unavailableCount} 个不可选版本（未就绪、不可用或归属未知）</span>
-                )}
+                {unavailableCount > 0 && <span>另有 {unavailableCount} 个版本暂不可选</span>}
                 <Button
                   type="text"
                   size="small"
@@ -194,23 +176,23 @@ export function HistoryScopeControl({
                   icon={<RefreshCw size={12} aria-hidden="true" />}
                   onClick={() => void controller.refresh()}
                 >
-                  刷新列表
+                  刷新
                 </Button>
               </div>
               {controller.failedDocuments.length > 0 && (
                 <Alert
                   type="warning"
                   showIcon
-                  message={`${controller.failedDocuments.length} 份资料的版本列表读取失败`}
-                  description={`未把这些资料的任何版本列为可选：${controller.failedDocuments
-                    .map((item) => `${item.document_title}（${item.message}）`)
-                    .join('；')}`}
+                  message={`${controller.failedDocuments.length} 份资料的版本暂时读不出来`}
+                  description={controller.failedDocuments
+                    .map((item) => item.document_title)
+                    .join('、')}
                 />
               )}
               {controller.options.length === 0 ? (
                 <EmptyState
-                  title="当前资料范围内没有可选版本"
-                  description="只列出未删除且已就绪的版本；可调整资料范围或稍后刷新。当前仍可关闭历史模式使用默认仅当前版本。"
+                  title="没有可选的旧版本"
+                  description="只有已经处理好的版本才会出现在这里。"
                   compact
                 />
               ) : (
@@ -227,8 +209,8 @@ export function HistoryScopeControl({
                         <header className={styles.groupHead}>
                           <h3>{first.document_title}</h3>
                           <p>
-                            课程：{first.course_name ?? '接口未提供'}
-                            {first.semester_name ? ` · 学期：${first.semester_name}` : ''}
+                            {first.course_name ?? '未填写课程'}
+                            {first.semester_name ? ` · ${first.semester_name}` : ''}
                           </p>
                         </header>
                         <div className={styles.options}>
@@ -262,13 +244,12 @@ export function HistoryScopeControl({
                                             : 'default'
                                       }
                                     >
-                                      {historyVersionRoleLabel(option.role)}
+                                      {option.role === 'current'
+                                        ? '最新版本'
+                                        : option.role === 'historical'
+                                          ? '旧版本'
+                                          : '版本'}
                                     </Tag>
-                                    {option.selectable ? (
-                                      <Tag color="success">可选用</Tag>
-                                    ) : (
-                                      <Tag>不可选</Tag>
-                                    )}
                                   </span>
                                   <span className={styles.fileName}>{option.file_name}</span>
                                   <span className={styles.optionMeta}>
@@ -291,10 +272,7 @@ export function HistoryScopeControl({
               )}
             </>
           )}
-          <p className={styles.footnote}>
-            发送的 version_ids 仅代表用户意图。后端仍须校验当前用户、课程/学期范围、资料未删除及版本
-            READY；回答正文中提到的版本不等于后端确认的检索范围。
-          </p>
+          <p className={styles.footnote}>系统会再次确认所选版本确实可用，然后才开始查找。</p>
         </div>
       </Drawer>
     </div>

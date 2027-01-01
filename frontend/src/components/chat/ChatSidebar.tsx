@@ -11,8 +11,6 @@ import {
 } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
-import { getApiMode } from '@/api/client';
-import { ModeBadge } from '@/components/common/ModeBadge';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews';
 import { Brand } from '@/components/layout/Brand';
 import { useChatStore } from '@/stores/chatStore';
@@ -22,16 +20,15 @@ import { formatDateTime } from '@/utils/format';
 import styles from './ChatSidebar.module.css';
 
 const NAV_ITEMS = [
-  { to: '/dashboard', label: '概览', icon: LayoutDashboard },
-  { to: '/library', label: '资料', icon: LibraryBig },
+  { to: '/dashboard', label: '首页', icon: LayoutDashboard },
+  { to: '/library', label: '资料库', icon: LibraryBig },
   { to: '/chat', label: '问答', icon: MessageSquareText },
-  { to: '/graph', label: '图谱', icon: Waypoints },
+  { to: '/graph', label: '知识脉络', icon: Waypoints },
 ];
 
 export function ChatSidebar(): React.ReactElement {
   const navigate = useNavigate();
   const location = useLocation();
-  const mode = getApiMode();
   const {
     sessions,
     sessionsLoading,
@@ -172,7 +169,7 @@ export function ChatSidebar(): React.ReactElement {
         ) : sessions.length === 0 ? (
           <EmptyState
             title="还没有历史会话"
-            description="在右侧提出第一个问题后，会话会保存在这里。"
+            description="提出第一个问题后，会话会自动保存在这里。"
             compact
           />
         ) : (
@@ -236,14 +233,6 @@ export function ChatSidebar(): React.ReactElement {
         )}
       </div>
 
-      <div className={styles.sideFoot}>
-        <ModeBadge mode={mode} compact />
-        <p>
-          只显示公开工具轨迹；真实对话不写入浏览器存储。
-          {mode === 'mock' ? ' Mock 会话仅在当前标签页的 sessionStorage 中恢复。' : ''}
-        </p>
-      </div>
-
       <Modal
         open={manage !== null && manage.type === 'rename'}
         title="重命名会话"
@@ -293,7 +282,7 @@ export function ChatSidebar(): React.ReactElement {
       >
         <p className={styles.deleteText}>
           确认删除会话“{manage?.session.title}
-          ”吗？删除后该会话的消息、引用与执行记录将一并删除，不可恢复。
+          ”吗？删除后，这次会话的消息和引用记录会一并删除，无法恢复。
         </p>
         {manageError && (
           <Alert

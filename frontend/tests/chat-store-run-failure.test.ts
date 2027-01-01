@@ -56,7 +56,7 @@ describe('chatStore AgentRun 恢复失败', () => {
 
     await useChatStore.getState().retryLast();
     expect(state.streaming).toBe(false);
-    expect(useChatStore.getState().retryBlockedNotice).toContain('原始请求范围');
+    expect(useChatStore.getState().retryBlockedNotice).toContain('找不到上次提问时使用的资料范围');
     // 只有一次范围读取请求；不存在刷新后自动重发问答或再取范围的行为。
     expect(getAgentRunMock).toHaveBeenCalledTimes(1);
   });

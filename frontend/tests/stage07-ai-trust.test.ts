@@ -92,7 +92,8 @@ describe('问答终态与信任展示', () => {
     });
     const mixed = finalOutcome('succeeded', { trust: { citation_status: 'mixed' } });
     expect(mixed.status).toBe('degraded');
-    expect(mixed.degradedReasonHint).toContain('citation_status=mixed');
+    expect(mixed.degradedReasonHint).toContain('部分引用未通过核对');
+    expect(mixed.degradedReasonHint).not.toContain('citation_status');
     expect(mixed.trustWarning).toBe(true);
     expect(finalOutcome('succeeded', { trust: { citation_status: 'invalid' } }).status).toBe(
       'degraded',
@@ -123,11 +124,12 @@ describe('问答终态与信任展示', () => {
   });
 
   it('语义支持缺失/not_checked 只显示未核验，不把引用合法写成事实已验证', () => {
-    expect(semanticSupportLabel(undefined)).toBe('语义未核验');
-    expect(semanticSupportLabel(null)).toBe('语义未核验');
-    expect(semanticSupportLabel('not_checked')).toBe('语义未核验');
-    expect(semanticSupportLabel('custom_state')).toContain('前端未独立核验');
+    expect(semanticSupportLabel(undefined)).toBe('内容尚未核验');
+    expect(semanticSupportLabel(null)).toBe('内容尚未核验');
+    expect(semanticSupportLabel('not_checked')).toBe('内容尚未核验');
+    expect(semanticSupportLabel('custom_state')).toBe('内容核验：custom_state');
     expect(semanticSupportLabel('custom_state')).not.toContain('事实已验证');
+    expect(semanticSupportLabel('custom_state')).not.toContain('已验证');
   });
 
   it('来源合法、文件可用性与语义支持分开判断，未知状态不被误报为不可用', () => {
@@ -145,7 +147,7 @@ describe('问答终态与信任展示', () => {
         created_at: '2026-12-21T00:00:00Z',
         file_available: false,
       } as CitationDetail),
-    ).toBe('来源文件不可用');
+    ).toBe('原文暂不可用');
     expect(
       sourceAvailabilityLabel({
         id: 'c',
@@ -155,7 +157,7 @@ describe('问答终态与信任展示', () => {
         is_valid: true,
         created_at: '2026-12-21T00:00:00Z',
       } as CitationDetail),
-    ).toBe('来源文件可用性未提供');
+    ).toBe('原文状态待确认');
     expect(
       sourceAvailabilityLabel({
         id: 'c-invalid-with-flag',
@@ -167,7 +169,7 @@ describe('问答终态与信任展示', () => {
         file_available: true,
         file_url: '/api/v1/documents/d/versions/v/file',
       }),
-    ).toBe('引用已失效，不提供文件入口');
+    ).toBe('引用已失效');
   });
 
   it('PDF 用真实页码，非 PDF 只用章节/段落与原文摘录，不伪造页码', () => {

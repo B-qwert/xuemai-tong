@@ -40,8 +40,8 @@ describe('任务 stage 归一化与安全错误读取', () => {
   it('未知 stage 安全归一为 unknown，文案不崩溃也不猜测具体阶段', () => {
     expect(normalizeTaskStage('vector_upload')).toBe('unknown');
     expect(normalizeTaskStage(123)).toBe('unknown');
-    expect(taskStageLabel('chunking')).toBe('切分文本块');
-    expect(taskStageLabel('vector_upload')).toBe('其他处理阶段');
+    expect(taskStageLabel('chunking')).toBe('划分段落');
+    expect(taskStageLabel('vector_upload')).toBe('处理中');
     expect(taskStageLabel(null)).toBe('等待开始');
   });
 
@@ -85,18 +85,18 @@ describe('TaskProgress 的准确状态展示', () => {
     progress: 100,
   };
 
-  it('任务 succeeded 但资料仍为 embedding 时明确提示尚未可检索', () => {
+  it('任务 succeeded 但资料仍为 embedding 时明确提示资料还在处理', () => {
     render(<TaskProgress task={succeeded} documentStatus="embedding" />);
-    expect(
-      screen.getByText('处理任务已完成，但资料索引状态为“向量化中”，尚未可检索。'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('向量化中')).toBeInTheDocument();
+    expect(screen.getByText('资料还在处理：正在整理内容')).toBeInTheDocument();
+    expect(screen.getAllByText('正在整理内容').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/已就绪/)).not.toBeInTheDocument();
   });
 
-  it('只有资料状态明确 ready 时才显示可检索，不出现任务完成但未就绪提示', () => {
+  it('只有资料状态明确 ready 时才显示已就绪，不出现任务完成但未就绪提示', () => {
     render(<TaskProgress task={succeeded} documentStatus="ready" />);
-    expect(screen.getByText('可检索')).toBeInTheDocument();
+    expect(screen.getByText('已就绪')).toBeInTheDocument();
     expect(screen.queryByText(/尚未可检索/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/资料还在处理/)).not.toBeInTheDocument();
   });
 
   it('未知 stage 显示安全通用文案，缺失数值进度时不伪造百分比', () => {
@@ -112,8 +112,8 @@ describe('TaskProgress 的准确状态展示', () => {
         }
       />,
     );
-    expect(screen.getByText('当前阶段：其他处理阶段')).toBeInTheDocument();
-    expect(screen.getByText('后端未提供数值进度')).toBeInTheDocument();
+    expect(screen.getByText('正在：处理中')).toBeInTheDocument();
+    expect(screen.getByText('正在整理…')).toBeInTheDocument();
     expect(screen.queryByLabelText(/任务处理进度/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/任务进度 .*%/)).not.toBeInTheDocument();
   });

@@ -135,9 +135,11 @@ describe('图谱数据转换', () => {
 describe('图例与文字说明', () => {
   it('图例明确写出先修有向、普通相关无向，并提供节点文字标签', () => {
     render(<GraphLegend />);
-    expect(screen.getByText('先修（有向）')).toBeInTheDocument();
-    expect(screen.getByText('普通相关（无向）')).toBeInTheDocument();
-    expect(screen.getByText(/橙色粗实线单向箭头才表示先修关系/)).toBeInTheDocument();
+    expect(screen.getByText('先修')).toBeInTheDocument();
+    expect(screen.getByText('普通相关')).toBeInTheDocument();
+    expect(
+      screen.getByText('橙色箭头表示“先修”，并且有原文依据；蓝色连线表示相关或其他关联。'),
+    ).toBeInTheDocument();
     expect(screen.getByText('知识概念')).toBeInTheDocument();
     expect(screen.getByText('资料')).toBeInTheDocument();
   });
@@ -157,22 +159,27 @@ describe('ConceptTimelineDrawer 跨学期知识脉络', () => {
     );
     expect(await screen.findByText('跨学期时间线 · 梯度下降')).toBeInTheDocument();
     expect(await screen.findByText('跨学期出现')).toBeInTheDocument();
-    expect(screen.getByText(/“最早出现”仅指/)).toBeInTheDocument();
-    expect(screen.getByText('当前资料库与当前查询范围内')).toBeInTheDocument();
+    expect(
+      await screen.findByText('在当前的资料范围内，暂时无法确定它最早出现的学期。'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        '这里只表示知识点在哪些学期、课程和资料中出现过，不代表它们之间存在先后或先修关系。先修关系需要在图谱里查看原文依据。',
+      ),
+    ).toBeInTheDocument();
     const headings = await screen.findAllByRole('heading', { level: 4 });
     expect(headings.map((item) => item.textContent)).toEqual([
       '2024-2025学年第一学期',
       '2025-2026学年第一学期',
     ]);
-    expect(screen.getByText('当前查询范围内最早证据')).toBeInTheDocument();
+    expect(screen.getByText('目前可确认的最早记录')).toBeInTheDocument();
     expect(
       screen.getByText(/梯度下降法是最基础的一阶迭代优化方法，其更新规则为/),
     ).toBeInTheDocument();
     expect(screen.getByText(/在训练神经网络时，我们通常使用梯度下降的变体/)).toBeInTheDocument();
     const docLink = screen.getByRole('link', { name: '打开资料 最优化方法讲义' });
     expect(docLink).toHaveAttribute('href', '/library/documents/doc_01HQ0000000000000000010');
-    expect(screen.getByText(/Mock 时间线样例/)).toBeInTheDocument();
-    expect(screen.getByText(/不是对真实资料的自动抽取结果/)).toBeInTheDocument();
+    expect(screen.getByText('以下时间线来自示例数据，不是你的真实资料。')).toBeInTheDocument();
     expect(screen.getByText('第 18 页')).toBeInTheDocument();
     expect(screen.getByText('第 42 页')).toBeInTheDocument();
     expect(screen.queryByText(/可信度/)).not.toBeInTheDocument();
@@ -187,7 +194,7 @@ describe('ConceptTimelineDrawer 跨学期知识脉络', () => {
     expect(await screen.findByText('时间线加载失败')).toBeInTheDocument();
     expect(screen.getAllByText(/CONCEPT_NOT_FOUND/).length).toBeGreaterThan(0);
     await waitFor(() =>
-      expect(screen.queryByText('当前查询范围内最早证据')).not.toBeInTheDocument(),
+      expect(screen.queryByText('目前可确认的最早记录')).not.toBeInTheDocument(),
     );
   });
 });

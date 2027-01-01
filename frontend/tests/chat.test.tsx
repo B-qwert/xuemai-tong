@@ -34,18 +34,19 @@ describe('智能问答工作台', () => {
   it('从新会话示例问题发送，接收流式回答、公开轨迹，并打开引用详情', async () => {
     const user = userEvent.setup();
     renderAppAt('/chat');
-    await screen.findByRole('heading', { level: 2, name: /从你正在学的问题出发/ });
-    await user.click(screen.getByRole('button', { name: /梯度下降最早是在哪门课学的/ }));
+    await screen.findByRole('heading', { level: 2, name: /想问什么，就从这里开始/ });
+    await user.click(screen.getByRole('button', { name: /数据库中的范式与函数依赖是什么关系？/ }));
     expect(screen.getByRole('textbox', { name: '输入学习问题' })).toHaveValue(
-      '梯度下降最早是在哪门课学的？',
+      '数据库中的范式与函数依赖是什么关系？',
     );
     await user.click(screen.getByRole('button', { name: '发送' }));
 
     const log = screen.getByRole('log', { name: '对话消息' });
     expect(await within(log).findByText('我的问题')).toBeInTheDocument();
-    expect(await within(log).findByText('梯度下降最早是在哪门课学的？')).toBeInTheDocument();
+    expect(
+      await within(log).findByText('数据库中的范式与函数依赖是什么关系？'),
+    ).toBeInTheDocument();
     expect(await within(log).findByText(/根据你的资料/)).toBeInTheDocument();
-    await within(log).findByText(/这次侧重学习率的工程选择策略/);
     await waitFor(
       () => expect(screen.queryByRole('button', { name: '停止生成' })).not.toBeInTheDocument(),
       { timeout: 8000 },
@@ -53,7 +54,7 @@ describe('智能问答工作台', () => {
 
     // 新会话发送后 URL 语义上变为 /chat/:sessionId，侧栏历史增加一条。
     const newSessionButton = await screen.findByRole('button', {
-      name: '打开会话 梯度下降最早是在哪门课学的？',
+      name: '打开会话 数据库中的范式与函数依赖是什么关系？',
     });
     await waitFor(() => expect(newSessionButton).toHaveAttribute('aria-current', 'page'));
     expect(screen.getByRole('button', { name: '发送' })).toBeInTheDocument();
@@ -61,49 +62,49 @@ describe('智能问答工作台', () => {
     await waitFor(
       () =>
         expect(
-          screen.getAllByRole('button', { name: '查看引用 1：最优化方法讲义' }).length,
+          screen.getAllByRole('button', { name: /查看引用 1：/ }).length,
         ).toBeGreaterThan(0),
       { timeout: 8000 },
     );
-    const citationButton = screen.getAllByRole('button', { name: '查看引用 1：最优化方法讲义' })[0];
+    const citationButton = screen.getAllByRole('button', { name: /查看引用 1：/ })[0];
     expect(citationButton).toBeDefined();
     await user.click(citationButton as HTMLElement);
-    expect(await screen.findByText('引用来源', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText('原文出处', {}, { timeout: 5000 })).toBeInTheDocument();
     const drawer = await screen.findByRole('dialog');
-    expect(await within(drawer).findByText('语义支持：语义未核验')).toBeInTheDocument();
-    expect(within(drawer).getByText('PDF 第 18 页')).toBeInTheDocument();
-    expect(within(drawer).getByText(/Mock 模式：文件预览接口未连接/)).toBeInTheDocument();
+    expect(await within(drawer).findByText(/内容尚未核验/)).toBeInTheDocument();
+    expect(within(drawer).getByText('演示模式：不能打开真实原文')).toBeInTheDocument();
+    expect(within(drawer).getByText(/演示模式：不能打开真实原文/)).toBeInTheDocument();
     expect(
-      within(drawer).getByRole('button', { name: /打开 PDF.js 演示样张（非引用原文）/ }),
+      within(drawer).getByRole('button', { name: /打开演示样张/ }),
     ).toBeInTheDocument();
     expect(within(drawer).getByText(/梯度下降法是最基础的一阶迭代优化方法/)).toBeInTheDocument();
 
-    // 关闭抽屉后展开轨迹：只展示公开工具/步骤摘要，不展示隐藏推理字段。
+    // 关闭抽屉后展开查找过程：只展示公开步骤摘要，不展示隐藏推理字段。
     await user.click(within(drawer).getByRole('button', { name: /Close|关闭/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), {
       timeout: 5000,
     });
     await waitFor(
       () =>
-        expect(screen.getAllByRole('button', { name: '查看执行轨迹' }).length).toBeGreaterThan(0),
+        expect(screen.getAllByRole('button', { name: '查看查找过程' }).length).toBeGreaterThan(0),
       { timeout: 5000 },
     );
-    const traceButton = screen.getAllByRole('button', { name: '查看执行轨迹' })[0];
+    const traceButton = screen.getAllByRole('button', { name: '查看查找过程' })[0];
     await user.click(traceButton as HTMLElement);
     expect(
       await screen.findByText(/找到 2 个学期、3 门课程的 10 次出现/, {}, { timeout: 5000 }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/不展示模型隐藏推理/)).toBeInTheDocument();
+    expect(screen.getByText(/不展示模型的内部思考/)).toBeInTheDocument();
   }, 60000);
 
   it('首次进入问答必须先确认隐私提示；确认后记住偏好并出现输入框', async () => {
     const user = userEvent.setup();
     useAppStore.setState({ privacyAcknowledged: false });
     renderAppAt('/chat');
-    expect(await screen.findByText('提问前，请了解数据使用方式')).toBeInTheDocument();
-    expect(screen.getAllByText(/检索片段会发送至 DeepSeek API/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/系统不是完全本地化的系统/).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole('button', { name: '我已了解，开始提问' }));
+    expect(await screen.findByText('开始前，请了解资料会怎样使用')).toBeInTheDocument();
+    expect(screen.getAllByText(/资料片段会发送至 DeepSeek API/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/系统不是完全本地化系统/).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: '我知道了，开始提问' }));
     await waitFor(() => expect(useAppStore.getState().privacyAcknowledged).toBe(true));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), {
       timeout: 5000,
@@ -120,10 +121,12 @@ describe('智能问答工作台', () => {
     expect(
       (await screen.findAllByText('引用已失效', {}, { timeout: 5000 })).length,
     ).toBeGreaterThan(0);
-    expect(screen.getByText(/原资料可能已删除、替换，或来源块不再可用/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/原资料可能已被删除或替换。下面保留的是当时的原文摘录，仅供核对/),
+    ).toBeInTheDocument();
     expect(screen.getByText(/时间片轮转调度中/)).toBeInTheDocument();
     expect(
-      screen.getByText(/引用合法、来源文件可访问，不等于原文在语义上支持答案结论/),
+      screen.getByText(/能打开原文，不等于原文一定支持这条回答。请对照下面的摘录自行判断。/),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /打开 PDF\.js 演示样张/ })).not.toBeInTheDocument();
     expect(screen.getAllByText(/引用已失效/).length).toBeGreaterThan(0);
@@ -152,7 +155,7 @@ describe('AgentTracePanel 公开执行轨迹', () => {
           step_type: 'tool',
           tool_name: 'search_knowledge',
           tool_label: '历史知识检索',
-          input_json: { query: '梯度下降' },
+          input_json: { args_summary: '查询：梯度下降', query: '梯度下降' },
           output_summary: '召回 2 条片段',
           summary: '召回 2 条',
           status: 'succeeded',
@@ -196,31 +199,28 @@ describe('AgentTracePanel 公开执行轨迹', () => {
         retrievalInfo={{ total: 8, top_k: 8, filters: { semester_ids: null } }}
       />,
     );
-    await user.click(screen.getByRole('button', { name: /执行轨迹/ }));
+    await user.click(screen.getByRole('button', { name: /查找过程/ }));
     expect(screen.getByText('历史知识检索')).toBeInTheDocument();
-    expect(screen.getByText('跨学期脉络追踪')).toBeInTheDocument();
-    expect(screen.getByText('原文证据定位')).toBeInTheDocument();
+    expect(screen.getByText('追踪知识脉络')).toBeInTheDocument();
+    expect(screen.getByText('定位原文')).toBeInTheDocument();
     expect(screen.getByText(/在资料中检索与当前问题相关的公开证据片段/)).toBeInTheDocument();
-    expect(screen.getByText(/公开参数摘要：\{"query":"梯度下降"\}/)).toBeInTheDocument();
-    expect(screen.getByText('检索命中数量：2')).toBeInTheDocument();
-    expect(screen.getByText('脉络结果数量：10')).toBeInTheDocument();
-    expect(screen.getByText('定位结果数量：0')).toBeInTheDocument();
-    expect(screen.getByText(/失败原因：来源文件不可用/)).toBeInTheDocument();
-    expect(screen.getByText(/检索证据统计/)).toBeInTheDocument();
-    expect(screen.getByText('返回 8 条')).toBeInTheDocument();
-    expect(screen.getByText('安全降级状态')).toBeInTheDocument();
+    expect(screen.getByText('查找内容：查询：梯度下降')).toBeInTheDocument();
+    expect(screen.getByText('找到 2 条相关内容')).toBeInTheDocument();
+    expect(screen.getByText('找到 10 条相关内容')).toBeInTheDocument();
+    expect(screen.getByText('找到 0 条相关内容')).toBeInTheDocument();
+    expect(screen.getByText('原因：来源文件不可用')).toBeInTheDocument();
+    expect(screen.getByText('共找到 8 条相关资料')).toBeInTheDocument();
+    expect(screen.getByText('这次回答没有完整生成')).toBeInTheDocument();
     expect(screen.getByText(/AI 生成超时，已降级为检索结果/)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Mock 样例包含 P1 工具 analyze_application 的调用/),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/不展示模型隐藏推理、完整提示词或完整上下文/)).toBeInTheDocument();
-    expect(screen.getByText(/耗时 930 ms/)).toBeInTheDocument();
+    expect(screen.getByText(/当前为演示数据/)).toBeInTheDocument();
+    expect(screen.getByText(/不展示模型的内部思考/)).toBeInTheDocument();
+    expect(screen.getByText(/用时 930 ms/)).toBeInTheDocument();
     expect(
       screen.queryByText(/chain.of.thought|隐藏思考全文|system prompt/i),
     ).not.toBeInTheDocument();
   });
 
-  it('历史范围轨迹显示 scoped_retrieval_only 限制，并分开显示请求、可信范围与实际命中', async () => {
+  it('历史范围轨迹显示旧版本限制提示，不展示当前图谱关系与内部范围字段', async () => {
     const scope = { include_history: true, version_ids: ['ver_history_only'] };
     const run: AgentRun = {
       id: 'run_history_trace',
@@ -254,16 +254,14 @@ describe('AgentTracePanel 公开执行轨迹', () => {
         openSignal={1}
       />,
     );
-    expect(await screen.findByText('历史范围能力限制：scoped_retrieval_only')).toBeInTheDocument();
-    expect(screen.getByText('AgentRun 执行范围记录')).toBeInTheDocument();
+    expect(await screen.findByText('正在查找旧版本资料')).toBeInTheDocument();
     expect(
-      screen.getByText(/可信 scope：显式版本范围（1 个版本）：ver_history_only/),
+      screen.getByText('旧版本只提供当时的原文依据，不展示当前知识关系图。'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/实际命中版本：1 个：ver_history_only/)).toBeInTheDocument();
-    expect(
-      screen.getByText(/本次检索 scope：显式版本范围（1 个版本）：ver_history_only/),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/本次检索命中版本：1 个：ver_history_only/)).toBeInTheDocument();
-    expect(screen.getByText(/不返回版本化图谱关系、概念时间线或最早学期/)).toBeInTheDocument();
+    expect(screen.getByText('共找到 1 条相关资料')).toBeInTheDocument();
+    expect(screen.queryByText(/scoped_retrieval_only/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/可信 scope/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/实际命中版本/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ver_history_only/)).not.toBeInTheDocument();
   });
 });

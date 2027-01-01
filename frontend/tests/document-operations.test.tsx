@@ -142,17 +142,17 @@ describe('资料详情页：新版本上传入口（Mock 构建）', () => {
     await user.click(within(dialog).getByRole('button', { name: /开始上传/ }));
     expect(
       await within(dialog).findByText(
-        '上传完成：新版本已创建，开始后端处理',
+        '已上传，正在处理新版本',
         {},
         { timeout: 10000 },
       ),
     ).toBeInTheDocument();
     expect(
-      await within(dialog).findByText(/模拟处理完成：索引状态为可检索/, {}, { timeout: 15000 }),
+      await within(dialog).findByText(/演示流程完成/, {}, { timeout: 15000 }),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: /完\s*成/ }));
 
-    await user.click(screen.getByRole('tab', { name: /版本记录/ }));
+    await user.click(screen.getByRole('tab', { name: /版本历史/ }));
     await waitFor(() => expect(screen.getAllByText('v4').length).toBeGreaterThan(0));
     expect(screen.getAllByText('数据结构补充笔记.md').length).toBeGreaterThan(0);
     expect(screen.getByText('v3')).toBeInTheDocument();

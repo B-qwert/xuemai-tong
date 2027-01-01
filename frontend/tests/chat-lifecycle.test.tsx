@@ -54,7 +54,7 @@ describe('ChatPage 卸载清理', () => {
         <AppRoutes />
       </MemoryRouter>,
     );
-    await screen.findByRole('heading', { level: 2, name: /从你正在学的问题出发/ });
+    await screen.findByRole('heading', { level: 2, name: /想问什么，就从这里开始/ });
     const questionInput = screen.getByRole('textbox', { name: '输入学习问题' });
     await waitFor(() => expect(questionInput).toBeEnabled(), { timeout: 15_000 });
     fireEvent.change(questionInput, { target: { value: '卸载时仍在等待' } });

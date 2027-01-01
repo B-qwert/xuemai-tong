@@ -1,6 +1,6 @@
 /** 第二轮统计兼容：统计请求失败不拖垮概览，真实 0 与未知值分开显示。 */
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -25,18 +25,16 @@ describe('第二轮 · 统计不可用与真实零值', () => {
     expect(formatStatCount(Number.NaN)).toBe(UNAVAILABLE_STAT_LABEL);
   });
 
-  it('统计接口失败时概览其余内容继续展示，统计卡显示暂不可用并可重试', async () => {
+  it('统计接口失败时首页其余内容继续展示，不显示统计概览且不报加载失败', async () => {
     const statsSpy = vi
       .spyOn(systemApi, 'fetchStats')
       .mockRejectedValueOnce({ code: 'STATS_UNAVAILABLE', message: '统计暂不可用' });
     renderDashboard();
 
-    expect(await screen.findByText('学习数据统计暂不可用')).toBeInTheDocument();
     expect(await screen.findByText('机器学习课件')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '系统状态' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '重试统计' })).toBeInTheDocument();
-    expect(screen.getAllByText(UNAVAILABLE_STAT_LABEL)).toHaveLength(4);
-    expect(screen.queryByText('概览加载失败')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '最近资料' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('学习资料概览')).not.toBeInTheDocument();
+    expect(screen.queryByText('首页加载失败')).not.toBeInTheDocument();
     expect(statsSpy).toHaveBeenCalledTimes(1);
     statsSpy.mockRestore();
   }, 60000);
@@ -52,18 +50,12 @@ describe('第二轮 · 统计不可用与真实零值', () => {
     });
     renderDashboard();
 
-    expect(
-      await screen.findByText(/向量记录 0 · 今日模型调用 暂不可用 · 今日 tokens 暂不可用/),
-    ).toBeInTheDocument();
-    const semesterCard = screen.getByText('学期').closest('article');
-    const courseCard = screen.getByText('课程').closest('article');
-    const documentCard = screen.getByText('资料').closest('article');
-    expect(semesterCard).toHaveTextContent('0');
-    expect(courseCard).toHaveTextContent(UNAVAILABLE_STAT_LABEL);
-    expect(documentCard).toHaveTextContent('0');
-    expect(screen.getAllByText(UNAVAILABLE_STAT_LABEL).length).toBeGreaterThanOrEqual(2);
-    expect(screen.queryByText('学习数据统计暂不可用')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '系统状态' })).toBeInTheDocument();
+    const overview = await screen.findByLabelText('学习资料概览');
+    expect(overview).toHaveTextContent(/暂不可用\s*门课程/);
+    expect(overview).toHaveTextContent(/0\s*份资料/);
+    expect(overview).toHaveTextContent(/暂不可用\s*个知识点/);
+    expect(within(overview).getAllByText(UNAVAILABLE_STAT_LABEL)).toHaveLength(2);
+    expect(screen.queryByText('首页加载失败')).not.toBeInTheDocument();
     statsSpy.mockRestore();
   }, 60000);
 });

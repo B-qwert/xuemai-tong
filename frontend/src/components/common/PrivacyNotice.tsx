@@ -1,9 +1,12 @@
 import styles from './PrivacyNotice.module.css';
 
-const HYBRID_STATEMENT =
-  '本系统采用本地 Embedding + 云端 LLM 的混合架构。上传的原始文档保存在本机，向量化在本地完成；但在生成答案、识别意图与抽取知识关系时，与问题相关的检索片段会被发送至 DeepSeek API。因此本系统不是完全本地化的系统，也不提供完全的隐私保护。对隐私敏感的课程资料，用户应自行评估是否上传。';
+const SUMMARY =
+  '你的原始资料保存在这台电脑上。提问和整理知识时，问题以及相关资料片段会发送给 DeepSeek 用于生成回答。请不要上传隐私、商业秘密或未获授权的资料。';
 
-/** docs/architecture/02-system-architecture.md §9.7 的七条声明，界面不缩写、不改写。 */
+const HYBRID_STATEMENT =
+  '原始文档与本地索引保存在本机，资料理解和向量化在本机完成；但生成答案、识别意图与整理知识关系时，与问题相关的资料片段会发送至 DeepSeek API。因此本系统不是完全本地化系统，也不提供完全隐私保护。';
+
+/** 详细说明默认折叠，保留完整合规信息，不打扰首次使用。 */
 const PRIVACY_POINTS = [
   '原始文档与向量库仅存储在本机，不上传至任何第三方存储。',
   'Embedding 在本地完成，不产生云端 Embedding 调用，不需要 Embedding API Key。',
@@ -21,12 +24,16 @@ interface PrivacyNoticeProps {
 export function PrivacyNotice({ dense = false }: PrivacyNoticeProps): React.ReactElement {
   return (
     <div className={dense ? styles.dense : undefined}>
-      <p className={styles.lead}>{HYBRID_STATEMENT}</p>
-      <ol className={styles.points} aria-label="隐私与合规声明">
-        {PRIVACY_POINTS.map((point) => (
-          <li key={point}>{point}</li>
-        ))}
-      </ol>
+      <p className={styles.lead}>{SUMMARY}</p>
+      <details className={styles.details}>
+        <summary>了解更多隐私说明</summary>
+        <p className={styles.detailLead}>{HYBRID_STATEMENT}</p>
+        <ol className={styles.points} aria-label="隐私与合规声明">
+          {PRIVACY_POINTS.map((point) => (
+            <li key={point}>{point}</li>
+          ))}
+        </ol>
+      </details>
     </div>
   );
 }

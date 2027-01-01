@@ -116,10 +116,7 @@ export function SemesterFormModal({
         disabled={submitting}
       >
         {editing && (
-          <p className={classes.hint}>
-            按 OpenAPI 的 SemesterUpdate
-            契约，学年与学期序号创建后不可修改，仅可编辑名称、日期与备注。
-          </p>
+          <p className={classes.hint}>学年和学期序号创建后不能修改，这里可以改名称、日期和备注。</p>
         )}
         <Form.Item
           label="学期名称"

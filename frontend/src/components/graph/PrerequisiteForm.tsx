@@ -6,10 +6,7 @@ import { Alert, Button, Tag } from 'antd';
 import { createPrerequisite, getConcept } from '@/api/graph';
 import { isAbortedError, toApiError } from '@/api/client';
 import type { Concept } from '@/types/graph';
-import {
-  commonEvidenceCandidates,
-  type EvidenceCandidate,
-} from '@/utils/prerequisiteEvidence';
+import { commonEvidenceCandidates, type EvidenceCandidate } from '@/utils/prerequisiteEvidence';
 
 import styles from './PrerequisiteForm.module.css';
 
@@ -41,14 +38,8 @@ export function PrerequisiteForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
 
-  const source = useMemo(
-    () => concepts.find((item) => item.id === sourceId),
-    [concepts, sourceId],
-  );
-  const target = useMemo(
-    () => concepts.find((item) => item.id === targetId),
-    [concepts, targetId],
-  );
+  const source = useMemo(() => concepts.find((item) => item.id === sourceId), [concepts, sourceId]);
+  const target = useMemo(() => concepts.find((item) => item.id === targetId), [concepts, targetId]);
   const selectedEvidence = evidence.find((item) => item.chunk_id === evidenceId);
 
   useEffect(() => {
@@ -131,16 +122,11 @@ export function PrerequisiteForm({
     <details className={styles.form}>
       <summary>人工确认先修关系</summary>
       <p className={styles.note}>
-        你在此确认的“先修 → 后继”方向必须由当前 READY 原句明确支持。提交后服务端会定位原句、执行依赖句式与方向门禁，并由语义判定器确认；无法确认时失败关闭，不写入先修关系。普通相关
+        你在此确认的“先修 → 后继”方向必须由当前 READY
+        原句明确支持。提交后服务端会定位原句、执行依赖句式与方向门禁，并由语义判定器确认；无法确认时失败关闭，不写入先修关系。普通相关
         related_to 不会被自动推断或升级。
       </p>
-      {disabled && (
-        <Alert
-          type="info"
-          showIcon
-          message="Mock 样例为只读展示，不写入先修关系。"
-        />
-      )}
+      {disabled && <Alert type="info" showIcon message="Mock 样例为只读展示，不写入先修关系。" />}
       <div className={styles.field}>
         <label htmlFor="prerequisite-source">先修概念（A，边的起点）</label>
         <select
@@ -193,9 +179,7 @@ export function PrerequisiteForm({
               disabled={disabled || evidenceLoading || evidence.length === 0}
               onChange={(event) => setEvidenceId(event.target.value)}
             >
-              <option value="">
-                {evidenceLoading ? '正在加载真实证据块…' : '没有可选证据块'}
-              </option>
+              <option value="">{evidenceLoading ? '正在加载真实证据块…' : '没有可选证据块'}</option>
               {evidence.map((item) => (
                 <option key={item.chunk_id} value={item.chunk_id}>
                   {item.page != null ? `第 ${item.page} 页 · ` : ''}
@@ -221,7 +205,8 @@ export function PrerequisiteForm({
               我已核对：原文明确表达“学习后继概念之前需要先掌握先修概念”
             </label>
             <span className={styles.hint}>
-              人工确认不等于语义通过；置信度由服务端按语义判定置信度 × 证据强度计算，客户端不能自报。
+              人工确认不等于语义通过；置信度由服务端按语义判定置信度 ×
+              证据强度计算，客户端不能自报。
             </span>
           </div>
         </>

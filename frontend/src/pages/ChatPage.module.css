@@ -11,22 +11,81 @@
   flex: none;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  padding: 8px 18px;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 20px;
   border-bottom: 1px solid var(--xm-line-soft);
-  background: #fcfdff;
+  background: #ffffff;
 }
 
-.scopeTitle {
+.scopeSummary {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin-right: 2px;
-  color: #3c5d7c;
-  font-size: 12px;
-  font-weight: 650;
+  gap: 7px;
+  min-width: 0;
+  color: #64758a;
+  font-size: 12.5px;
+}
+
+.scopeSummary strong {
+  max-width: 46vw;
+  color: #19324e;
+  font-weight: 600;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scopeTag {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eef4ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.filterDrawer {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.filterSection {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.filterSection h3 {
+  margin: 0;
+  color: var(--xm-ink);
+  font-size: 14px;
+  font-weight: 680;
+}
+
+.filterSection p {
+  margin: 0 0 4px;
+  color: var(--xm-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.filterSection label {
+  margin-top: 4px;
+  color: var(--xm-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.drawerSelect {
+  width: 100%;
+}
+
+.drawerFooter {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .scopeSelect {
@@ -100,10 +159,9 @@
   /* 内容高于可用聊天区时按起始边对齐，避免带历史范围栏后的 1366×768 顶部被裁切。 */
   justify-content: flex-start;
   justify-content: safe center;
-  padding: 22px clamp(22px, 5vw, 58px);
+  padding: 28px clamp(22px, 5vw, 58px);
   text-align: center;
-  background:
-    radial-gradient(ellipse 70% 60% at 50% 0%, rgba(22, 119, 255, 0.055), transparent 70%), #ffffff;
+  background: #ffffff;
 }
 
 .welcomeIcon {
@@ -112,12 +170,11 @@
   justify-content: center;
   width: 54px;
   height: 54px;
-  margin-bottom: 10px;
-  border: 1px solid #c8dff9;
-  border-radius: 16px;
-  background: #eff7ff;
-  color: #0f5fbd;
-  box-shadow: 0 6px 16px rgba(22, 119, 255, 0.09);
+  margin-bottom: 14px;
+  border: 1px solid #d5e3f6;
+  border-radius: 18px;
+  background: #f2f7ff;
+  color: #1d4ed8;
 }
 
 .welcomeKicker {
@@ -130,9 +187,9 @@
 
 .welcome h2 {
   margin: 0;
-  max-width: 24ch;
+  max-width: 30ch;
   color: var(--xm-ink);
-  font-size: clamp(20px, 2vw, 26px);
+  font-size: clamp(22px, 2.2vw, 28px);
   line-height: 1.45;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -150,7 +207,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: min(100%, 500px);
+  width: min(100%, 460px);
+  margin-top: 4px;
   text-align: left;
 }
 
@@ -225,8 +283,8 @@
   display: inline-flex;
   align-items: flex-start;
   gap: 5px;
-  max-width: 58ch;
-  margin-top: 13px;
+  max-width: 52ch;
+  margin-top: 18px;
   color: #6b7f94;
   font-size: 11px;
   line-height: 1.65;
