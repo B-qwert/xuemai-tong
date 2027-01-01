@@ -91,16 +91,13 @@ export function DocumentEditModal({
         onFinish={(values) => void handleFinish(values)}
         disabled={submitting}
       >
-        <p className={classes.hint}>
-          按 OpenAPI 的 DocumentUpdate
-          契约，仅可修改资料标题、资料类型与说明；所属课程、学期及历史版本不在本表单中修改。
-        </p>
+        <p className={classes.hint}>这里可以修改资料标题、类型和说明；所属课程、学期不会改变。</p>
         {getApiMode() === 'mock' && (
           <Alert
             type="info"
             showIcon
-            message="Mock 模拟操作"
-            description="保存只会更新浏览器内存中的样例资料，不会写入真实数据库。"
+            message="演示模式"
+            description="这里的修改只会影响当前演示，不会保存到你的资料库。"
             style={{ marginBottom: 14 }}
           />
         )}

@@ -49,7 +49,7 @@ export function ChatInput({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="输入你想追问的学习问题，例如：梯度下降最早是在哪门课学的？"
+          placeholder="输入你的问题，例如：这个知识点在哪门课讲过？"
           autoSize={{ minRows: 2, maxRows: 5 }}
           maxLength={1000}
           disabled={locked}
@@ -82,7 +82,7 @@ export function ChatInput({
         <span>
           {hint ??
             (streaming
-              ? '正在接收回答分块；后端可能在回答确定后才分块发送，并非逐 Token 实时生成。点击“停止生成”仅中止本地接收。'
+              ? '正在生成回答…点击“停止生成”可中止。'
               : 'Enter 发送，Shift + Enter 换行')}
         </span>
       </div>

@@ -23,7 +23,7 @@ const defaultFilters: GraphFilters = {
   depth: 2,
   minConfidence: 0.4,
   relationTypes: [...FILTERABLE_RELATIONS],
-  includeStructural: true,
+  includeStructural: false,
 };
 
 interface GraphState {
@@ -90,7 +90,22 @@ export const useGraphStore = create<GraphState>()(
             max_edges: 800,
             include_structural: filters.includeStructural,
           };
-          const data = await getGraph(query);
+          const fetched = await getGraph(query);
+          // 精简视图：默认只展示概念及其之间的关系；学期/课程/资料归属节点在“高级筛选”里开启。
+          // 仅隐藏当前视图中的结构节点，不创造任何节点或关系。
+          let data = fetched;
+          if (!filters.includeStructural) {
+            const nodes = fetched.elements.nodes.filter((item) => item.data.type === 'concept');
+            const nodeIds = new Set(nodes.map((item) => item.data.id));
+            const edges = fetched.elements.edges.filter(
+              (item) => nodeIds.has(item.data.source) && nodeIds.has(item.data.target),
+            );
+            data = {
+              ...fetched,
+              elements: { nodes, edges },
+              meta: { ...fetched.meta, node_count: nodes.length, edge_count: edges.length },
+            };
+          }
           if (seq !== graphSeq) return;
           const nodeIds = new Set(data.elements.nodes.map((item) => item.data.id));
           const edgeIds = new Set(data.elements.edges.map((item) => item.data.id));
@@ -134,7 +149,7 @@ export const useGraphStore = create<GraphState>()(
       },
     }),
     {
-      name: 'xuemai-graph-filters',
+      name: 'xuemai-graph-filters-v2',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({ filters: state.filters }),
     },

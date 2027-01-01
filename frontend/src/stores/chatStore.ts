@@ -682,7 +682,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
               total_tokens: 0,
               total_latency_ms: null,
               degraded_reason: data.degraded_mode
-                ? '后端已进入降级模式，将优先返回可用的检索结果。'
+      ? 'AI 服务暂时不可用，这次优先为你查找相关资料。'
                 : null,
               created_at: new Date().toISOString(),
               finished_at: null,
@@ -855,15 +855,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
           let scopeReasonCode: 'scope_unconfirmed' | 'scope_mismatch' | null = null;
           if (startupVsDone) {
             scopeProblem =
-              'agent_start.scope 与终态 done.scope 不一致，存在契约异常，不能信任最终执行范围。';
+        '这次回答使用的资料范围与预期不一致，结果仅供参考。';
             scopeReasonCode = 'scope_mismatch';
           } else if (startupWithoutDone) {
             scopeProblem =
-              'agent_start.scope 已提供但终态 done.scope 缺失或为 null，不能确认最终执行范围。';
+        '暂时无法确认这次回答使用了哪些资料，结果仅供参考。';
             scopeReasonCode = 'scope_unconfirmed';
           } else if (retrievalScopeProblem) {
             scopeProblem =
-              'retrieval_result.scope 与请求或终态 scope 不一致，存在契约异常，不能确认实际执行范围。';
+        '这次查找的资料范围与所选范围不一致，结果仅供参考。';
             scopeReasonCode = 'scope_mismatch';
           } else {
             scopeProblem = historyScopeProblem(requestedScope, finalScope);
@@ -922,7 +922,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 data.degraded_reason ||
                 outcome.degradedReasonHint ||
                 current.streamError?.message ||
-                '后端返回安全降级结果，请结合提示核对引用与证据。'
+        '这次回答没有完整生成，请对照原文谨慎参考。'
               : null;
           const nextStreamError =
             outcome.notice ??
@@ -1092,7 +1092,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 ? {
                     ...message.run_scope,
                     state: 'error' as const,
-                    error: 'CANCELED · 用户已停止本地接收；未收到 done.scope。',
+          error: '已停止生成。',
                     warning:
                       message.run_scope.warning ??
                       '用户已停止本地接收，未获得 done.scope 终态执行范围确认。',
@@ -1124,7 +1124,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (!snapshot.lastRequestScopeKnown || requestedScope === null || requestedFilters === null) {
       set({
         retryBlockedNotice:
-          '原始请求范围或过滤器未记录（可能是旧 AgentRun），无法自动重试；请重新选择范围后再提问。',
+        '找不到上次提问时使用的资料范围，请重新选择范围后再提问。',
       });
       return;
     }
@@ -1160,7 +1160,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           set({
             lastRequestScopeKnown: false,
             retryBlockedNotice:
-              '原请求的历史版本已失效、不可用或不在原检索范围内；已阻止自动重试。请重新选择版本范围后手动发送。',
+        '上次选择的旧版本已不可用，请重新选择版本后再提问。',
           });
           return;
         }

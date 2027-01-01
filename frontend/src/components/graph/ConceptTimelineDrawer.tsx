@@ -74,11 +74,11 @@ export function ConceptTimelineDrawer({
           <Alert
             type="warning"
             showIcon
-            message="Mock 时间线样例"
-            description="以下记录来自仓库 Mock 样例（含阶段五合成关系演示），仅用于展示跨学期溯源交互，不是对真实资料的自动抽取结果。"
+            message="演示模式"
+            description="以下时间线来自示例数据，不是你的真实资料。"
           />
         )}
-        {loading && <LoadingState label="正在加载概念时间线" rows={6} />}
+        {loading && <LoadingState label="正在加载时间线" rows={5} />}
         {!loading && error && (
           <ErrorState
             error={error}
@@ -96,7 +96,6 @@ export function ConceptTimelineDrawer({
             const occurrenceCount = timelineOccurrenceCount(timeline);
             const hasCrossSemesterEvidence = semesterCount > 1;
             const earliestLabel = formatEarliestObserved(timeline.earliest_observed);
-            const scopeNote = timeline.scope_note?.trim() ?? '';
             return (
               <>
                 <div className={styles.summary}>
@@ -108,64 +107,38 @@ export function ConceptTimelineDrawer({
                       <Tag>单学期记录</Tag>
                     )}
                   </div>
-                  <p className={styles.queryLabel}>
-                    当前查询概念：<strong>{timeline.concept.name}</strong>
-                    <code>{timeline.concept.id}</code>
-                  </p>
                   <p>
-                    后端报告共 <strong>{timeline.total_occurrences}</strong>{' '}
-                    次出现；当前时间线响应列出 <strong>{occurrenceCount}</strong> 条可定位证据，涉及{' '}
-                    <strong>{semesterCount}</strong>{' '}
-                    个学期。页面不补齐后端未列出的记录，也不把总数当作当前条目数。
+                    在你的资料中，共找到 <strong>{timeline.total_occurrences}</strong>{' '}
+                    次出现记录；这里展示了 <strong>{occurrenceCount}</strong>{' '}
+                    条可查看原文的依据，涉及 <strong>{semesterCount}</strong> 个学期。
                   </p>
                   <p className={styles.firstNote}>
                     {earliestLabel ? (
                       <>
-                        当前资料范围内最早观察：<strong>{earliestLabel}</strong>。
-                        该字段仅指当前资料库与当前查询范围可确认的最早证据，不代表客观知识起源或范围外情况。
+                        在当前资料中，最早出现在 <strong>{earliestLabel}</strong>
+                        。这里只反映你的资料库，不代表这个知识点的全部历史。
                       </>
                     ) : (
-                      <>
-                        “最早出现”仅指<strong>当前资料库与当前查询范围内</strong>
-                        、本接口返回且可定位的最早证据；不代表客观知识起源或范围外情况。
-                      </>
+                      <>在当前的资料范围内，暂时无法确定它最早出现的学期。</>
                     )}
                   </p>
-                  {scopeNote && (
-                    <p className={styles.scopeNote}>
-                      <strong>后端范围说明：</strong>
-                      {scopeNote}
-                    </p>
-                  )}
                   <p className={styles.relationNote}>
-                    以下只表示概念在不同学期、课程与资料中的<strong>出现</strong>
-                    ，不自动等同于知识之间的相关或前置依赖。
-                    有证据支持的有向先修关系须在知识图谱的关系详情中另行核对。
-                  </p>
-                  <p className={styles.sourceNote}>
-                    来源：概念时间线接口（{`/graph/concepts/{id}/timeline`}
-                    ）；按
-                    {ordered.orderSource === 'date'
-                      ? '学期开始日期升序'
-                      : ordered.orderSource === 'name'
-                        ? '规范学年/学期数字顺序'
-                        : '后端返回顺序（缺少可靠排序依据，未声称最早）'}
-                    展示，不按名称字典序排序。
+                    这里只表示知识点在哪些学期、课程和资料中出现过，不代表它们之间存在先后或先修关系。先修关系需要在图谱里查看原文依据。
                   </p>
                 </div>
 
                 {semesters.length === 0 ? (
                   <EmptyState
-                    title="暂无跨学期证据"
-                    description="后端没有返回该概念在当前资料库中的出现记录，不能推断其跨学期脉络。"
+                    title="暂时没有出现记录"
+                    description="在当前的资料库里，还没有找到这个知识点的出处。"
                     compact
                   />
                 ) : (
                   <>
                     {!hasCrossSemesterEvidence && (
                       <EmptyState
-                        title="暂无跨学期证据"
-                        description="当前返回的记录只涉及一个学期；下面仍展示该学期的既有证据，不自动补齐不存在的学期、课程或资料。"
+                        title="目前只在一个学期出现"
+                        description="下面展示的是当前学期资料中的相关原文。"
                         compact
                       />
                     )}
@@ -173,8 +146,8 @@ export function ConceptTimelineDrawer({
                       <Alert
                         type="info"
                         showIcon
-                        message="学期先后顺序暂无法可靠比较"
-                        description="部分记录缺少可解析的开始日期及规范学年学期名称，页面保持后端顺序，不把第一条标为最早出现。"
+                        message="无法判断学期的先后顺序"
+                        description="部分资料缺少学期日期，下面按现有顺序展示，不代表最早出现。"
                       />
                     )}
                     <ol className={styles.timelineList}>
@@ -191,7 +164,7 @@ export function ConceptTimelineDrawer({
                                   ? `学期开始：${semester.semester.start_date}`
                                   : '学期开始日期未提供'}
                                 {semesterIndex === 0 && ordered.canIdentifyEarliest && (
-                                  <span className={styles.firstBadge}>当前查询范围内最早证据</span>
+                                  <span className={styles.firstBadge}>目前可确认的最早记录</span>
                                 )}
                               </p>
                             </div>
@@ -221,14 +194,9 @@ export function ConceptTimelineDrawer({
                                         <blockquote>{occurrence.quote}</blockquote>
                                         <div className={styles.occurrenceMeta}>
                                           <span>
-                                            {occurrence.page
-                                              ? `第 ${occurrence.page} 页`
-                                              : '页码未提供'}
+                                            {occurrence.page ? `第 ${occurrence.page} 页` : ''}
                                           </span>
                                           {occurrence.section && <span>{occurrence.section}</span>}
-                                          <code title={occurrence.chunk_id}>
-                                            chunk {occurrence.chunk_id}
-                                          </code>
                                         </div>
                                       </div>
                                     ))}

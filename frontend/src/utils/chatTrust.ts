@@ -44,12 +44,12 @@ export function deriveFinalMessageOutcome(input: {
   } else if (input.content.trim().length === 0) {
     if (input.trust.citation_status === 'invalid') {
       status = 'degraded';
-      degradedReasonHint = '引用未通过合法性检查，后端已拒绝该回答正文';
+      degradedReasonHint = '引用未通过核对，系统已拒绝这条回答';
     } else {
       status = 'failed';
       notice ??= {
         code: 'EMPTY_ANSWER',
-        message: '后端没有返回可用回答内容，已按未完成处理。',
+        message: '没有收到可用的回答内容。',
         recoverable: false,
       };
       degradedReasonHint = '回答内容为空，不能视为完整成功';
@@ -67,13 +67,13 @@ export function deriveFinalMessageOutcome(input: {
 
   if (status === 'completed' && input.trust.citation_status === 'mixed') {
     status = 'degraded';
-    degradedReasonHint = 'citation_status=mixed：部分引用不合法，回答不应视为完整成功';
+      degradedReasonHint = '部分引用未通过核对，回答仅供参考';
   } else if (status === 'completed' && input.trust.citation_status === 'invalid') {
     status = 'degraded';
-    degradedReasonHint = 'citation_status=invalid：引用不合法，不能作为有依据的回答';
+      degradedReasonHint = '引用未通过核对，回答不能作为有依据的结论';
   } else if (status === 'completed' && input.trust.evidence_supported === false) {
     status = 'degraded';
-    degradedReasonHint = '后端证据支持标记为 false：回答未通过证据检查';
+      degradedReasonHint = '回答未通过资料依据检查';
   } else if (status === 'completed' && input.scopeProblem) {
     status = 'degraded';
     degradedReasonHint = input.scopeProblem;
@@ -96,16 +96,16 @@ export function displayMessageStatus(message: ChatMessage): MessageStatus {
 }
 
 export function semanticSupportLabel(value?: string | null): string {
-  if (!value || value === 'not_checked') return '语义未核验';
-  return `语义支持：后端标记 ${value}（前端未独立核验）`;
+  if (!value || value === 'not_checked') return '内容尚未核验';
+  return `内容核验：${value}`;
 }
 
 export function citationValidityLabel(
   item: Pick<CitationSummary, 'is_valid'> | Pick<CitationDetail, 'is_valid'> | null | undefined,
 ): string {
-  if (item?.is_valid === true) return '引用合法';
+  if (item?.is_valid === true) return '引用有效';
   if (item?.is_valid === false) return '引用失效';
-  return '引用合法性待核对';
+  return '引用待核对';
 }
 
 export function getSourceAvailability(
@@ -119,13 +119,13 @@ export function getSourceAvailability(
 export function sourceAvailabilityLabel(detail: CitationDetail | null | undefined): string {
   const availability = getSourceAvailability(detail);
   if (detail?.is_valid === false) {
-    return availability === 'unavailable' ? '来源文件不可用' : '引用已失效，不提供文件入口';
+    return availability === 'unavailable' ? '原文暂不可用' : '引用已失效';
   }
   if (availability === 'available') {
-    return detail?.file_url ? '来源文件可访问' : '后端标记文件可用但地址缺失';
+    return detail?.file_url ? '可查看原文' : '原文链接暂缺';
   }
-  if (availability === 'unavailable') return '来源文件不可用';
-  return '来源文件可用性未提供';
+  if (availability === 'unavailable') return '原文暂不可用';
+  return '原文状态待确认';
 }
 
 /** 失效引用只保留快照；只有仍合法且文件可访问并有下载 URL 时才允许原文件入口。 */

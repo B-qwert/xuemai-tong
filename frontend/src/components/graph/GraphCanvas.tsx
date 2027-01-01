@@ -70,9 +70,9 @@ export function GraphCanvas({
           fit: true,
           padding: compact ? 22 : 42,
           randomize: false,
-          idealEdgeLength: compact ? 72 : 122,
-          nodeRepulsion: () => (compact ? 3800 : 6500),
-          componentSpacing: compact ? 42 : 70,
+          idealEdgeLength: compact ? 88 : 175,
+          nodeRepulsion: () => (compact ? 5200 : 9500),
+          componentSpacing: compact ? 48 : 95,
         },
       });
     } catch (error) {

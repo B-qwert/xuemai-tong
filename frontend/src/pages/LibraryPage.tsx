@@ -10,6 +10,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import { fetchSettings } from '@/api/system';
 import { CourseFormModal } from '@/components/library/CourseFormModal';
 import { SemesterFormModal } from '@/components/library/SemesterFormModal';
 import { UploadModal } from '@/components/library/UploadModal';
+import { ModeBadge } from '@/components/common/ModeBadge';
 import { DocumentStatusBadge } from '@/components/common/StatusBadge';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews';
 import { DEFAULT_MAX_UPLOAD_MB } from '@/utils/upload';
@@ -39,7 +41,7 @@ import type {
   Task,
 } from '@/types/library';
 import { DOC_TYPE_LABEL, DOC_STATUS_LABEL, isProcessingStatus } from '@/utils/labels';
-import { formatDateTime, formatFileSize } from '@/utils/format';
+import { formatDateTime } from '@/utils/format';
 import { getTaskError } from '@/utils/task';
 
 import shared from '@/styles/shared.module.css';
@@ -102,6 +104,7 @@ export function LibraryPage(): React.ReactElement {
   const [watchedTasks, setWatchedTasks] = useState<string[]>([]);
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<ApiError | null>(null);
+  const [docFiltersOpen, setDocFiltersOpen] = useState(false);
 
   const initialLookup = useRef({
     semesterId: searchParams.get('semester_id'),
@@ -227,10 +230,10 @@ export function LibraryPage(): React.ReactElement {
       setWatchedTasks((current) =>
         current.includes(result.task.id) ? current : [...current, result.task.id],
       );
-      message.success('已提交重新索引任务，正在等待后端处理');
+    message.success('已开始重新整理资料');
       await refreshAll();
     } catch (error) {
-      message.error(`重新索引失败：${toApiError(error).message}`);
+    message.error(`重新整理失败：${toApiError(error).message}`);
     } finally {
       setRetryingId(null);
     }
@@ -241,12 +244,12 @@ export function LibraryPage(): React.ReactElement {
     (task: Task): void => {
       setWatchedTasks((current) => current.filter((id) => id !== taskId));
       if (task.status === 'succeeded') {
-        message.success('重新索引完成，资料状态已刷新');
+    message.success('资料已重新整理好');
       } else if (task.status === 'failed') {
         const failure = getTaskError(task);
-        message.error(`重新索引失败：${failure.message ?? '后端未说明原因'}`);
+    message.error(`重新整理失败：${failure.message ?? '暂时没有详细原因'}`);
       } else {
-        message.info('重新索引任务已取消，资料未完成更新');
+    message.info('已取消重新整理');
       }
       void refreshAll();
     };
@@ -276,21 +279,11 @@ export function LibraryPage(): React.ReactElement {
 
       <header className={shared.pageHeader}>
         <div className={shared.pageHeaderText}>
-          <p className={shared.eyebrow}>资料组织</p>
-          <h1 className={shared.pageTitle}>资料管理</h1>
-          <p className={shared.pageSubtitle}>
-            按学期与课程整理学习资料，追踪解析、切分、向量化与可检索状态。
-            {mode === 'mock' && ' 当前为 Mock 样例，可在浏览器内存中体验完整操作。'}
-          </p>
+          <h1 className={shared.pageTitle}>资料库</h1>
+          <p className={shared.pageSubtitle}>按学期和课程放好资料，剩下的交给学脉通。</p>
         </div>
         <div className={shared.headerActions}>
-          <Button
-            icon={<RefreshCw size={15} aria-hidden="true" />}
-            loading={loading.semesters}
-            onClick={() => void refreshAll()}
-          >
-            刷新
-          </Button>
+          <ModeBadge mode={mode} compact />
           <Button
             type="primary"
             icon={<Plus size={16} aria-hidden="true" />}
@@ -333,15 +326,6 @@ export function LibraryPage(): React.ReactElement {
               <h2>学期</h2>
               <span className={styles.count}>{semesters.length}</span>
             </div>
-            <Tooltip title="新建学期">
-              <Button
-                type="text"
-                size="small"
-                icon={<Plus size={15} aria-hidden="true" />}
-                aria-label="新建学期"
-                onClick={() => setSemesterModal({ open: true, editing: null })}
-              />
-            </Tooltip>
           </div>
           <div className={styles.scrollArea}>
             {loading.semesters && semesters.length === 0 ? (
@@ -444,11 +428,6 @@ export function LibraryPage(): React.ReactElement {
               />
             </Tooltip>
           </div>
-          {selectedSemester && (
-            <div className={styles.subHeader}>
-              <span className={styles.subHeaderText}>{selectedSemester.name}</span>
-            </div>
-          )}
           <div className={styles.searchRow}>
             <Input.Search
               key={selectedSemesterId ?? 'no-semester'}
@@ -605,32 +584,15 @@ export function LibraryPage(): React.ReactElement {
               }}
               onSearch={(value) => void setDocumentFilters({ keyword: value })}
             />
-            <Select<DocType>
-              className={styles.filterSelect}
-              aria-label="按资料类型筛选"
-              placeholder="全部类型"
-              allowClear
+            <Button
+              size="small"
+              icon={<SlidersHorizontal size={13} aria-hidden="true" />}
+              type={docFiltersOpen || hasActiveFilters ? 'default' : 'text'}
               disabled={!selectedCourseId}
-              value={documentFilters.docType}
-              onChange={(value) => void setDocumentFilters({ docType: value })}
-              options={(Object.keys(DOC_TYPE_LABEL) as DocType[]).map((value) => ({
-                value,
-                label: DOC_TYPE_LABEL[value],
-              }))}
-            />
-            <Select<DocumentStatus>
-              className={styles.filterSelect}
-              aria-label="按索引状态筛选"
-              placeholder="全部状态"
-              allowClear
-              disabled={!selectedCourseId}
-              value={documentFilters.status}
-              onChange={(value) => void setDocumentFilters({ status: value })}
-              options={(Object.keys(DOC_STATUS_LABEL) as DocumentStatus[]).map((value) => ({
-                value,
-                label: DOC_STATUS_LABEL[value],
-              }))}
-            />
+              onClick={() => setDocFiltersOpen((value) => !value)}
+            >
+              筛选{docFiltersOpen ? ' ▴' : ' ▾'}
+            </Button>
             {hasActiveFilters && (
               <Button
                 type="link"
@@ -643,6 +605,36 @@ export function LibraryPage(): React.ReactElement {
               </Button>
             )}
           </div>
+          {docFiltersOpen && (
+            <div className={styles.filterPanel}>
+              <Select<DocType>
+                className={styles.filterSelect}
+                aria-label="按资料类型筛选"
+                placeholder="全部类型"
+                allowClear
+                disabled={!selectedCourseId}
+                value={documentFilters.docType}
+                onChange={(value) => void setDocumentFilters({ docType: value })}
+                options={(Object.keys(DOC_TYPE_LABEL) as DocType[]).map((value) => ({
+                  value,
+                  label: DOC_TYPE_LABEL[value],
+                }))}
+              />
+              <Select<DocumentStatus>
+                className={styles.filterSelect}
+                aria-label="按资料状态筛选"
+                placeholder="全部状态"
+                allowClear
+                disabled={!selectedCourseId}
+                value={documentFilters.status}
+                onChange={(value) => void setDocumentFilters({ status: value })}
+                options={(Object.keys(DOC_STATUS_LABEL) as DocumentStatus[]).map((value) => ({
+                  value,
+                  label: DOC_STATUS_LABEL[value],
+                }))}
+              />
+            </div>
+          )}
 
           <div className={`${styles.scrollArea} ${styles.docScroll}`}>
             {!selectedCourseId ? (
@@ -698,7 +690,6 @@ export function LibraryPage(): React.ReactElement {
                 {documents.map((doc) => {
                   const version = doc.current_version;
                   const status = version?.status ?? 'pending';
-                  const ext = version?.file_ext?.toUpperCase() ?? '文件';
                   return (
                     <article key={doc.id} className={styles.docCard}>
                       <div className={styles.docCardMain}>
@@ -715,26 +706,15 @@ export function LibraryPage(): React.ReactElement {
                           </div>
                           <div className={styles.docMeta}>
                             <Tag className={styles.typeTag}>{DOC_TYPE_LABEL[doc.doc_type]}</Tag>
-                            <span>v{version?.version_no ?? '—'}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{ext}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{formatFileSize(version?.file_size)}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>
-                              {doc.version_count ?? 1} 个版本 · {version?.chunk_count ?? 0} 个文本块
-                            </span>
+                            <span>更新于 {formatDateTime(doc.updated_at)}</span>
                           </div>
-                          <div className={styles.docFoot}>
-                            <span className={styles.docUpdated}>
-                              最近更新：{formatDateTime(doc.updated_at)}
-                            </span>
-                            {status === 'failed' && (
+                          {status === 'failed' && (
+                            <div className={styles.docFoot}>
                               <span className={styles.failureText}>
-                                {version?.error_message || '处理失败，未说明原因'}
+                                {version?.error_message || '处理失败，请稍后重试'}
                               </span>
-                            )}
-                          </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className={styles.docActions}>

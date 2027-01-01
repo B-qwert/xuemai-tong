@@ -4,10 +4,8 @@ import { useState, type ReactNode } from 'react';
 import { Button, Drawer } from 'antd';
 import { PanelRightOpen, Sparkles } from 'lucide-react';
 
-import { getApiMode } from '@/api/client';
 import { ChatSidebar } from '@/components/chat/ChatSidebar';
 import { KnowledgePanel } from '@/components/chat/KnowledgePanel';
-import { ModeBadge } from '@/components/common/ModeBadge';
 import { ModeBanner } from '@/components/common/ModeBanner';
 import { PrivacyFooter } from '@/components/layout/PrivacyFooter';
 import type { CitationSummary } from '@/types/chat';
@@ -21,8 +19,6 @@ interface ChatLayoutProps {
 
 export function ChatLayout({ children, onCitationClick }: ChatLayoutProps): React.ReactElement {
   const [panelOpen, setPanelOpen] = useState(false);
-  const mode = getApiMode();
-
   return (
     <div className={styles.shell}>
       <ChatSidebar />
@@ -33,26 +29,25 @@ export function ChatLayout({ children, onCitationClick }: ChatLayoutProps): Reac
               <Sparkles size={17} />
             </span>
             <h1>智能问答</h1>
-            <span className={styles.subtitle}>以你的课程资料为依据，跨学期追溯知识</span>
+            <span className={styles.subtitle}>基于你的课程资料回答，并标出出处</span>
           </div>
           <div className={styles.topActions}>
-            <ModeBadge mode={mode} compact />
             <Button
               size="small"
               className={styles.panelToggle}
               icon={<PanelRightOpen size={15} aria-hidden="true" />}
               onClick={() => setPanelOpen(true)}
             >
-              引用与脉络
+              引用与出处
             </Button>
           </div>
         </header>
         <div className={styles.bannerSlot}>
-          <ModeBanner mode={mode} />
+          <ModeBanner />
         </div>
         <div className={styles.columns}>
           <main className={styles.main}>{children}</main>
-          <aside className={styles.side} aria-label="引用与知识脉络">
+          <aside className={styles.side} aria-label="回答出处">
             <KnowledgePanel onCitationClick={onCitationClick} />
           </aside>
         </div>
@@ -64,7 +59,7 @@ export function ChatLayout({ children, onCitationClick }: ChatLayoutProps): Reac
       <Drawer
         open={panelOpen}
         onClose={() => setPanelOpen(false)}
-        title="引用与知识脉络"
+        title="引用与相关知识点"
         width={352}
         destroyOnHidden
       >

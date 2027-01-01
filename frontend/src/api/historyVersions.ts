@@ -15,7 +15,7 @@ import { DOC_STATUS_LABEL } from '@/utils/labels';
 
 function versionUnavailableReason(version: DocumentVersionSummary): string | null {
   if (version.deleted_at) return '版本已删除，不可选';
-  if (version.is_available === false) return '后端标记版本不可用，不可选';
+    if (version.is_available === false) return '这个版本暂时不可用';
   if (version.status !== 'ready') {
     return `版本未就绪（${DOC_STATUS_LABEL[version.status] ?? version.status}），不可选`;
   }

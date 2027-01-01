@@ -1,21 +1,46 @@
 .layout {
   display: grid;
-  grid-template-columns: 214px minmax(0, 1fr) 286px;
-  gap: 12px;
+  grid-template-columns: 238px minmax(0, 1fr) 300px;
+  gap: 16px;
   align-items: start;
   min-width: 0;
 }
 
 .controlPanel,
 .detailPanel {
-  padding: 14px;
+  padding: 18px;
   min-width: 0;
+  border-radius: 18px;
 }
 
 .controlPanel {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 12px;
+}
+
+.advanced {
+  border-top: 1px solid var(--xm-line-soft);
+  padding-top: 10px;
+}
+
+.advanced summary {
+  color: var(--xm-ink-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.advanced summary:hover {
+  color: var(--xm-primary-ink);
+}
+
+.advancedBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
 }
 
 .detailPanel {
@@ -111,8 +136,9 @@
 }
 
 .canvasPanel {
-  padding: 14px 14px 16px;
+  padding: 18px 18px 16px;
   min-width: 0;
+  border-radius: 18px;
 }
 
 .canvasHead {

@@ -58,7 +58,6 @@ import type {
 } from '@/types/library';
 import { isCitationsEndpointUnavailable } from '@/utils/errors';
 import { formatDateTime, formatFileSize } from '@/utils/format';
-import { historyVersionRoleLabel } from '@/utils/historyScope';
 import { DOC_TYPE_LABEL, TASK_TYPE_LABEL, isProcessingStatus } from '@/utils/labels';
 import { getTaskError } from '@/utils/task';
 import { mergeDocumentVersions } from '@/utils/version';
@@ -288,10 +287,10 @@ export function DocumentDetailPage(): React.ReactElement {
         doc?.current_version?.id ?? doc?.current_version_id ?? undefined,
       );
       setWatchedTaskId(result.task.id);
-      message.success('已提交重新索引任务，正在等待后端处理');
+    message.success('已开始重新整理资料');
       setReloadTick((value) => value + 1);
     } catch (error) {
-      message.error(`重新索引失败：${toApiError(error).message}`);
+    message.error(`重新整理失败：${toApiError(error).message}`);
     } finally {
       setReindexing(false);
     }
@@ -310,7 +309,7 @@ export function DocumentDetailPage(): React.ReactElement {
         subTitle="该资料可能已被删除，或链接中的资料 ID 不存在。"
         extra={
           <Button type="primary" onClick={() => navigate('/library')}>
-            返回资料管理
+                    返回资料库
           </Button>
         }
       />
@@ -351,22 +350,6 @@ export function DocumentDetailPage(): React.ReactElement {
     doc.current_version ??
     null;
   const currentStatus = current?.status;
-  // ★ 阶段六发布前修复：当前版本的任务状态必须显式取得。
-  //
-  //   上面 `current` **优先**取独立版本接口（`versions`）里的对象，
-  //   而该接口在早期实现中可能不含 `current_task_status`，
-  //   导致 `current.current_task_status` 为 `undefined`，
-  //   顶部状态徽标落到"待确认处理进度"兜底文案，
-  //   与右下"当前版本"卡片（直接用 `doc.current_version`）显示不一致。
-  //
-  //   因此任务状态单独取值，优先用 `doc.current_version`（详情接口
-  //   已保证携带），再回退到 `current` 自身。
-  const currentTaskStatus =
-    (doc.current_version && doc.current_version.id === currentVersionId
-      ? doc.current_version.current_task_status
-      : undefined) ??
-    current?.current_task_status ??
-    null;
   const versionList = mergeDocumentVersions(versions ?? [], doc.versions ?? []);
 
   const handleSaveDocument = async (payload: DocumentUpdate): Promise<void> => {
@@ -399,40 +382,31 @@ export function DocumentDetailPage(): React.ReactElement {
     setVersionsReloadKey((value) => value + 1);
   };
 
-  const handleShowParent = (parentId: string): void => {
-    setChunkType('parent');
-    setChunkPage(1);
-    setFocusedParentId(parentId);
-  };
-
   const chunksTab = (
     <div className={styles.tabBody}>
       <div className={styles.tabIntro}>
         <span>
-          默认展示子块，切换到父块可查看完整上下文；当前版本共{' '}
-          <strong>{chunks?.total ?? current?.chunk_count ?? '—'}</strong> 个
-          {chunkType === 'parent' ? '父块' : '子块'}
-          。文本块由后端解析与切分产生，前端不生成资料内容。
+          这份资料共 <strong>{chunks?.total ?? current?.chunk_count ?? '—'}</strong> 个内容片段，提问时会在这些片段里查找依据。
         </span>
       </div>
-      <div className={styles.chunkToolbar}>
-        <Segmented<'child' | 'parent'>
-          value={chunkType}
-          onChange={(value) => {
-            setChunkType(value);
-            setChunkPage(1);
-            setFocusedParentId(null);
-          }}
-          options={[
-            { label: '子块（默认）', value: 'child' },
-            { label: '父块（上下文）', value: 'parent' },
-          ]}
-          aria-label="文本块类型"
-        />
-        <span className={styles.chunkToolbarHint}>
-          块 ID 与父块 ID 均保留后端完整标识，不按前缀截断。
-        </span>
-      </div>
+      <details className={styles.chunkMore}>
+        <summary>查看方式</summary>
+        <div className={styles.chunkToolbar}>
+          <Segmented<'child' | 'parent'>
+            value={chunkType}
+            onChange={(value) => {
+              setChunkType(value);
+              setChunkPage(1);
+              setFocusedParentId(null);
+            }}
+            options={[
+              { label: '内容片段', value: 'child' },
+              { label: '完整段落', value: 'parent' },
+            ]}
+            aria-label="查看方式"
+          />
+        </div>
+      </details>
       {focusedParentId &&
         chunkType === 'parent' &&
         chunks &&
@@ -441,29 +415,25 @@ export function DocumentDetailPage(): React.ReactElement {
           <Alert
             type="info"
             showIcon
-            message="请求的父块不在当前页"
-            description="请使用分页查找完整父块 ID；页面不会截断或推断块 ID。"
+            message="完整段落不在当前页"
+            description="可以翻到其他页继续查看。"
           />
         )}
       {chunksLoading && !chunks ? (
-        <LoadingState label="正在加载文本块" rows={5} />
+        <LoadingState label="正在加载内容片段" rows={5} />
       ) : chunksError ? (
         <ErrorState
           error={chunksError}
-          title="文本块加载失败"
+          title="内容片段加载失败"
           onRetry={() => setReloadTick((value) => value + 1)}
         />
       ) : !chunks || chunks.items.length === 0 ? (
         <EmptyState
-          title={chunkType === 'parent' ? '暂无父块' : '暂无文本块'}
+          title={chunkType === 'parent' ? '暂无完整段落' : '暂无内容片段'}
           description={
-            mode === 'mock'
-              ? '仓库 Mock 样例未为这份资料提供文本块，Mock 模式下新上传的文件也不会真正解析。可以切换至“引用记录”或“版本记录”查看已有样例。'
-              : chunkType === 'parent'
-                ? '该版本暂无父块数据。'
-                : currentStatus === 'ready'
-                  ? '该资料当前版本没有可展示的文本块。'
-                  : '该资料尚未生成文本块，请等待处理任务完成后刷新查看。'
+            currentStatus === 'ready'
+              ? '这份资料的当前版本没有可展示的内容片段。'
+              : '资料还在整理中，完成后再来查看。'
           }
           compact
         />
@@ -471,20 +441,12 @@ export function DocumentDetailPage(): React.ReactElement {
         <>
           <div className={styles.chunkList}>
             {chunks.items.map((chunk) => {
-              const parentId = chunk.parent_id ?? null;
               const pageLabel =
                 chunk.page_start != null
                   ? chunk.page_end != null && chunk.page_end !== chunk.page_start
                     ? `第 ${chunk.page_start}–${chunk.page_end} 页`
                     : `第 ${chunk.page_start} 页`
                   : null;
-              const paraLabel =
-                chunk.para_start != null
-                  ? chunk.para_end != null && chunk.para_end !== chunk.para_start
-                    ? `第 ${chunk.para_start}–${chunk.para_end} 段`
-                    : `第 ${chunk.para_start} 段`
-                  : null;
-              const hasLocation = Boolean(pageLabel || paraLabel || chunk.section_path);
               return (
                 <article
                   key={chunk.id}
@@ -493,31 +455,9 @@ export function DocumentDetailPage(): React.ReactElement {
                   }`}
                 >
                   <div className={styles.chunkHead}>
-                    <span className={styles.chunkIndex}>文本块 #{chunk.chunk_index}</span>
-                    <Tag>{chunk.chunk_type === 'parent' ? '父块' : '子块'}</Tag>
-                    {chunk.id === focusedParentId && <Tag color="processing">已定位父块</Tag>}
+                    <span className={styles.chunkIndex}>内容片段 #{chunk.chunk_index}</span>
                     {pageLabel && <span>{pageLabel}</span>}
-                    {paraLabel && <span>{paraLabel}</span>}
                     {chunk.section_path && <span>章节：{chunk.section_path}</span>}
-                    <span>{chunk.char_count} 字符</span>
-                  </div>
-                  <div className={styles.chunkRefs}>
-                    <span>
-                      块 ID：<code>{chunk.id}</code>
-                    </span>
-                    {parentId && (
-                      <span>
-                        父块 ID：<code>{parentId}</code>
-                      </span>
-                    )}
-                    {chunk.chunk_type === 'child' && parentId && (
-                      <Button type="link" size="small" onClick={() => handleShowParent(parentId)}>
-                        查看父块
-                      </Button>
-                    )}
-                    {!hasLocation && (
-                      <span>未提供页码/段落（按文本内容或引用摘要定位，不伪造页码）</span>
-                    )}
                   </div>
                   <p className={styles.chunkContent}>{chunk.content}</p>
                 </article>
@@ -533,7 +473,7 @@ export function DocumentDetailPage(): React.ReactElement {
                 pageSize={chunks.page_size || CHUNK_PAGE_SIZE}
                 showSizeChanger={false}
                 onChange={(page) => setChunkPage(page)}
-                showTotal={(total) => `共 ${total} 个文本块`}
+                showTotal={(total) => `共 ${total} 个内容片段`}
               />
             </div>
           )}
@@ -632,7 +572,7 @@ export function DocumentDetailPage(): React.ReactElement {
                     </dd>
                   </div>
                   <div>
-                    <dt>文本块</dt>
+                    <dt>内容片段</dt>
                     <dd>{version.chunk_count}</dd>
                   </div>
                   <div>
@@ -644,7 +584,7 @@ export function DocumentDetailPage(): React.ReactElement {
                     <dd>{formatDateTime(version.created_at)}</dd>
                   </div>
                   <div>
-                    <dt>可检索时间</dt>
+                    <dt>就绪时间</dt>
                     <dd>{formatDateTime(version.ready_at)}</dd>
                   </div>
                 </dl>
@@ -653,7 +593,7 @@ export function DocumentDetailPage(): React.ReactElement {
                 )}
                 {mode === 'mock' && isPdf && (
                   <p className={styles.hintLine}>
-                    Mock 模式不包含原始 PDF；上面的按钮只打开内置英文演示样张，不代表本资料原文。
+                    演示模式没有原始文件；上面的按钮只打开演示样张，不代表本资料原文。
                   </p>
                 )}
               </article>
@@ -671,8 +611,7 @@ export function DocumentDetailPage(): React.ReactElement {
     <div className={styles.tabBody}>
       <div className={styles.tabIntro}>
         <span>
-          is_valid 只表示引用 ID / 记录是否可用；即使引用合法，也不代表答案已经通过语义事实核验。
-          {mode === 'mock' && ' 以下为仓库样例中的引用记录。'}
+          下面是其他回答引用这份资料时留下的出处。引用有效，不代表原文一定支持了回答结论。
         </span>
       </div>
       {citationsLoading && citations === null ? (
@@ -682,17 +621,11 @@ export function DocumentDetailPage(): React.ReactElement {
           <Alert
             type="info"
             showIcon
-            message="引用记录功能尚未接入"
-            description={
-              <>
-                当前阶段六后端未提供文档引用记录接口，不能据此认为这份资料的引用数为
-                0；引用记录与来源详情将在阶段七接入。接口返回：
-                <code>{citationsError.code}</code> · {citationsError.message}
-              </>
-            }
+            message="暂时无法读取被引用记录"
+            description={citationsError.message}
             action={
               <Button size="small" onClick={() => setCitationsReloadKey((value) => value + 1)}>
-                重新加载引用
+                重试
               </Button>
             }
           />
@@ -710,7 +643,7 @@ export function DocumentDetailPage(): React.ReactElement {
           title="暂无引用记录"
           description={
             mode === 'mock'
-              ? '仓库 Mock 样例只为部分资料附带引用记录；Mock 上传不会生成真实引用。'
+              ? '演示模式只为部分资料附带示例引用。'
               : '这份资料尚未被任何已保存回答引用。'
           }
           compact
@@ -726,28 +659,9 @@ export function DocumentDetailPage(): React.ReactElement {
                 ) : (
                   <Tag color="warning">引用已失效</Tag>
                 )}
-                <Tag
-                  color={
-                    citation.is_current === true
-                      ? 'blue'
-                      : citation.is_current === false
-                        ? 'purple'
-                        : 'default'
-                  }
-                >
-                  {historyVersionRoleLabel(
-                    citation.is_current === true
-                      ? 'current'
-                      : citation.is_current === false
-                        ? 'historical'
-                        : 'unknown',
-                  )}
-                </Tag>
-                <span>
-                  {citation.page_no != null
-                    ? `第 ${citation.page_no} 页`
-                    : '未提供页码（按引用文本核对）'}
-                </span>
+                {citation.is_current === true && <Tag color="blue">最新版本</Tag>}
+                {citation.is_current === false && <Tag color="purple">旧版本</Tag>}
+                {citation.page_no != null && <span>第 {citation.page_no} 页</span>}
                 <span>{formatDateTime(citation.created_at)}</span>
               </div>
               <blockquote className={styles.citationQuote}>{citation.quote}</blockquote>
@@ -766,19 +680,13 @@ export function DocumentDetailPage(): React.ReactElement {
   );
 
   const tasksTab = (
-    <div className={styles.tabBody}>
-      <div className={styles.tabIntro}>
-        <span>
-          任务状态、阶段和 progress 均来自后端任务接口；后端 stage 别名在 API
-          层统一归一化，未知阶段显示为“其他处理阶段”。进度条不推算、不伪造，任务完成不等于资料可检索。
-        </span>
-      </div>
+      <div className={styles.tabBody}>
       {pollError && (
         <Alert
           type="error"
           showIcon
-          message="无法获取处理任务状态"
-          description={`${pollError.code} · ${pollError.message}`}
+          message="暂时无法获取处理进度"
+          description={pollError.message}
           action={
             <Button size="small" onClick={() => setReloadTick((value) => value + 1)}>
               刷新详情
@@ -788,15 +696,15 @@ export function DocumentDetailPage(): React.ReactElement {
       )}
       {tasks.length === 0 ? (
         <EmptyState
-          title="暂无处理任务记录"
-          description={`接口尚未返回这份资料的任务记录。当前索引状态为“${
+          title="暂无整理记录"
+          description={`这份资料还没有开始整理，当前状态为“${
             currentStatus === 'ready'
-              ? '可检索'
+              ? '已就绪'
               : currentStatus === 'failed'
                 ? '处理失败'
                 : currentStatus
-                  ? '处理中/待处理'
-                  : '未提供'
+                  ? '正在处理'
+                  : '等待处理'
           }”。`}
           compact
         />
@@ -811,7 +719,6 @@ export function DocumentDetailPage(): React.ReactElement {
                     <strong>{TASK_TYPE_LABEL[task.task_type] ?? task.task_type}</strong>
                     <TaskStatusBadge status={task.status} />
                   </div>
-                  <span className={styles.taskId}>任务 {task.id}</span>
                 </div>
                 <TaskProgress
                   task={task}
@@ -833,7 +740,7 @@ export function DocumentDetailPage(): React.ReactElement {
                     type="error"
                     showIcon
                     message="处理任务失败"
-                    description={`${failure.code ? `${failure.code} · ` : ''}${failure.message ?? '后端未说明原因。'}`}
+                    description={failure.message ?? '暂时没有详细的失败原因，可以重试一次。'}
                     action={
                       <Button
                         size="small"
@@ -842,7 +749,7 @@ export function DocumentDetailPage(): React.ReactElement {
                         icon={<RefreshCw size={13} aria-hidden="true" />}
                         onClick={() => void handleReindex()}
                       >
-                        重试索引
+                        重试整理
                       </Button>
                     }
                   />
@@ -859,25 +766,18 @@ export function DocumentDetailPage(): React.ReactElement {
     <div className={shared.page}>
       <Link to="/library" className={styles.backLink}>
         <ArrowLeft size={15} aria-hidden="true" />
-        返回资料管理
+        返回资料库
       </Link>
 
       <header className={shared.pageHeader}>
         <div className={shared.pageHeaderText}>
-          <p className={shared.eyebrow}>资料详情</p>
           <h1 className={shared.pageTitle}>{doc.title}</h1>
           <p className={shared.pageSubtitle}>
-            {doc.semester_name || '学期未提供'} · {doc.course_name || '课程未提供'} ·{' '}
+            {doc.semester_name || '学期未填写'} · {doc.course_name || '课程未填写'} ·{' '}
             {DOC_TYPE_LABEL[doc.doc_type]}
-            {doc.description ? ` · ${doc.description}` : ''}
           </p>
         </div>
         <div className={shared.headerActions}>
-          {currentStatus ? (
-            <DocumentStatusBadge status={currentStatus} taskStatus={currentTaskStatus} />
-          ) : (
-            <Tag>当前版本状态未提供</Tag>
-          )}
           <Button icon={<Pencil size={15} aria-hidden="true" />} onClick={() => setEditOpen(true)}>
             编辑信息
           </Button>
@@ -887,30 +787,37 @@ export function DocumentDetailPage(): React.ReactElement {
           >
             上传新版本
           </Button>
-          <Popconfirm
-            title={`确认删除资料“${doc.title}”？`}
-            description={
-              mode === 'mock'
-                ? 'Mock 模拟：仅从浏览器内存样例中移除并标记引用失效，不删除真实文件。'
-                : '默认仅软删除：保留原始文件与历史版本；不会执行永久删除。'
-            }
-            okText="确认删除"
-            cancelText="取消"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => void handleDeleteDocument()}
-          >
-            <Button danger icon={<Trash2 size={15} aria-hidden="true" />} loading={deleting}>
-              删除资料
-            </Button>
-          </Popconfirm>
-          <Button
-            icon={<RefreshCw size={15} aria-hidden="true" />}
-            loading={reindexing}
-            disabled={!current}
-            onClick={() => void handleReindex()}
-          >
-            重新索引
-          </Button>
+          <details className={styles.moreActions}>
+            <summary>更多</summary>
+            <div className={styles.moreMenu}>
+              <Button
+                size="small"
+                icon={<RefreshCw size={14} aria-hidden="true" />}
+                loading={reindexing}
+                disabled={!current}
+                onClick={() => void handleReindex()}
+              >
+                重新整理资料
+              </Button>
+              <Popconfirm
+                title={`确认删除资料“${doc.title}”？`}
+                description="删除后这份资料不再出现在资料库中，相关引用会失效。"
+                okText="确认删除"
+                cancelText="取消"
+                okButtonProps={{ danger: true }}
+                onConfirm={() => void handleDeleteDocument()}
+              >
+                <Button
+                  danger
+                  size="small"
+                  icon={<Trash2 size={14} aria-hidden="true" />}
+                  loading={deleting}
+                >
+                  删除资料
+                </Button>
+              </Popconfirm>
+            </div>
+          </details>
         </div>
       </header>
 
@@ -918,7 +825,7 @@ export function DocumentDetailPage(): React.ReactElement {
         <Alert
           type="warning"
           showIcon
-          message="刷新资料详情失败，当前显示上一次成功加载的内容"
+          message="刷新失败，当前显示的是上一次加载的内容"
           description={`${loadError.code} · ${loadError.message}`}
           action={
             <Button size="small" onClick={() => setReloadTick((value) => value + 1)}>
@@ -977,9 +884,8 @@ export function DocumentDetailPage(): React.ReactElement {
           message="当前版本处理失败"
           description={
             <>
-              {current?.error_message || '后端未提供失败原因。'}{' '}
-              如需重试，可点击右上方“重新索引”或任务列表中的“重试索引”。
-              {mode === 'mock' && ' Mock 模式下重新索引只模拟状态变化，不会真正重新解析文件。'}
+              {current?.error_message || '暂时没有详细的失败原因。'}{' '}
+              可以在右上方「更多」里选择“重新整理资料”再试一次。
             </>
           }
         />
@@ -996,7 +902,7 @@ export function DocumentDetailPage(): React.ReactElement {
                 label: (
                   <span className={styles.tabLabel}>
                     <Layers3 size={15} aria-hidden="true" />
-                    文本块
+                    内容摘录
                   </span>
                 ),
                 children: chunksTab,
@@ -1006,7 +912,7 @@ export function DocumentDetailPage(): React.ReactElement {
                 label: (
                   <span className={styles.tabLabel}>
                     <GitBranch size={15} aria-hidden="true" />
-                    版本记录
+                    版本历史
                   </span>
                 ),
                 children: versionsTab,
@@ -1016,7 +922,7 @@ export function DocumentDetailPage(): React.ReactElement {
                 label: (
                   <span className={styles.tabLabel}>
                     <BookOpen size={15} aria-hidden="true" />
-                    引用记录
+                    被引用
                   </span>
                 ),
                 children: citationsTab,
@@ -1026,7 +932,7 @@ export function DocumentDetailPage(): React.ReactElement {
                 label: (
                   <span className={styles.tabLabel}>
                     <RefreshCw size={14} aria-hidden="true" />
-                    处理任务
+                    整理记录
                   </span>
                 ),
                 children: tasksTab,
@@ -1051,79 +957,32 @@ export function DocumentDetailPage(): React.ReactElement {
             <dl className={styles.summaryList}>
               <div>
                 <dt>所属学期</dt>
-                <dd>{doc.semester_name || '未提供'}</dd>
+                <dd>{doc.semester_name || '未填写'}</dd>
               </div>
               <div>
                 <dt>所属课程</dt>
-                <dd>{doc.course_name || '未提供'}</dd>
+                <dd>{doc.course_name || '未填写'}</dd>
               </div>
               <div>
                 <dt>资料类型</dt>
                 <dd>{DOC_TYPE_LABEL[doc.doc_type]}</dd>
               </div>
               <div>
-                <dt>版本数</dt>
-                <dd>{doc.version_count}</dd>
-              </div>
-              <div>
-                <dt>概念数</dt>
-                <dd>{doc.concept_count ?? '—'}</dd>
-              </div>
-              <div>
-                <dt>被引用记录</dt>
-                <dd>{doc.citation_count ?? (citations !== null ? citations.length : '未加载')}</dd>
-              </div>
-              <div>
-                <dt>创建时间</dt>
-                <dd>{formatDateTime(doc.created_at)}</dd>
-              </div>
-              <div>
                 <dt>最近更新</dt>
                 <dd>{formatDateTime(doc.updated_at)}</dd>
               </div>
-            </dl>
-          </section>
-
-          <section
-            className={`${shared.surface} ${styles.asideCard}`}
-            aria-labelledby="version-summary-heading"
-          >
-            <h2 id="version-summary-heading" className={shared.sectionTitle}>
-              当前版本
-            </h2>
-            {current ? (
-              <>
-                <div className={styles.currentVersionHead}>
-                  <strong>v{current.version_no}</strong>
-                  <DocumentStatusBadge status={current.status} taskStatus={currentTaskStatus} />
+              {doc.description && (
+                <div>
+                  <dt>资料说明</dt>
+                  <dd>{doc.description}</dd>
                 </div>
-                <p className={styles.currentFile}>{current.file_name}</p>
-                <dl className={styles.summaryList}>
-                  <div>
-                    <dt>文件格式 / 大小</dt>
-                    <dd>
-                      {current.file_ext.toUpperCase()} · {formatFileSize(current.file_size)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>页数 / 文本块</dt>
-                    <dd>
-                      {current.page_count ?? '—'} 页 · {current.chunk_count} 块
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>当前错误信息</dt>
-                    <dd>{current.error_message || '无'}</dd>
-                  </div>
-                </dl>
-              </>
-            ) : (
-              <p className={shared.muted}>当前没有版本摘要。</p>
+              )}
+            </dl>
+            {current && (
+              <p className={styles.asideNote}>
+                当前为第 {current.version_no} 版，共 {doc.version_count} 个版本。
+              </p>
             )}
-            <p className={styles.asideNote}>
-              版本记录来自独立版本接口并与详情响应合并；可在页头“上传新版本”或“编辑信息”。当前页不包含
-              P1 版本对比或回滚。
-            </p>
           </section>
         </aside>
       </div>

@@ -31,12 +31,12 @@ export function TaskProgress({
     <div className={styles.wrap}>
       <div className={styles.row}>
         <span className={styles.caption}>
-          {mock ? '模拟任务进度' : '后端处理进度'}（由任务接口返回）
+          {mock ? '演示进度' : '整理进度'}
         </span>
         {hasProgress ? (
           <strong aria-label={`任务进度 ${task.progress}%`}>{task.progress}%</strong>
         ) : (
-          <span className={styles.caption}>后端未提供数值进度</span>
+          <span className={styles.caption}>正在整理…</span>
         )}
       </div>
       {hasProgress && (
@@ -50,13 +50,13 @@ export function TaskProgress({
       )}
       <div className={styles.metaRow}>
         <span>
-          任务状态：
+          状态：
           <TaskStatusBadge status={task.status} />
         </span>
-        <span>当前阶段：{stage}</span>
+        <span>正在：{stage}</span>
         {documentStatus && (
           <span>
-            索引状态：
+            资料状态：
             <DocumentStatusBadge status={documentStatus} taskStatus={task.status} />
           </span>
         )}
@@ -64,8 +64,8 @@ export function TaskProgress({
       {task.status === 'succeeded' && documentStatus && documentStatus !== 'ready' && (
         <p className={styles.indexNote} role="status">
           {documentStatus === 'failed'
-            ? '处理任务已完成，但当前资料版本处理失败，尚不可检索。'
-            : `处理任务已完成，但资料索引状态为“${docStatusLabel(documentStatus, task.status)}”，尚未可检索。`}
+            ? '资料整理失败，请重试。'
+            : `资料还在处理：${docStatusLabel(documentStatus, task.status)}`}
         </p>
       )}
     </div>

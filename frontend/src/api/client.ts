@@ -111,10 +111,10 @@ export function toApiError(error: unknown): ApiError {
     const status = axiosError.response?.status;
     const envelope = parseEnvelope(axiosError.response?.data);
     if (axiosError.code === 'ECONNABORTED' || axiosError.code === 'ETIMEDOUT') {
-      return { code: 'TIMEOUT', message: '请求超时，请检查后端服务是否运行。', status };
+        return { code: 'TIMEOUT', message: '请求超时，请稍后重试。', status };
     }
     if (axiosError.code === 'ERR_NETWORK') {
-      return { code: 'NETWORK_ERROR', message: '无法连接后端服务，请确认服务已启动。', status };
+      return { code: 'NETWORK_ERROR', message: '暂时无法连接到学脉通服务，请稍后重试。', status };
     }
     if (envelope) {
       return { ...envelope, status };
