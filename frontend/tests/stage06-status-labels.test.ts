@@ -22,16 +22,16 @@ import { describe, expect, it } from 'vitest';
 import { docStatusDisplay, docStatusLabel, docStatusTone, isProcessingStatus } from '@/utils/labels';
 
 describe('chunking + 任务状态：必须区分 running 与 succeeded', () => {
-  it('chunking + running → 正在分块（进行中，转圈）', () => {
+  it('chunking + running → 正在整理内容（进行中，转圈）', () => {
     const d = docStatusDisplay('chunking', 'running');
-    expect(d.label).toBe('正在分块');
+    expect(d.label).toBe('正在整理内容');
     expect(d.processing).toBe(true);
     expect(d.tone).toBe('processing');
   });
 
-  it('chunking + succeeded → 分块完成，待建立索引（非进行中）', () => {
+  it('chunking + succeeded → 内容已分段，等待完成（非进行中）', () => {
     const d = docStatusDisplay('chunking', 'succeeded');
-    expect(d.label).toBe('分块完成，待建立索引');
+    expect(d.label).toBe('内容已分段，等待完成');
     expect(d.processing).toBe(false);
     expect(d.tone).toBe('default');
   });
@@ -66,9 +66,9 @@ describe('chunking + 其他任务状态', () => {
     expect(d.processing).toBe(false);
   });
 
-  it('chunking + 无任务状态 → 中性待确认，不伪造成功', () => {
+  it('chunking + 无任务状态 → 中性处理中，不伪造成功', () => {
     const d = docStatusDisplay('chunking', null);
-    expect(d.label).toBe('待确认处理进度');
+    expect(d.label).toBe('处理中');
     expect(d.label).not.toContain('完成');
     expect(d.processing).toBe(false);
     // 拿不到状态时保守视为仍需轮询（不宣称已完成）
@@ -77,21 +77,21 @@ describe('chunking + 其他任务状态', () => {
 });
 
 describe('parsing 阶段按真实阶段显示', () => {
-  it('parsing + running → 正在解析', () => {
-    expect(docStatusDisplay('parsing', 'running').label).toBe('正在解析');
+  it('parsing + running → 正在读取资料', () => {
+    expect(docStatusDisplay('parsing', 'running').label).toBe('正在读取资料');
   });
 
-  it('parsing + succeeded → 解析完成，待分块（不谎称可检索）', () => {
+  it('parsing + succeeded → 内容已读取，等待整理（不谎称可检索）', () => {
     const d = docStatusDisplay('parsing', 'succeeded');
-    expect(d.label).toBe('解析完成，待分块');
+    expect(d.label).toBe('内容已读取，等待整理');
     expect(d.processing).toBe(false);
   });
 });
 
 describe('ready / failed 优先级最高', () => {
-  it('ready 无论任务状态如何都显示可检索', () => {
+  it('ready 无论任务状态如何都显示已就绪', () => {
     for (const t of ['queued', 'running', 'succeeded', 'failed', 'canceled', null] as const) {
-      expect(docStatusLabel('ready', t)).toBe('可检索');
+      expect(docStatusLabel('ready', t)).toBe('已就绪');
       expect(docStatusTone('ready', t)).toBe('success');
       expect(isProcessingStatus('ready', t)).toBe(false);
     }
@@ -113,11 +113,11 @@ describe('ready / failed 优先级最高', () => {
 describe('兜底文案不含误导性表述', () => {
   it('DOC_STATUS_LABEL.chunking 是中性兜底，不宣称已完成', () => {
     // 仅在拿不到任务状态时使用，必须中性
-    expect(docStatusLabel('chunking', null)).toBe('待确认处理进度');
+    expect(docStatusLabel('chunking', null)).toBe('处理中');
   });
 
-  it('pending 显示待处理', () => {
-    expect(docStatusDisplay('pending', null).label).toBe('待处理');
+  it('pending 显示等待处理', () => {
+    expect(docStatusDisplay('pending', null).label).toBe('等待处理');
     expect(isProcessingStatus('pending', null)).toBe(true);
   });
 

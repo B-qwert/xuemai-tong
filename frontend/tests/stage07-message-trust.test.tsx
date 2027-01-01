@@ -52,11 +52,11 @@ describe('阶段七 · 引用可信性与缺失状态', () => {
         onCitationClick={vi.fn()}
       />,
     );
-    expect(screen.getByText('安全降级')).toBeInTheDocument();
+    expect(screen.getByText('仅供参考')).toBeInTheDocument();
     expect(screen.queryByText(/已完成/)).not.toBeInTheDocument();
-    expect(screen.getByText(/citation_status=mixed/)).toBeInTheDocument();
-    expect(screen.getByText(/证据支持标记为 false/)).toBeInTheDocument();
-    expect(screen.getByText(/语义未核验/)).toBeInTheDocument();
+    expect(screen.getByText(/部分引用未通过核对/)).toBeInTheDocument();
+    expect(screen.getByText(/回答未通过资料依据检查/)).toBeInTheDocument();
+    expect(screen.getByText(/内容尚未核验/)).toBeInTheDocument();
     expect(screen.queryByText(/事实已验证|答案完全可信/)).not.toBeInTheDocument();
   });
 
@@ -80,26 +80,26 @@ describe('阶段七 · 引用可信性与缺失状态', () => {
         onCitationClick={vi.fn()}
       />,
     );
-    expect(screen.getByText(/引用缺失：正文中的 \[2\] 不在后端引用列表中/)).toBeInTheDocument();
+    expect(screen.getByText(/正文中的 \[2\] 找不到对应来源/)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: '引用 2 缺失' })).toHaveTextContent('[2?]');
     expect(screen.getAllByRole('button', { name: /查看引用/ })).toHaveLength(1);
-    expect(screen.getByText(/语义未核验/)).toBeInTheDocument();
+    expect(screen.getByText(/内容尚未核验/)).toBeInTheDocument();
   });
 
-  it('历史会话右侧卡片独立核对引用详情并展示合法与来源可访问状态', async () => {
+  it('历史会话右侧卡片独立核对引用详情并展示来源可访问与内容未核验状态', async () => {
     render(
       <MemoryRouter initialEntries={['/chat/ses_01HQ0000000000000000001']}>
         <AppRoutes />
       </MemoryRouter>,
     );
     expect(await screen.findByText(/根据你的资料，梯度下降最早出现在/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByText('引用合法').length).toBeGreaterThanOrEqual(2), {
+    await waitFor(() => expect(screen.getAllByText('可查看原文').length).toBeGreaterThanOrEqual(2), {
       timeout: 5000,
     });
-    expect(screen.getAllByText('来源文件可访问').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText('语义未核验').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('内容尚未核验').length).toBeGreaterThanOrEqual(2);
     expect(
-      screen.getByText(/引用合法、来源文件可访问与语义支持是三件不同的事/),
-    ).toBeInTheDocument();
+      screen.getAllByText(/点击任意一条可打开原文核对。能打开原文，不代表内容一定支持这条回答。/)
+        .length,
+    ).toBeGreaterThanOrEqual(1);
   });
 });

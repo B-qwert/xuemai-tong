@@ -46,11 +46,11 @@ export function normalizeTitleFromFile(fileName: string): string {
 export function duplicateUploadNotice(mock: boolean): { title: string; detail: string } {
   return mock
     ? {
-        title: '该文件已存在（Mock 模拟去重）',
-        detail: 'Mock 仅以同名同大小模拟重复文件，没有创建重复文档。',
+        title: '这份资料已经存在',
+        detail: '演示模式按文件名和大小判断为重复，没有再次创建。',
       }
     : {
         title: '该文件已存在',
-        detail: '后端检测到相同内容的文件，没有创建重复文档。',
+        detail: '资料库里已经有相同内容的文件，所以没有重复保存。',
       };
 }

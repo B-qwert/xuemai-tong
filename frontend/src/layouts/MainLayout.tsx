@@ -3,7 +3,6 @@
 import { Button, Layout, Menu, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
-  ChevronRight,
   LayoutDashboard,
   LibraryBig,
   MessageSquareText,
@@ -13,8 +12,6 @@ import {
 } from 'lucide-react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 
-import { getApiMode } from '@/api/client';
-import { ModeBadge } from '@/components/common/ModeBadge';
 import { ModeBanner } from '@/components/common/ModeBanner';
 import { Brand } from '@/components/layout/Brand';
 import { PrivacyFooter } from '@/components/layout/PrivacyFooter';
@@ -26,10 +23,10 @@ const { Sider, Header, Content, Footer } = Layout;
 
 function titleForPath(pathname: string): string {
   if (pathname.startsWith('/library/documents/')) return '资料详情';
-  if (pathname.startsWith('/library')) return '资料管理';
+  if (pathname.startsWith('/library')) return '资料库';
   if (pathname.startsWith('/graph')) return '知识脉络';
   if (pathname.startsWith('/chat')) return '智能问答';
-  if (pathname.startsWith('/dashboard')) return '概览';
+  if (pathname.startsWith('/dashboard')) return '首页';
   return '页面未找到';
 }
 
@@ -45,17 +42,16 @@ export function MainLayout(): React.ReactElement {
   const location = useLocation();
   const collapsed = useAppStore((state) => state.sidebarCollapsed);
   const setCollapsed = useAppStore((state) => state.setSidebarCollapsed);
-  const mode = getApiMode();
   const menuItems: MenuProps['items'] = [
     {
       key: '/dashboard',
       icon: <LayoutDashboard size={18} aria-hidden="true" />,
-      label: <Link to="/dashboard">概览</Link>,
+      label: <Link to="/dashboard">首页</Link>,
     },
     {
       key: '/library',
       icon: <LibraryBig size={18} aria-hidden="true" />,
-      label: <Link to="/library">资料管理</Link>,
+      label: <Link to="/library">资料库</Link>,
     },
     {
       key: '/chat',
@@ -89,7 +85,6 @@ export function MainLayout(): React.ReactElement {
           <div className={styles.brandRow}>
             <Brand collapsed={collapsed} />
           </div>
-          <div className={styles.navCaption}>{collapsed ? '导航' : '学习工作台'}</div>
           <nav aria-label="主导航">
             <Menu
               mode="inline"
@@ -101,11 +96,6 @@ export function MainLayout(): React.ReactElement {
           </nav>
           <div className={styles.siderSpacer} />
           <div className={styles.siderFoot}>
-            {!collapsed && (
-              <div className={styles.sideMode}>
-                <ModeBadge mode={mode} compact />
-              </div>
-            )}
             <Tooltip title={collapsed ? '展开导航' : '收起导航'} placement="right">
               <Button
                 type="text"
@@ -119,9 +109,7 @@ export function MainLayout(): React.ReactElement {
                 }
                 aria-label={collapsed ? '展开导航' : '收起导航'}
                 onClick={() => setCollapsed(!collapsed)}
-              >
-                {!collapsed && '收起导航'}
-              </Button>
+              />
             </Tooltip>
           </div>
         </div>
@@ -130,17 +118,12 @@ export function MainLayout(): React.ReactElement {
       <Layout className={styles.main}>
         <Header className={styles.header}>
           <div className={styles.crumb} aria-label="当前位置">
-            <span>学习工作台</span>
-            <ChevronRight size={14} aria-hidden="true" />
             <strong>{titleForPath(location.pathname)}</strong>
-          </div>
-          <div className={styles.headerRight}>
-            <ModeBadge mode={mode} compact />
           </div>
         </Header>
         <Content className={styles.content}>
           <div className={styles.contentInner}>
-            <ModeBanner mode={mode} />
+            <ModeBanner />
             <Outlet />
           </div>
         </Content>

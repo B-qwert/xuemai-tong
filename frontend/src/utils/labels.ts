@@ -21,8 +21,8 @@ export const DOC_TYPE_LABEL: Record<DocType, string> = {
 };
 
 export const DOC_STATUS_LABEL: Record<DocumentStatus, string> = {
-  pending: '待处理',
-  parsing: '解析中',
+  pending: '等待处理',
+  parsing: '正在读取',
   // ★ 阶段六收尾（总协调技术决策 6.1）：
   //   阶段六止于分块，**不做真实向量嵌入**，版本不会变成 ready。
   //   `chunking` 在阶段六语义下是"分块已完成、等待阶段七建索引"的**稳定终态**，
@@ -32,9 +32,9 @@ export const DOC_STATUS_LABEL: Record<DocumentStatus, string> = {
   //   任务仍在 `queued`/`running` 时分块并未完成。
   //   正确做法：结合该版本自己的任务状态判断，见 `docStatusDisplay()`。
   //   这里保留中性文案，仅在**拿不到任务状态**时使用（不伪造成功）。
-  chunking: '处理中，待确认进度',
-  embedding: '向量化中',
-  ready: '可检索',
+  chunking: '正在整理',
+  embedding: '正在整理',
+  ready: '已就绪',
   failed: '处理失败',
 };
 
@@ -78,7 +78,7 @@ export function docStatusDisplay(
 ): DocStatusDisplay {
   // 1. 版本已就绪 / 已失败：任务状态不改变结论
   if (status === 'ready') {
-    return { label: '可检索', tone: 'success', processing: false };
+    return { label: '已就绪', tone: 'success', processing: false };
   }
   if (status === 'failed') {
     return { label: '处理失败', tone: 'error', processing: false };
@@ -98,13 +98,13 @@ export function docStatusDisplay(
   // 3. 任务运行中：按真实阶段显示
   if (taskStatus === 'running') {
     if (status === 'chunking') {
-      return { label: '正在分块', tone: 'processing', processing: true };
+      return { label: '正在整理内容', tone: 'processing', processing: true };
     }
     if (status === 'parsing') {
-      return { label: '正在解析', tone: 'processing', processing: true };
+      return { label: '正在读取资料', tone: 'processing', processing: true };
     }
     if (status === 'embedding') {
-      return { label: '向量化中', tone: 'processing', processing: true };
+      return { label: '正在整理内容', tone: 'processing', processing: true };
     }
     return { label: '处理中', tone: 'processing', processing: true };
   }
@@ -112,29 +112,29 @@ export function docStatusDisplay(
   // 4. 任务成功：阶段六的完成态（版本停在 chunking，等阶段七建索引）
   if (taskStatus === 'succeeded') {
     if (status === 'chunking') {
-      return { label: '分块完成，待建立索引', tone: 'default', processing: false };
+      return { label: '内容已分段，等待完成', tone: 'default', processing: false };
     }
     if (status === 'parsing') {
-      return { label: '解析完成，待分块', tone: 'default', processing: false };
+      return { label: '内容已读取，等待整理', tone: 'default', processing: false };
     }
     if (status === 'embedding') {
-      return { label: '向量化中', tone: 'processing', processing: true };
+      return { label: '正在整理内容', tone: 'processing', processing: true };
     }
-    return { label: '处理完成，待建立索引', tone: 'default', processing: false };
+    return { label: '处理完成，等待最后一步', tone: 'default', processing: false };
   }
 
   // 5. 拿不到任务状态：中性文案，**不伪造成功**
   if (status === 'parsing') {
-    return { label: '正在解析', tone: 'processing', processing: true };
+    return { label: '正在读取资料', tone: 'processing', processing: true };
   }
   if (status === 'embedding') {
-    return { label: '向量化中', tone: 'processing', processing: true };
+    return { label: '正在整理内容', tone: 'processing', processing: true };
   }
   if (status === 'pending') {
-    return { label: '待处理', tone: 'default', processing: true };
+    return { label: '等待处理', tone: 'default', processing: true };
   }
   // chunking 但无任务状态：待确认，不宣称已完成
-  return { label: '待确认处理进度', tone: 'default', processing: false };
+  return { label: '处理中', tone: 'default', processing: false };
 }
 
 /**
@@ -179,19 +179,19 @@ export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
 };
 
 export const TASK_TYPE_LABEL: Record<TaskType, string> = {
-  ingest: '初次入库',
-  reindex: '重新索引',
-  concept_extract: '概念抽取',
-  graph_build: '图谱构建',
+  ingest: '首次处理',
+  reindex: '重新整理',
+  concept_extract: '整理知识点',
+  graph_build: '整理知识脉络',
 };
 
 export const TASK_STAGE_LABEL: Record<TaskStage, string> = {
-  parse: '解析文档',
-  clean: '清洗文本',
-  chunk: '切分文本块',
-  embed: '生成向量',
-  persist: '写入索引',
-  unknown: '其他处理阶段',
+  parse: '读取内容',
+  clean: '清理内容',
+  chunk: '划分段落',
+  embed: '建立内容索引',
+  persist: '保存结果',
+  unknown: '处理中',
 };
 
 /** 统一展示层：别名归一化后取中文；缺失为等待开始，未知为通用安全文案。 */
@@ -249,11 +249,11 @@ export const RELATION_LABEL: Record<RelationType, string> = {
 };
 
 export const TOOL_LABEL: Record<string, string> = {
-  search_knowledge: '历史知识检索',
-  trace_knowledge: '跨学期脉络追踪',
-  compare_versions: '文档版本比较',
-  locate_source: '原文证据定位',
-  analyze_application: '知识应用分析',
+  search_knowledge: '查找资料',
+  trace_knowledge: '追踪知识脉络',
+  compare_versions: '比较资料版本',
+  locate_source: '定位原文',
+  analyze_application: '分析知识应用',
 };
 
 export const TOOL_PURPOSE: Record<string, string> = {
@@ -276,17 +276,17 @@ export const NODE_NAME_LABEL: Record<string, string> = {
 };
 
 export const DEGRADED_REASON_LABEL: Record<string, string> = {
-  llm_timeout: 'AI 生成超时，已降级为检索结果。',
-  llm_unavailable: 'AI 生成服务暂不可用，已降级为检索结果。',
-  no_api_key: '后端未配置 AI 服务，已降级为检索结果。',
-  budget_exceeded: '调用预算已用尽，已降级为检索结果。',
-  fallback_invalid_citations: '引用未通过合法性检查，回答已被拒绝或降级；不能视为有依据的结论。',
-  fallback_mixed_citations: '部分引用未通过合法性检查，后端已标记安全降级。',
-  fallback_uncited_answer: '本次回答未提供可核对的引用，不能视为已由资料证据支持。',
-  fallback_no_evidence: '当前资料范围内没有检索到足够证据，无法给出有依据的回答。',
-  retrieval_failed: '资料检索失败，本次未能获得可用证据。',
-  scope_unconfirmed: '终态 done.scope 未提供或未确认，不能视为所选范围的结果。',
-  scope_mismatch: '终态 scope 与用户请求不一致，不能视为所选范围的结果。',
+  llm_timeout: '回答生成超时，这次只完成了资料查找。',
+  llm_unavailable: 'AI 回答服务暂时不可用，这次只完成了资料查找。',
+  no_api_key: '尚未配置 AI 服务，这次只完成了资料查找。',
+  budget_exceeded: '本次试用的调用额度已用完，这次只完成了资料查找。',
+  fallback_invalid_citations: '引用未通过核对，这条回答已被拒绝，不能作为有依据的结论。',
+  fallback_mixed_citations: '部分引用未通过核对，这条回答仅供参考。',
+  fallback_uncited_answer: '这条回答没有给出可核对的引用，请谨慎参考。',
+  fallback_no_evidence: '在当前资料中没有找到足够依据，暂时无法回答这个问题。',
+  retrieval_failed: '查找资料时出现问题，这次没有找到可用依据。',
+  scope_unconfirmed: '无法确认这次回答使用的资料范围，请重新提问。',
+  scope_mismatch: '这次回答使用的资料范围与所选范围不一致，请重新提问。',
 };
 
 export function labelForTool(name?: string | null, backendLabel?: string | null): string {

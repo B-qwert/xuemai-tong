@@ -672,8 +672,8 @@ describe('chatStore 阶段八第二轮最终 scope 与恢复', () => {
       retrieved_version_ids: null,
       source: 'sse',
     });
-    expect(state.messages.at(-1)?.run_scope?.warning).toContain('终态 done.scope');
-    expect(state.historyScopeNotice).toContain('终态 done.scope');
+    expect(state.messages.at(-1)?.run_scope?.warning).toContain('无法确认这次回答使用了哪些资料');
+    expect(state.historyScopeNotice).toContain('无法确认这次回答使用了哪些资料');
     expect(state.confirmedHistoryScope).toBeNull();
     expect(streamMock).toHaveBeenCalledTimes(1);
     expect(stream.capturedRequest()).toMatchObject({
@@ -738,7 +738,10 @@ describe('chatStore 阶段八第二轮最终 scope 与恢复', () => {
     await stream.sendPromise;
     state = useChatStore.getState();
     expect(state.messages.at(-1)?.status).toBe('degraded');
-    expect(state.messages.at(-1)?.run_scope?.warning).toContain('agent_start.scope');
+    expect(state.messages.at(-1)?.run_scope?.warning).toContain(
+      '这次回答使用的资料范围与预期不一致',
+    );
+    expect(state.messages.at(-1)?.run_scope?.warning).not.toContain('agent_start.scope');
     expect(state.messages.at(-1)?.run_scope?.scope).toEqual(requestedScope);
 
     streamMock.mockReset();
@@ -750,7 +753,10 @@ describe('chatStore 阶段八第二轮最终 scope 与恢复', () => {
     await stream.sendPromise;
     state = useChatStore.getState();
     expect(state.messages.at(-1)?.status).toBe('degraded');
-    expect(state.messages.at(-1)?.run_scope?.warning).toContain('retrieval_result.scope');
+    expect(state.messages.at(-1)?.run_scope?.warning).toContain(
+      '这次查找的资料范围与所选范围不一致',
+    );
+    expect(state.messages.at(-1)?.run_scope?.warning).not.toContain('retrieval_result.scope');
   });
 
   it('done.scope 存在不代表成功：degraded/failed 终态独立按 done.status 处理', async () => {
@@ -908,8 +914,8 @@ describe('chatStore 阶段八第二轮最终 scope 与恢复', () => {
     await useChatStore.getState().retryLast();
     const state = useChatStore.getState();
     expect(streamMock).not.toHaveBeenCalled();
-    expect(state.retryBlockedNotice).toContain('原请求的历史版本已失效');
-    expect(state.retryBlockedNotice).toContain('重新选择版本范围');
+    expect(state.retryBlockedNotice).toContain('上次选择的旧版本已不可用');
+    expect(state.retryBlockedNotice).toContain('重新选择版本');
     expect(state.lastRequestScopeKnown).toBe(false);
     expect(state.messages.at(-1)?.status).toBe('failed');
   });
@@ -933,7 +939,7 @@ describe('chatStore 阶段八第二轮最终 scope 与恢复', () => {
     expect(state.lastFilters).toBeNull();
     await useChatStore.getState().retryLast();
     expect(streamMock).not.toHaveBeenCalled();
-    expect(useChatStore.getState().retryBlockedNotice).toContain('原始请求范围');
+    expect(useChatStore.getState().retryBlockedNotice).toContain('找不到上次提问时使用的资料范围');
 
     const messagesBefore = useChatStore.getState().messages;
     await useChatStore.getState().loadTrace('run_missing_fixture');

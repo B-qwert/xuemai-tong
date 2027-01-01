@@ -20,8 +20,8 @@
   justify-content: space-between;
   gap: 14px;
   flex: none;
-  height: 56px;
-  padding: 0 20px;
+  height: 60px;
+  padding: 0 24px;
   background: #ffffff;
   border-bottom: 1px solid var(--xm-line);
 }
@@ -37,19 +37,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 29px;
-  height: 29px;
+  width: 30px;
+  height: 30px;
   flex: none;
-  border-radius: 8px;
-  background: #e8f3ff;
-  color: #0f5fbd;
+  border-radius: 10px;
+  background: #edf4ff;
+  color: #1d4ed8;
 }
 
 .titleWrap h1 {
   margin: 0;
   color: var(--xm-ink);
-  font-size: 17px;
-  font-weight: 680;
+  font-size: 18px;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -85,7 +85,8 @@
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
-  padding-top: 10px;
+  padding-top: 12px;
+  gap: 16px;
 }
 
 .main {
@@ -95,21 +96,26 @@
   min-width: 0;
   min-height: 0;
   background: #ffffff;
-  border-top: 1px solid var(--xm-line);
+  border: 1px solid var(--xm-line);
+  border-radius: 18px;
+  box-shadow: var(--xm-shadow);
+  overflow: hidden;
 }
 
 .side {
-  flex: 0 0 312px;
-  width: 312px;
+  flex: 0 0 300px;
+  width: 300px;
   min-height: 0;
   min-width: 0;
+  margin-right: 20px;
+  padding-bottom: 10px;
 }
 
 .footer {
   flex: none;
   padding: 7px 16px 9px;
-  background: #ffffff;
-  border-top: 1px solid var(--xm-line);
+  background: transparent;
+  border-top: 0;
 }
 
 .drawerBody {

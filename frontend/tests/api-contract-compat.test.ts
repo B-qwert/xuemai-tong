@@ -84,14 +84,15 @@ describe('统一错误解析', () => {
 });
 
 describe('上传重复文案与未实现子接口识别', () => {
-  it('真实模式重复上传文案不含“模拟/哈希去重”，Mock 模式明确标注模拟', () => {
+  it('真实模式重复上传文案不含“模拟/哈希去重”，Mock 模式明确标注演示', () => {
     const real = duplicateUploadNotice(false);
     expect(real.title).toBe('该文件已存在');
     expect(real.title).not.toMatch(/模拟|哈希/);
     expect(real.detail).not.toMatch(/模拟哈希去重/);
+    expect(real.detail).not.toMatch(/演示/);
     const mock = duplicateUploadNotice(true);
-    expect(mock.title).toContain('Mock');
-    expect(mock.title).toContain('模拟去重');
+    expect(mock.title).toContain('已经存在');
+    expect(mock.detail).toContain('演示模式');
   });
 
   it('只有明确方法/裸路由缺失才归为尚未接入；资源 404 与网络错误仍是普通错误', () => {

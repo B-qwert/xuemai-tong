@@ -50,17 +50,16 @@ describe('第二轮 · 历史引用快照', () => {
 
     expect(await screen.findByText('引用已失效', { exact: true })).toBeInTheDocument();
     expect(screen.getByText('历史失效资料')).toBeInTheDocument();
-    expect(screen.getByText('版本信息未提供')).toBeInTheDocument();
+    expect(screen.getByText('版本信息未填写')).toBeInTheDocument();
     expect(
       screen.getByText('后端页码：第 5 页 · 章节/段落：旧章节（文件类型未提供）'),
     ).toBeInTheDocument();
-    expect(screen.getByText('后端未提供相关度档位')).toBeInTheDocument();
-    expect(screen.getByText('语义支持：语义未核验')).toBeInTheDocument();
+    expect(screen.getByText('暂无相关度信息')).toBeInTheDocument();
+    expect(screen.getByText(/内容尚未核验/)).toBeInTheDocument();
     expect(screen.getByText(/历史引用快照原文仍然可核对/)).toBeInTheDocument();
-    expect(screen.getByText(/子块内偏移，不是全文偏移或 PDF 高亮坐标/)).toBeInTheDocument();
-    expect(screen.getByText(/不提供失效引用的原文件下载入口/)).toBeInTheDocument();
+    expect(screen.queryByText('演示模式：不能打开真实原文')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /打开演示样张|PDF\.js 演示样张/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /打开来源文件|在新窗口打开原文件/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /PDF\.js 演示样张/ })).toBeNull();
   });
 
   it('即使失效引用误带 file_available=true/file_url，也不渲染任何原文件下载/PDF 入口', async () => {
@@ -72,10 +71,11 @@ describe('第二轮 · 历史引用快照', () => {
     });
     render(<CitationDrawer citation={SUMMARY} onClose={vi.fn()} />);
 
-    expect(await screen.findByText('引用已失效，不提供文件入口')).toBeInTheDocument();
-    expect(screen.getByText('引用已失效（仅保留快照）')).toBeInTheDocument();
+    expect(await screen.findByText('引用已失效', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('原资料可能已被删除或替换。下面保留的是当时的原文摘录，仅供核对，不能作为当前依据。')).toBeInTheDocument();
+    expect(screen.queryByText('演示模式：不能打开真实原文')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /打开演示样张|PDF\.js 演示样张/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /打开来源文件|在新窗口打开原文件/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /PDF\.js 演示样张/ })).toBeNull();
     await waitFor(() =>
       expect(screen.queryByText(/在新窗口打开原文件（第 5 页）/)).not.toBeInTheDocument(),
     );

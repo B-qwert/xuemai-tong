@@ -336,7 +336,6 @@ export const GRAPH_STYLESHEET = [
       'text-background-color': '#ffffff',
       'text-background-opacity': 0.84,
       'text-background-padding': 2,
-      label: 'data(label)',
       'overlay-opacity': 0,
     },
   },
@@ -349,7 +348,17 @@ export const GRAPH_STYLESHEET = [
   },
   {
     selector: 'edge.selected',
-    style: { width: 4, 'line-color': '#0b4f8a', 'target-arrow-color': '#0b4f8a', 'z-index': 10 },
+    style: {
+      width: 4,
+      'line-color': '#0b4f8a',
+      'target-arrow-color': '#0b4f8a',
+      'z-index': 10,
+      label: 'data(label)',
+      'font-size': 11,
+      'text-background-color': '#ffffff',
+      'text-background-opacity': 0.95,
+      'text-background-padding': 3,
+    },
   },
   { selector: '.dimmed', style: { opacity: 0.22 } },
 ];

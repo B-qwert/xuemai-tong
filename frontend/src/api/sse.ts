@@ -220,7 +220,7 @@ export async function streamSse(options: SseStreamOptions): Promise<void> {
     if (isAbortError(error, options.signal)) throw sseAbortError();
     throw {
       code: 'SSE_NETWORK_ERROR',
-      message: '无法建立流式连接，请检查后端服务或网络后重试。',
+      message: '连接中断了，请检查网络后重试。',
     } satisfies ApiError;
   }
 

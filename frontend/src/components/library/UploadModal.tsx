@@ -357,23 +357,23 @@ export function UploadModal({
   const taskSuccessMessage =
     indexStatus === 'ready'
       ? mockMode
-        ? '模拟处理完成：索引状态为可检索'
-        : '处理完成：索引状态为可检索'
+        ? '演示流程完成'
+        : '资料已整理好，可以提问了'
       : indexStatus === 'failed'
-        ? '处理任务已完成，但资料索引失败'
+        ? '资料整理失败'
         : indexStatus === null
-          ? '处理任务已完成，但尚未确认资料索引状态'
-          : '处理任务已完成，但资料尚未就绪';
+          ? '处理已结束，但还未能确认资料是否可用'
+          : '处理已结束，但资料尚未就绪';
   const taskSuccessDescription =
     indexStatus === 'ready'
       ? mockMode
-        ? 'Mock 模式仅在浏览器内存中推进状态，没有真正解析或索引文件。'
-        : '后端资料当前版本已明确为可检索，可在资料详情或当前课程中查看。'
+        ? '演示模式不会真正保存或处理文件。'
+        : '现在可以在智能问答中引用这份资料，也可以在资料详情中查看内容。'
       : indexStatus === 'failed'
-        ? '任务状态为 succeeded，但当前版本索引状态为 failed，不能视为可检索。'
+        ? '请检查文件后重试，或换一份文件再上传。'
         : indexStatus === null
-          ? '任务成功不等于资料可检索；尚未确认当前版本的索引状态，请刷新资料详情确认。'
-          : `任务状态为 succeeded，但当前版本索引状态为“${DOC_STATUS_LABEL[indexStatus]}”，尚未可检索；任务成功不等于已建立检索索引。`;
+          ? '请到资料详情里确认它是否可以提问。'
+          : `当前资料状态为“${DOC_STATUS_LABEL[indexStatus]}”，请稍后在资料详情里查看。`;
 
   return (
     <Modal
@@ -391,7 +391,6 @@ export function UploadModal({
             <>
               为新版本选择文件：
               <strong>《{documentTitle || documentId || '当前资料'}》</strong>
-              （新版本由后端纳入版本列表，处理完成前不代表可检索）
             </>
           ) : courseName ? (
             <>
@@ -428,7 +427,7 @@ export function UploadModal({
             </p>
           </Upload.Dragger>
           <p className={classes.privacyHint}>
-            请先确认资料为自制或已脱敏，不包含他人隐私或受保密协议约束的内容。前端校验仅用于体验提示，最终以后端校验为准。
+            请只上传自制或已脱敏的资料，不要包含他人隐私或受保密约束的内容。
           </p>
           {fileError && (
             <Alert
@@ -461,7 +460,8 @@ export function UploadModal({
         </div>
 
         {!isVersion && (
-          <>
+          <details className={classes.moreOptions}>
+            <summary>更多设置（可选）</summary>
             <div className={classes.fieldsGrid}>
               <div className={classes.field}>
                 <label htmlFor="upload-title">资料标题</label>
@@ -514,7 +514,7 @@ export function UploadModal({
                 placeholder="记录这份资料的章节、用途或版本信息"
               />
             </div>
-          </>
+          </details>
         )}
 
         {!uploaded && !uploadError && (
@@ -523,7 +523,7 @@ export function UploadModal({
               (uploadProgress !== null ? (
                 <>
                   <div className={classes.progressLabel}>
-                    <span>上传进度（浏览器实际发送字节）</span>
+                    <span>正在上传文件</span>
                     <strong>{uploadProgress}%</strong>
                   </div>
                   <Progress percent={uploadProgress} showInfo={false} status="active" />
@@ -560,7 +560,7 @@ export function UploadModal({
                 description={
                   <>
                     {duplicateNotice.detail} 资料《{uploadedResponse.document.title}》。
-                    {uploadedResponse.message ? ` 后端说明：${uploadedResponse.message}` : ''}
+                    {uploadedResponse.message ? ` ${uploadedResponse.message}` : ''}
                   </>
                 }
               />
@@ -569,12 +569,8 @@ export function UploadModal({
                 type="success"
                 showIcon
                 icon={<CheckCircle2 size={18} aria-hidden="true" />}
-                message={
-                  isVersion
-                    ? '上传完成：新版本已创建，开始后端处理'
-                    : '上传完成：资料已创建，开始后端处理'
-                }
-                description="“上传进度”已完成。下面的进度来自任务接口，表示解析、切分、向量化与写入索引的处理状态；索引就绪前不代表可以检索。"
+                message={isVersion ? '已上传，正在处理新版本' : '已上传，正在整理资料'}
+                description="处理完成后就可以在提问中引用这份资料，请稍等片刻。"
               />
             )}
 
@@ -585,22 +581,16 @@ export function UploadModal({
                   <Alert
                     type="error"
                     showIcon
-                    message="后端处理失败"
-                    description={
-                      <>
-                        {taskFailure?.code ? <code>{taskFailure.code}</code> : null}
-                        {taskFailure?.code ? ' · ' : ''}
-                        {taskFailure?.message || '处理任务失败，未说明原因。'}
-                      </>
-                    }
+                    message="资料处理失败"
+                    description={<>{taskFailure?.message || '处理任务失败，未说明原因。'}</>}
                   />
                 )}
                 {taskCanceled && (
                   <Alert
                     type="warning"
                     showIcon
-                    message="处理任务已取消"
-                    description="资料尚未完成索引，可稍后重新索引。"
+                    message="处理已取消"
+                    description="资料还没有整理好，可以稍后重新处理。"
                   />
                 )}
                 {taskFailed && (
@@ -610,7 +600,7 @@ export function UploadModal({
                     loading={retrying || polling}
                     onClick={() => void retryFailedTask()}
                   >
-                    重新索引（重试）
+                    重新处理
                   </Button>
                 )}
               </div>
@@ -620,12 +610,8 @@ export function UploadModal({
               <Alert
                 type="error"
                 showIcon
-                message="无法获取处理任务状态"
-                description={
-                  <>
-                    <code>{taskError.code}</code> · {taskError.message}
-                  </>
-                }
+                message="暂时无法获取处理进度"
+                description={<>{taskError.message}</>}
                 action={
                   <Button
                     size="small"
@@ -633,7 +619,7 @@ export function UploadModal({
                     loading={retrying || polling}
                     onClick={() => void retryFailedTask()}
                   >
-                    重试查询
+                    重试
                   </Button>
                 }
               />
@@ -681,7 +667,7 @@ export function UploadModal({
               )}
               {processing && (
                 <span className={classes.processingHint} role="status">
-                  正在等待后端处理中…
+                  正在整理资料…
                 </span>
               )}
             </>

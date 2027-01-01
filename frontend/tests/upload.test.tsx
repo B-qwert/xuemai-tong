@@ -96,16 +96,16 @@ describe('UploadModal 上传交互', () => {
     await user.click(screen.getByRole('button', { name: /开始上传/ }));
 
     expect(
-      await screen.findByText('上传完成：资料已创建，开始后端处理', {}, { timeout: 5000 }),
+      await screen.findByText('已上传，正在整理资料', {}, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText(/模拟处理完成：索引状态为可检索/, {}, { timeout: 6000 }),
+      await screen.findByText(/演示流程完成/, {}, { timeout: 6000 }),
     ).toBeInTheDocument();
-    expect(screen.getByText('模拟任务进度（由任务接口返回）')).toBeInTheDocument();
+    expect(screen.getByText('演示进度')).toBeInTheDocument();
     expect(screen.getByLabelText('任务进度 100%')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '继续上传' })).toBeInTheDocument();
     expect(onCompleted).toHaveBeenCalled();
-    expect(screen.getByText(/没有真正解析或索引文件/)).toBeInTheDocument();
+    expect(screen.getByText(/演示模式不会真正保存或处理文件/)).toBeInTheDocument();
   });
 
   it('课程不存在时后端 Mock 返回错误，界面明确失败且不调用完成回调', async () => {
@@ -118,7 +118,7 @@ describe('UploadModal 上传交互', () => {
     await user.click(screen.getByRole('button', { name: /开始上传/ }));
     expect(await screen.findByText('上传失败，资料未创建')).toBeInTheDocument();
     expect(screen.getByText(/COURSE_NOT_FOUND/)).toBeInTheDocument();
-    expect(screen.queryByText(/上传完成：资料已创建/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/已上传，正在整理资料/)).not.toBeInTheDocument();
     expect(onCompleted).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /开始上传/ })).toBeEnabled();
   });
@@ -138,7 +138,7 @@ describe('UploadModal 前后端状态区分', () => {
     setupModal();
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/单个文件不超过 1 MB/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/最终以后端校验为准/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/请只上传自制或已脱敏的资料/)).toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/任务处理进度/)).not.toBeInTheDocument();
   });
 });

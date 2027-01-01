@@ -11,19 +11,18 @@ import { EmptyState, ErrorState } from '@/components/common/StateViews';
 import { LibraryPage } from '@/pages/LibraryPage';
 
 describe('Mock 与真实模式的可见区分', () => {
-  it('ModeBadge 明确显示 Mock 模拟模式与真实 API 模式', () => {
+  it('ModeBadge 在演示模式明确标识，真实 API 模式不显示技术徽标', () => {
     const { rerender } = render(<ModeBadge mode="mock" />);
     expect(screen.getByTestId('api-mode-badge')).toHaveAttribute('data-mode', 'mock');
-    expect(screen.getByTestId('api-mode-badge')).toHaveTextContent('Mock 模拟模式');
+    expect(screen.getByTestId('api-mode-badge')).toHaveTextContent('演示模式');
     rerender(<ModeBadge mode="real" />);
-    expect(screen.getByTestId('api-mode-badge')).toHaveAttribute('data-mode', 'real');
-    expect(screen.getByTestId('api-mode-badge')).toHaveTextContent('真实 API 模式');
+    expect(screen.queryByTestId('api-mode-badge')).not.toBeInTheDocument();
   });
 
-  it('ModeBanner 只在 Mock 模式出现，并说明不是真实后端结果', () => {
+  it('ModeBanner 只在演示模式出现，并说明不是真实数据与实时生成', () => {
     const { rerender, container } = render(<ModeBanner mode="mock" />);
-    expect(screen.getByText('当前为 Mock 模拟模式')).toBeInTheDocument();
-    expect(screen.getByText(/不是真实后端结果，也没有调用 DeepSeek/)).toBeInTheDocument();
+    expect(screen.getByText('当前为演示模式')).toBeInTheDocument();
+    expect(screen.getByText(/不是实时生成的/)).toBeInTheDocument();
     rerender(<ModeBanner mode="real" />);
     expect(container).toBeEmptyDOMElement();
   });

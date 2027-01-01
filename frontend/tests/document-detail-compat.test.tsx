@@ -160,16 +160,16 @@ describe('资料详情独立加载', () => {
     await waitFor(() =>
       expect(listAllDocumentVersions).toHaveBeenCalledWith('doc_test', expect.anything()),
     );
-    expect(screen.getByText('被引用记录').parentElement).toHaveTextContent('未加载');
+    expect(screen.queryByText('暂无引用记录')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: /引用记录/ }));
-    expect(await screen.findByText('引用记录功能尚未接入')).toBeInTheDocument();
-    expect(screen.getByText(/不能据此认为这份资料的引用数为 0/)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /被引用/ }));
+    expect(await screen.findByText('暂时无法读取被引用记录')).toBeInTheDocument();
+    expect(screen.getByText(/Request failed with status code 404/)).toBeInTheDocument();
     expect(screen.queryByText('暂无引用记录')).not.toBeInTheDocument();
 
     // 入口仍是可重试的，不把接口失败当成永久不可恢复。
     vi.mocked(listDocumentCitations).mockResolvedValueOnce(page([]));
-    await user.click(screen.getByRole('button', { name: '重新加载引用' }));
+    await user.click(screen.getByRole('button', { name: /重\s*试/ }));
     expect(await screen.findByText('暂无引用记录')).toBeInTheDocument();
     expect(listDocumentCitations).toHaveBeenCalledTimes(2);
   }, 60000);
@@ -186,9 +186,9 @@ describe('资料详情独立加载', () => {
       expect(
         await screen.findByRole('heading', { level: 1, name: '测试资料' }),
       ).toBeInTheDocument();
-      await user.click(screen.getByRole('tab', { name: /引用记录/ }));
+      await user.click(screen.getByRole('tab', { name: /被引用/ }));
       expect(await screen.findByText('引用记录加载失败')).toBeInTheDocument();
-      expect(screen.queryByText('引用记录功能尚未接入')).not.toBeInTheDocument();
+      expect(screen.queryByText('暂时无法读取被引用记录')).not.toBeInTheDocument();
       expect(screen.getByText(new RegExp(error.code))).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /重\s*试/ })).toBeInTheDocument();
     },
@@ -201,7 +201,7 @@ describe('资料详情独立加载', () => {
     vi.mocked(listAllDocumentVersions).mockResolvedValue([V1, V3, V2]);
     renderPage();
     expect(await screen.findByRole('heading', { level: 1, name: '测试资料' })).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: /版本记录/ }));
+    await user.click(screen.getByRole('tab', { name: /版本历史/ }));
     expect(await screen.findByText('v2')).toBeInTheDocument();
     expect(screen.getAllByText('v1').length).toBeGreaterThan(0);
     const v3Card = screen
@@ -224,7 +224,7 @@ describe('资料详情独立加载', () => {
     });
     renderPage();
     expect(await screen.findByRole('heading', { level: 1, name: '测试资料' })).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: /版本记录/ }));
+    await user.click(screen.getByRole('tab', { name: /版本历史/ }));
     expect(
       await screen.findByText('版本列表刷新失败，当前显示详情响应中的版本'),
     ).toBeInTheDocument();
@@ -267,22 +267,23 @@ describe('资料详情独立加载', () => {
     );
 
     renderPage();
-    expect(await screen.findByText(childId)).toBeInTheDocument();
+    expect(await screen.findByText('无页码的 Markdown 子块内容。')).toBeInTheDocument();
+    expect(screen.getByText('内容片段 #7')).toBeInTheDocument();
     expect(screen.getByText('章节：第二章 > 2.1 梯度下降')).toBeInTheDocument();
-    expect(screen.getByText('第 2–3 段')).toBeInTheDocument();
     expect(screen.queryByText('页码未提供')).not.toBeInTheDocument();
     expect(screen.queryByText(/第 0 页/)).not.toBeInTheDocument();
-    expect(screen.queryByText('无页码的 Markdown 子块内容。')).toBeInTheDocument();
+    // 精简版详情不展示内部块 ID，也不伪造页码。
+    expect(screen.queryByText(childId)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '查看父块' }));
+    await user.click(screen.getByText('完整段落'));
     expect(await screen.findByText('父块完整上下文。')).toBeInTheDocument();
+    expect(await screen.findByText('内容片段 #3')).toBeInTheDocument();
     await waitFor(() =>
       expect(
         vi.mocked(listDocumentChunks).mock.calls.some((call) => call[1]?.chunk_type === 'parent'),
       ).toBe(true),
     );
-    expect(screen.getAllByText(parentId).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('父块').length).toBeGreaterThan(0);
+    expect(screen.queryByText(parentId)).not.toBeInTheDocument();
   }, 60000);
 
   it('引用记录按 is_current 独立显示当前/历史/未知版本角色，不污染引用有效性', async () => {
@@ -325,7 +326,7 @@ describe('资料详情独立加载', () => {
     vi.mocked(listDocumentCitations).mockResolvedValue(page(citationItems));
     renderPage();
     await screen.findByRole('heading', { level: 1, name: '测试资料' });
-    await user.click(screen.getByRole('tab', { name: /引用记录/ }));
+    await user.click(screen.getByRole('tab', { name: /被引用/ }));
     const currentQuote = await screen.findByText('当前版本引用正文');
     const historicalQuote = screen.getByText('历史版本引用正文');
     const unknownQuote = screen.getByText('版本角色未知的引用正文');
@@ -333,13 +334,14 @@ describe('资料详情独立加载', () => {
     const historicalCard = historicalQuote.closest('article');
     const unknownCard = unknownQuote.closest('article');
     expect(currentCard).not.toBeNull();
-    expect(within(currentCard as HTMLElement).getByText('当前版本')).toBeInTheDocument();
+    expect(within(currentCard as HTMLElement).getByText('最新版本')).toBeInTheDocument();
     expect(within(currentCard as HTMLElement).getByText('引用有效')).toBeInTheDocument();
     expect(historicalCard).not.toBeNull();
-    expect(within(historicalCard as HTMLElement).getByText('历史版本')).toBeInTheDocument();
+    expect(within(historicalCard as HTMLElement).getByText('旧版本')).toBeInTheDocument();
     expect(within(historicalCard as HTMLElement).getByText('引用有效')).toBeInTheDocument();
     expect(unknownCard).not.toBeNull();
-    expect(within(unknownCard as HTMLElement).getByText('版本角色未知')).toBeInTheDocument();
+    expect(within(unknownCard as HTMLElement).queryByText('最新版本')).not.toBeInTheDocument();
+    expect(within(unknownCard as HTMLElement).queryByText('旧版本')).not.toBeInTheDocument();
     expect(within(unknownCard as HTMLElement).getByText('引用已失效')).toBeInTheDocument();
   }, 60000);
 });

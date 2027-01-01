@@ -556,7 +556,8 @@ export function PdfViewer({
         </div>
       </div>
       <p className={styles.footnote}>
-        优先按 PDF.js 真实文本层精确匹配 quote 并高亮；无法可靠匹配时保留真实页码、引用摘录与明确降级提示，不绘制固定位置或模糊猜测色块。
+        优先按 PDF.js 真实文本层精确匹配 quote
+        并高亮；无法可靠匹配时保留真实页码、引用摘录与明确降级提示，不绘制固定位置或模糊猜测色块。
       </p>
     </div>
   );

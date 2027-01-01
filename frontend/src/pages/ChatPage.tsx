@@ -1,7 +1,7 @@
 /** 智能问答工作台：消息、SSE 状态、引用抽屉、执行轨迹、检索范围与隐私首次提示。 */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Modal, Result, Select } from 'antd';
+import { Alert, Button, Drawer, Modal, Result, Select } from 'antd';
 import {
   ArrowRight,
   BookOpen,
@@ -9,6 +9,7 @@ import {
   Lightbulb,
   RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 
@@ -35,11 +36,7 @@ import { DOC_TYPE_LABEL } from '@/utils/labels';
 
 import styles from './ChatPage.module.css';
 
-const EXAMPLE_QUESTIONS = [
-  '我这学期学的知识，和以前哪些课程有关？',
-  '梯度下降最早是在哪门课学的？',
-  '这门课最新版课件比上一版改了什么？',
-];
+const EXAMPLE_QUESTIONS = ['数据库中的范式与函数依赖是什么关系？', 'B+ 树索引适合哪些查询？'];
 
 export function ChatPage(): React.ReactElement {
   const { sessionId } = useParams<{ sessionId?: string }>();
@@ -86,6 +83,7 @@ export function ChatPage(): React.ReactElement {
   const [scopeError, setScopeError] = useState<ApiError | null>(null);
   const [scopeReloadKey, setScopeReloadKey] = useState(0);
   const [traceOpenSignal, setTraceOpenSignal] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const sendLockRef = useRef(false);
 
   // 路由参数决定当前会话；新建会话刚发起流式回答时不要重新 GET 覆盖流式状态。
@@ -176,6 +174,7 @@ export function ChatPage(): React.ReactElement {
     setScopeDocTypes([]);
     setSelectedCitation(null);
     setTraceOpenSignal(0);
+    setFiltersOpen(false);
     resetHistoryScope();
   }, [conversationEpoch, resetHistoryScope]);
 
@@ -219,7 +218,7 @@ export function ChatPage(): React.ReactElement {
   const handleSemesterChange = (value?: string): void => {
     const next = value ?? null;
     if (historyScope.enabled || historyScope.selectedIds.length > 0) {
-      historyScope.reset('检索学期范围已变化，已关闭历史版本范围并清空版本选择。');
+      historyScope.reset('查找的学期变了，请重新选择旧版本。');
     }
     setScopeSemesterId(next);
     if (scopeCourseId) {
@@ -230,7 +229,7 @@ export function ChatPage(): React.ReactElement {
 
   const handleCourseChange = (value?: string): void => {
     if (historyScope.enabled || historyScope.selectedIds.length > 0) {
-      historyScope.reset('检索课程范围已变化，已关闭历史版本范围并清空版本选择。');
+      historyScope.reset('查找的课程变了，请重新选择旧版本。');
     }
     setScopeCourseId(value ?? null);
   };
@@ -241,7 +240,7 @@ export function ChatPage(): React.ReactElement {
       (values.length !== scopeDocTypes.length ||
         values.some((value) => !scopeDocTypes.includes(value)))
     ) {
-      historyScope.reset('检索资料类型范围已变化，已关闭历史版本范围并清空版本选择。');
+      historyScope.reset('查找的资料类型变了，请重新选择旧版本。');
     }
     setScopeDocTypes(values);
   };
@@ -254,7 +253,7 @@ export function ChatPage(): React.ReactElement {
         <Result
           status="404"
           title="会话不存在或已删除"
-          subTitle="可能是链接中的会话 ID 不存在，或该历史会话已被删除。"
+          subTitle="这个会话可能已经被删除，换一个新会话继续提问吧。"
           extra={[
             <Button key="new" type="primary" onClick={startNewChat}>
               新建会话
@@ -284,7 +283,7 @@ export function ChatPage(): React.ReactElement {
     if (messagesLoading && messages.length === 0) {
       return (
         <div className={styles.statePad}>
-          <LoadingState label="正在加载历史会话与执行轨迹" rows={7} />
+          <LoadingState label="正在加载会话" rows={5} />
         </div>
       );
     }
@@ -295,11 +294,9 @@ export function ChatPage(): React.ReactElement {
           <div className={styles.welcomeIcon} aria-hidden="true">
             <Lightbulb size={27} />
           </div>
-          <p className={styles.welcomeKicker}>以证据为起点</p>
-          <h2>从你正在学的问题出发，追问知识的来路</h2>
+          <h2>想问什么，就从这里开始。</h2>
           <p className={styles.welcomeText}>
-            不只给出答案：学脉通会回到你的课程资料，显示公开的工具执行轨迹，
-            并允许你打开引用、核对原文与跨学期知识时间线。
+            我会从你的课程资料里找答案，标出每一处出处；点开引用就能核对原文。
           </p>
           <div className={styles.examples} aria-label="示例问题">
             <span className={styles.examplesTitle}>试试这样问</span>
@@ -315,23 +312,10 @@ export function ChatPage(): React.ReactElement {
               </button>
             ))}
           </div>
-          {mode === 'mock' && (
-            <div className={styles.mockScriptNote} role="note">
-              <FlaskConical size={16} aria-hidden="true" />
-              <div>
-                <strong>Mock 模式为固定剧本回放</strong>
-                <p>
-                  回答来自共享只读样例或前端 Mock 适配器的附加模拟场景，不随输入实时检索或生成；
-                  可用上面的示例问题，或输入“请演示无充分资料”“请演示历史引用失效”体验不同状态。
-                  所有内容均标记为模拟数据，不代表真实问答效果。
-                </p>
-              </div>
-            </div>
-          )}
           <div className={styles.welcomeFootnote}>
             <ShieldCheck size={14} aria-hidden="true" />
             <span>
-              引用编号与来源文本只来自后端；semantic_support 未核验时不会展示为“已通过事实核验”。
+              引用编号和原文都来自你的资料。系统尚未逐条判断一段原文是否真的支持结论，重要内容请点开原文核对。
             </span>
           </div>
         </div>
@@ -377,16 +361,29 @@ export function ChatPage(): React.ReactElement {
   };
 
   const showScopeBar = !sessionNotFound;
+  const scopeSummaryText = useMemo(() => {
+    const parts: string[] = [];
+    if (scopeSemesterId) {
+      parts.push(scopeSemesters.find((item) => item.id === scopeSemesterId)?.name ?? '指定学期');
+    }
+    if (scopeCourseId) {
+      parts.push(scopeCourses.find((item) => item.id === scopeCourseId)?.name ?? '指定课程');
+    }
+    if (scopeDocTypes.length > 0) {
+      parts.push(scopeDocTypes.map((type) => DOC_TYPE_LABEL[type]).join('、'));
+    }
+    return parts.length > 0 ? parts.join(' · ') : '全部资料';
+  }, [scopeSemesterId, scopeCourseId, scopeDocTypes, scopeSemesters, scopeCourses]);
   const inputHint = historyScope.blockedByEmptySelection
-    ? '历史版本范围尚未选择版本：已阻止发送；请选择至少一个版本，或关闭历史模式恢复默认仅当前版本。'
+    ? '请先在「筛选」里选择至少一个版本，或关闭“查找旧版本”。'
     : historyScope.blockedByUnavailableCatalog
-      ? '版本列表刷新失败，无法核验所选版本；请打开版本范围重试，当前不会发送历史请求。'
+      ? '版本列表加载失败，请到「筛选」里重试。'
       : historyScope.validating
-        ? '正在从资料与版本接口核验所选版本；核验完成前不会发送历史请求。'
+        ? '正在核对所选版本，请稍候…'
         : historyScope.enabled
-          ? `将显式请求 ${historyScope.selectedIds.length} 个版本；后端仍负责最终权限与范围校验，失败时不会自动改用当前版本。`
+          ? `将在所选旧版本中查找（已选 ${historyScope.selectedIds.length} 个版本）。`
           : mode === 'mock'
-            ? 'Mock 固定剧本回放：回答与输入无实时对应关系，仅用于交互演示。'
+            ? '演示模式：回答是预先准备的示例，不会真正检索资料。'
             : undefined;
 
   return (
@@ -394,86 +391,122 @@ export function ChatPage(): React.ReactElement {
       <ChatLayout onCitationClick={setSelectedCitation}>
         <div className={styles.pageMain}>
           {showScopeBar && (
-            <div className={styles.scopeBar} role="region" aria-label="检索范围">
-              <div className={styles.scopeTitle}>
-                <BookOpen size={14} aria-hidden="true" />
-                <span>检索范围</span>
+            <>
+              <div className={styles.scopeBar} role="region" aria-label="查找范围">
+                <div className={styles.scopeSummary}>
+                  <BookOpen size={14} aria-hidden="true" />
+                  <span>查找范围</span>
+                  <strong>{scopeSummaryText}</strong>
+                  {historyScope.enabled && <span className={styles.scopeTag}>含旧版本</span>}
+                </div>
+                <Button
+                  size="small"
+                  icon={<SlidersHorizontal size={14} aria-hidden="true" />}
+                  onClick={() => setFiltersOpen(true)}
+                >
+                  筛选
+                </Button>
               </div>
-              <Select<string>
-                className={styles.scopeSelect}
-                aria-label="检索学期范围"
-                placeholder="全部学期"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                value={scopeSemesterId ?? undefined}
-                loading={scopeLoading}
-                disabled={scopeLocked}
-                onChange={handleSemesterChange}
-                options={scopeSemesters.map((semester) => ({
-                  value: semester.id,
-                  label: semester.name,
-                }))}
-              />
-              <Select<string>
-                className={styles.scopeSelectWide}
-                aria-label="检索课程范围"
-                placeholder="全部课程"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                value={scopeCourseId ?? undefined}
-                loading={scopeLoading}
-                disabled={scopeCourses.length === 0 || scopeLocked}
-                onChange={handleCourseChange}
-                options={scopedCourses.map((course) => ({
-                  value: course.id,
-                  label: course.semester_name
-                    ? `${course.name} · ${course.semester_name}`
-                    : course.name,
-                }))}
-              />
-              <Select<DocType[]>
-                mode="multiple"
-                allowClear
-                maxTagCount="responsive"
-                className={styles.scopeSelectTypes}
-                aria-label="检索资料类型范围"
-                placeholder="全部资料类型"
-                optionFilterProp="label"
-                value={scopeDocTypes}
-                disabled={scopeLocked}
-                onChange={handleDocTypesChange}
-                options={(Object.keys(DOC_TYPE_LABEL) as DocType[]).map((type) => ({
-                  value: type,
-                  label: DOC_TYPE_LABEL[type],
-                }))}
-              />
-              <span className={styles.scopeHint}>
-                {filters
-                  ? '后续提问只检索所选范围；范围随请求发送给后端。'
-                  : '未限定范围时检索全部可用资料。'}
-              </span>
-              <HistoryScopeControl
-                controller={historyScope}
-                disabled={streaming || messagesLoading}
-              />
-            </div>
-          )}
-          {scopeError && showScopeBar && (
-            <div className={styles.alertStrip}>
-              <Alert
-                type="warning"
-                showIcon
-                message="检索范围选项加载失败"
-                description={`${scopeError.code} · ${scopeError.message}。仍可在全部资料范围内提问。`}
-                action={
-                  <Button size="small" onClick={() => setScopeReloadKey((value) => value + 1)}>
-                    重试
-                  </Button>
+              <Drawer
+                open={filtersOpen}
+                onClose={() => setFiltersOpen(false)}
+                title="筛选查找范围"
+                width={440}
+                footer={
+                  <div className={styles.drawerFooter}>
+                    <Button type="primary" onClick={() => setFiltersOpen(false)}>
+                      完成
+                    </Button>
+                  </div>
                 }
-              />
-            </div>
+              >
+                <div className={styles.filterDrawer}>
+                  <section className={styles.filterSection}>
+                    <h3>在哪些资料中查找</h3>
+                    <p>不选择时，默认从全部资料中查找。</p>
+                    <label htmlFor="chat-scope-semester">学期</label>
+                    <Select<string>
+                      id="chat-scope-semester"
+                      className={styles.drawerSelect}
+                      aria-label="查找学期范围"
+                      placeholder="全部学期"
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      value={scopeSemesterId ?? undefined}
+                      loading={scopeLoading}
+                      disabled={scopeLocked}
+                      onChange={handleSemesterChange}
+                      options={scopeSemesters.map((semester) => ({
+                        value: semester.id,
+                        label: semester.name,
+                      }))}
+                    />
+                    <label htmlFor="chat-scope-course">课程</label>
+                    <Select<string>
+                      id="chat-scope-course"
+                      className={styles.drawerSelect}
+                      aria-label="查找课程范围"
+                      placeholder="全部课程"
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      value={scopeCourseId ?? undefined}
+                      loading={scopeLoading}
+                      disabled={scopeCourses.length === 0 || scopeLocked}
+                      onChange={handleCourseChange}
+                      options={scopedCourses.map((course) => ({
+                        value: course.id,
+                        label: course.semester_name
+                          ? `${course.name} · ${course.semester_name}`
+                          : course.name,
+                      }))}
+                    />
+                    <label htmlFor="chat-scope-type">资料类型</label>
+                    <Select<DocType[]>
+                      id="chat-scope-type"
+                      mode="multiple"
+                      allowClear
+                      maxTagCount="responsive"
+                      className={styles.drawerSelect}
+                      aria-label="查找资料类型范围"
+                      placeholder="全部资料类型"
+                      optionFilterProp="label"
+                      value={scopeDocTypes}
+                      disabled={scopeLocked}
+                      onChange={handleDocTypesChange}
+                      options={(Object.keys(DOC_TYPE_LABEL) as DocType[]).map((type) => ({
+                        value: type,
+                        label: DOC_TYPE_LABEL[type],
+                      }))}
+                    />
+                  </section>
+                  <section className={styles.filterSection}>
+                    <h3>是否查找旧版本</h3>
+                    <HistoryScopeControl
+                      controller={historyScope}
+                      disabled={streaming || messagesLoading}
+                    />
+                  </section>
+                  {scopeError && (
+                    <Alert
+                      type="warning"
+                      showIcon
+                      message="范围选项加载失败"
+                      description={`${scopeError.message}。仍可在全部资料范围内提问。`}
+                      action={
+                        <Button
+                          size="small"
+                          onClick={() => setScopeReloadKey((value) => value + 1)}
+                        >
+                          重试
+                        </Button>
+                      }
+                    />
+                  )}
+                </div>
+              </Drawer>
+            </>
           )}
 
           {showScopeBar && !sessionNotFound && (
@@ -483,7 +516,7 @@ export function ChatPage(): React.ReactElement {
                   type="info"
                   showIcon
                   message="已停止生成"
-                  description="已保留已接收到的内容。停止操作只终止本地接收，不代表后端已停止生成或撤销已保存的消息。"
+                  description="已经收到的内容会保留下来。"
                   action={
                     lastRequestScopeKnown ? (
                       <Button
@@ -501,7 +534,7 @@ export function ChatPage(): React.ReactElement {
                 <Alert
                   type="warning"
                   showIcon
-                  message="无法按原范围自动重试"
+                  message="无法按原来的范围重试"
                   description={retryBlockedNotice}
                   action={
                     <Button size="small" onClick={historyScope.openPicker}>
@@ -514,7 +547,7 @@ export function ChatPage(): React.ReactElement {
                 <Alert
                   type="warning"
                   showIcon
-                  message="回答已安全降级"
+                  message="这次回答没有完整生成"
                   description={degradedReason}
                 />
               )}
@@ -522,7 +555,7 @@ export function ChatPage(): React.ReactElement {
                 <Alert
                   type="warning"
                   showIcon
-                  message="终态执行范围未确认或与请求不一致"
+                  message="资料范围提示"
                   description={historyScopeNotice}
                 />
               )}
@@ -533,11 +566,7 @@ export function ChatPage(): React.ReactElement {
                   message={
                     streaming ? '生成遇到问题，仍在等待后续事件' : streamErrorTitle(streamError)
                   }
-                  description={`${streamError.code}${streamError.error?.status ? `（HTTP ${streamError.error.status}）` : ''} · ${streamError.message}${
-                    streamErrorTitle(streamError) === '后端 AI 接口尚未接入'
-                      ? '。真实模式只请求真实后端，不会自动回退到 Mock 或模拟答案。'
-                      : ''
-                  }`}
+                  description={streamError.message}
                   action={
                     !streaming && lastRequestScopeKnown ? (
                       <Button
@@ -554,7 +583,7 @@ export function ChatPage(): React.ReactElement {
               {streaming && mode === 'mock' && (
                 <div className={styles.mockLiveNote} role="status">
                   <FlaskConical size={14} aria-hidden="true" />
-                  <span>Mock 剧本正在回放，等待事件流入；不是实时模型生成。</span>
+                  <span>演示模式：正在展示预先准备的回答。</span>
                 </div>
               )}
             </div>
@@ -586,24 +615,23 @@ export function ChatPage(): React.ReactElement {
         title={
           <span className={styles.privacyTitle}>
             <ShieldCheck size={18} aria-hidden="true" />
-            提问前，请了解数据使用方式
+            开始前，请了解资料会怎样使用
           </span>
         }
         footer={
           <Button type="primary" onClick={acknowledgePrivacy}>
-            我已了解，开始提问
+            我知道了，开始提问
           </Button>
         }
         closable={false}
         maskClosable={false}
         keyboard={false}
-        width={700}
+        width={560}
       >
         <div className={styles.privacyModalBody}>
           <PrivacyNotice dense />
           <p className={styles.privacyModalNote}>
-            点击“我已了解”后，本浏览器会记住该提示不再自动弹出；可在首页“隐私与数据使用”中重新开启。
-            该偏好只保存于 localStorage，不包含任何对话或密钥。
+            之后可以在首页的「关于你的资料」里再次查看这些说明。
           </p>
         </div>
       </Modal>

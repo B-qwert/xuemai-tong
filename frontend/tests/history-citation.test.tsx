@@ -192,37 +192,35 @@ describe('引用版本角色只取最终权威 is_current', () => {
 });
 
 describe('历史引用抽屉按权威字段展示', () => {
-  it('历史版本、当前版本、null 与旧字段缺失四种状态分别展示，不把未知当作当前', async () => {
+  it('历史版本、当前版本、null 与旧字段缺失四种状态分别展示，不把未知当作历史或当前', async () => {
     getCitationMock.mockResolvedValueOnce(detailFor(V1, 1, false));
     const first = render(<CitationDrawer citation={SUMMARY} onClose={vi.fn()} />);
-    expect(await screen.findByText('历史版本')).toBeInTheDocument();
     expect(
-      screen.getByText(
-        '这是历史版本引用。来源与文件入口只使用该引用自身的 version_id，不会自动跳转到资料的当前版本文件。',
-      ),
+      await screen.findByText('这条引用来自旧版本资料，打开的是当时的版本，而不是最新版。'),
     ).toBeInTheDocument();
-    expect(screen.getByText('来源文件可访问')).toBeInTheDocument();
-    expect(screen.getAllByText(/语义未核验/).length).toBeGreaterThan(0);
+    expect(screen.getByText('演示模式：不能打开真实原文')).toBeInTheDocument();
+    expect(screen.queryByText('引用已失效')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/内容尚未核验/).length).toBeGreaterThan(0);
     first.unmount();
 
     getCitationMock.mockResolvedValueOnce(detailFor(V3, 3, true));
     const second = render(
       <CitationDrawer citation={{ ...SUMMARY, is_current: true }} onClose={vi.fn()} />,
     );
-    expect(await screen.findByText('当前版本')).toBeInTheDocument();
-    expect(screen.queryByText(/这是历史版本引用/)).not.toBeInTheDocument();
+    expect(await screen.findByText('演示模式：不能打开真实原文')).toBeInTheDocument();
+    expect(screen.queryByText(/这条引用来自旧版本资料/)).not.toBeInTheDocument();
     second.unmount();
 
     getCitationMock.mockResolvedValueOnce(detailFor(V1, 1, null));
     const third = render(<CitationDrawer citation={SUMMARY} onClose={vi.fn()} />);
-    expect(await screen.findByText('版本角色未知')).toBeInTheDocument();
-    expect(screen.getByText(/is_current=null.*无法确认当前或历史版本/)).toBeInTheDocument();
+    expect(await screen.findByText('演示模式：不能打开真实原文')).toBeInTheDocument();
+    expect(screen.queryByText(/这条引用来自旧版本资料/)).not.toBeInTheDocument();
     third.unmount();
 
     getCitationMock.mockResolvedValueOnce(detailWithoutCurrent(V1));
     const fourth = render(<CitationDrawer citation={SUMMARY} onClose={vi.fn()} />);
-    expect(await screen.findByText('版本角色未知')).toBeInTheDocument();
-    expect(screen.getByText(/旧接口未提供嵌套 version\.is_current/)).toBeInTheDocument();
+    expect(await screen.findByText('演示模式：不能打开真实原文')).toBeInTheDocument();
+    expect(screen.queryByText(/这条引用来自旧版本资料/)).not.toBeInTheDocument();
     fourth.unmount();
   });
 
@@ -230,9 +228,13 @@ describe('历史引用抽屉按权威字段展示', () => {
     const currentUrl = `/api/v1/documents/${STRUCTURE_DOC}/versions/${V3}/file`;
     getCitationMock.mockResolvedValueOnce({ ...detailFor(V1), file_url: currentUrl });
     render(<CitationDrawer citation={SUMMARY} onClose={vi.fn()} />);
-    expect(await screen.findByText('历史版本')).toBeInTheDocument();
-    expect(screen.getByText('来源文件地址未绑定到引用版本')).toBeInTheDocument();
-    expect(screen.getByText(/未精确匹配该引用的 document_id \/ version_id/)).toBeInTheDocument();
+    expect(
+      await screen.findByText('这条引用来自旧版本资料，打开的是当时的版本，而不是最新版。'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('原文文件与当前引用的版本不一致')).toBeInTheDocument();
+    expect(
+      screen.getByText('为避免打开错误版本，这里不提供原文文件，只展示当时的原文摘录。'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /打开 PDF\.js 演示样张/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /打开来源文件|在新窗口打开原文件/ })).toBeNull();
     await waitFor(() =>
@@ -240,7 +242,7 @@ describe('历史引用抽屉按权威字段展示', () => {
     );
   });
 
-  it('引用仍有效但来源文件不可访问时，单独显示文件不可用并保留语义未核验', async () => {
+  it('引用仍有效但来源文件不可访问时，单独显示文件不可用并保留内容未核验', async () => {
     getCitationMock.mockResolvedValueOnce({
       ...detailFor(V1),
       file_available: false,
@@ -248,10 +250,9 @@ describe('历史引用抽屉按权威字段展示', () => {
     });
     render(<CitationDrawer citation={SUMMARY} onClose={vi.fn()} />);
     const drawer = await screen.findByRole('dialog');
-    expect(await within(drawer).findByText('来源文件当前不可用')).toBeInTheDocument();
-    expect(within(drawer).getByText('引用合法（来源仍可用）')).toBeInTheDocument();
-    expect(within(drawer).getByText('来源文件不可用')).toBeInTheDocument();
-    expect(within(drawer).getAllByText(/语义未核验/).length).toBeGreaterThan(0);
+    expect(await within(drawer).findByText('原文文件暂时无法打开')).toBeInTheDocument();
+    expect(within(drawer).getByText('下面仍保留当时的原文摘录，可供核对。')).toBeInTheDocument();
+    expect(within(drawer).getByText(/内容尚未核验/)).toBeInTheDocument();
     expect(within(drawer).queryByRole('button', { name: /打开 PDF\.js 演示样张/ })).toBeNull();
   });
 
@@ -262,8 +263,9 @@ describe('历史引用抽屉按权威字段展示', () => {
       semantic_support: 'not_checked',
     });
     render(<CitationDrawer citation={SUMMARY} onClose={vi.fn()} />);
-    expect(await screen.findByText('版本角色未知')).toBeInTheDocument();
-    expect(screen.getByText(/旧接口未提供嵌套 version\.is_current/)).toBeInTheDocument();
-    expect(screen.getAllByText(/语义未核验/).length).toBeGreaterThan(0);
+    expect(await screen.findByText('演示模式：不能打开真实原文')).toBeInTheDocument();
+    expect(screen.queryByText(/这条引用来自旧版本资料/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/内容尚未核验/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/内容核验：/)).not.toBeInTheDocument();
   });
 });
