@@ -112,7 +112,7 @@ npm run dev                               # http://127.0.0.1:5173
 | 语义支持未核验 | 引用 `semantic_support=not_checked`：引用格式与版本合法不等于内容受证据语义支持 |
 | AI 辅助评审 | FR-KGP-01 按 RCR-001 采用 AI 辅助评审口径，`human_verified=false`，**不是**真人或专家评审，20/20 为固定合成样本的 AI 覆盖率而非客观准确率，原人工评审要求从未由真人执行 |
 | P1 延期 | 9 项 P1 功能（FR-KGP-08、FR-VER-02/03、FR-USR-05 ～ FR-USR-10）维持 DEFERRED，未实现 |
-| Docker 生产部署 | **尚未验证**；仓库当前未包含可直接使用的 Docker 部署文件，容器内访问宿主机 Ollama 未测试 |
+| Docker 生产部署 | **Docker 生产部署尚未验证**；仓库当前未包含可直接使用的 Docker 部署文件，容器内访问宿主机 Ollama 未测试 |
 | 性能指标 | 设计文档中的检索延迟、首字节、图谱渲染、准确率等均为**目标值**，非阶段九实测性能结论 |
 | R16 安全架构 | `D25_R16_BLOCKED_PENDING_FIX`，R16-BLOCK-01 ～ 04 未关闭，A1 ～ A5 五个模块均 `BLOCKED_PENDING_FIX`，未实施、未执行测试 |
 | 历史验收材料 | R1 ～ R16 历史验收归档、冻结数据、Binding 与 SHA256 清单保存在仓库外项目归档目录，不随本仓库 Git 分发 |

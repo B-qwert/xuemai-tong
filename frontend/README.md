@@ -156,7 +156,7 @@ npm run test:e2e      # 使用 Edge；mock project 自动构建 dist-mock 并启
 | 语义支持 | 引用 `semantic_support=not_checked`，前端会提示"语义未核验"，不得表述为语义支持已验证 |
 | P1 页面 | `/versions`、`/settings`、`/login` 按设计不创建；P1 9 项维持 DEFERRED |
 | 后端未注册路由 | `/auth/*`、`/documents/{id}/diff` 在契约中存在但后端未注册，前端不得依赖 |
-| 安全测试 | R16 130 项安全测试全部 `NOT_EXECUTED`；`D25_R16_BLOCKED_PENDING_FIX` |
+| 安全测试 | R16 130 项安全测试全部 `NOT_EXECUTED`；`D25_R16_BLOCKED_PENDING_FIX`，`R16-BLOCK-01` ～ `R16-BLOCK-04` 均未关闭 |
 | CI 覆盖范围 | Frontend CI 只运行 ESLint / tsc / Vitest / 生产构建，不运行 Playwright，不连接真实后端 |
 
 ---

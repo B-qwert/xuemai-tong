@@ -25,7 +25,7 @@
 > 当前实现请以代码、[backend/README.md](../backend/README.md)、[frontend/README.md](../frontend/README.md) 与阶段九验收材料为准。
 > R1 ～ R16 历史验收归档、冻结数据集、Binding 与 SHA256 清单保存在仓库外项目归档目录，不随本仓库 Git 分发。
 >
-> **强制披露**：不得把 AI 辅助评审写成人工专家评审（`human_verified=false`）；不得把设计目标写成实测性能；不得把 CI 通过写成完整生产环境验收通过；不得把 `NOT_EXECUTED` 的 130 项安全测试写成通过；引用 `semantic_support=not_checked`，引用格式合法不等于语义支持正确。
+> **强制披露**：不得把 AI 辅助评审写成人工专家评审（`human_verified=false`）；不得把设计目标写成实测性能；不得把 CI 通过写成完整生产环境验收通过；不得把 `NOT_EXECUTED` 的 130 项安全测试写成通过；引用 `semantic_support=not_checked`，引用格式合法不等于语义支持正确；FR-RAG-07 / FR-AGT-02 基于 3 道 RAG + 15 道工具合成/构造样例，结论不能外推。
 
 ---
 

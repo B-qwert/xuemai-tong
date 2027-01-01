@@ -25,7 +25,7 @@
 >
 > - 正式开发分支为 `origin/develop`（PR #19 合并提交 `b96da4c`）；`main` 仍停留在阶段七集成状态（`e934fde`），未同步、未发布。
 > - 阶段九验收为**带非阻断观察项的接受**：0 阻断缺陷，但 OBS-01 ～ OBS-10 必须保留披露；不得写成"所有功能、所有安全测试均已通过"。
-> - P1 9 项维持 DEFERRED；`semantic_support=not_checked`；`human_verified=false`（FR-KGP-01 为 AI 辅助评审，不是真人/专家评审）；B1-P07 存在已披露的非阻断残余模型风险；F5 3 个 `length.bin` 差异为已知历史基线；Docker 生产部署尚未验证。
+> - P1 9 项维持 DEFERRED；`semantic_support=not_checked`（FR-RAG-07 基于 3 道 RAG 合成用例、FR-AGT-02 基于 15 道构造工具用例）；`human_verified=false`（FR-KGP-01 为 AI 辅助评审，不是真人/专家评审）；B1-P07 存在已披露的非阻断残余模型风险；F5 3 个 `length.bin` 差异为已知历史基线；Docker 生产部署尚未验证。
 > - R16 安全整改专项只读审核结论为 `D25_R16_BLOCKED_PENDING_FIX`，`R16-BLOCK-01` ～ `R16-BLOCK-04` 均未关闭；130 项安全测试全部 `NOT_EXECUTED`，不得计为通过。
 > - 阶段十未启动、未授权；R17 未启动；其余五份比赛文档未撰写；`docs/competition/project-plan/` 尚未纳入 Git。
 > - 本文以下全部规范（代码规范、安全约束、数据保护、测试要求、AI 使用约束、历史资产保护规则、Git 授权规则）**继续有效**，不因阶段九完成而失效。
