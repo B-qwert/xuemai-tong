@@ -5,6 +5,15 @@
 > 上游：[需求分析](../architecture/01-requirements.md)、[任务清单](./task-backlog.md)
 > **本文件定义的验收项均为设计目标，尚未执行任何验收测试。**
 
+> ### 📌 历史状态说明（2026-12-31 追加，不修改已冻结的验收标准原文）
+>
+> - 本文档是**阶段三冻结的验收标准基线**；本追加说明不改动任何验收条目、阈值或 AC-601 的 RCR-001 口径。
+> - 阶段九 R11 独立验收结论：`STAGE_09_ACCEPTED_WITH_NONBLOCKING_OBSERVATIONS`；P0 56/56 PASS；P1 5 PASS / 9 DEFERRED；0 阻断缺陷；OBS-01 ～ OBS-10 保留披露；队长 2026-12-31 电子签署。历史 `TODO`/未执行状态保留于原文档，不覆盖。
+> - 文中带"目标值"的延迟、首字节、渲染、准确率等指标为**设计目标**，不是实测性能结论。
+> - FR-KGP-01 按 [RCR-001](./requirement-change-records/RCR-001-fr-kgp-01-ai-assisted-review.md) 的 AI 辅助评审口径关闭：`human_verified=false`，**不是**真人或专家评审，20/20 为 AI 覆盖率而非客观准确率，原"人工判断/人工抽查"要求从未由真人执行。
+> - 引用 `semantic_support=not_checked`（引用合法 ≠ 语义支持正确）；B1-P07 为已披露的非阻断残余模型风险；FR-RAG-07 / FR-AGT-02 基于合成/构造样例；F5 3 个 Chroma `length.bin` 差异为已知历史基线；Docker 生产部署尚未验证。
+> - R16 安全整改专项 `D25_R16_BLOCKED_PENDING_FIX`，`R16-BLOCK-01` ～ `R16-BLOCK-04` 未关闭，130 项安全测试全部 `NOT_EXECUTED`；阶段十未启动、未授权。
+
 ---
 
 ## 1. 验收层级

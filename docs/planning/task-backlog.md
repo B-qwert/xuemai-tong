@@ -6,6 +6,14 @@
 > 下游：[验收标准](./acceptance-criteria.md)
 > **本清单中所有任务状态均为 `TODO`（未开始）。本阶段未编写任何业务代码。**
 
+> ### 📌 历史状态说明（2026-12-31 追加，不覆盖历史 TODO 记录）
+>
+> - 本文档是**阶段三的历史任务清单**，表中 `TODO` 为当时的计划状态记录，**不逐条回填**；保留原始编号、优先级、日期与工时依据。
+> - 实际完成情况以阶段九 R11 验收矩阵与需求变更记录为准：P0 **56/56 PASS**；P1 14 项中 **5 PASS / 9 DEFERRED**；0 阻断缺陷；OBS-01 ～ OBS-10 保留披露；阶段九结论 `STAGE_09_ACCEPTED_WITH_NONBLOCKING_OBSERVATIONS`（队长 2026-12-31 电子签署）。
+> - FR-KGP-01 按 [RCR-001](./requirement-change-records/RCR-001-fr-kgp-01-ai-assisted-review.md) 的 AI 辅助评审口径关闭：`human_verified=false`，**不是**真人/专家评审，20/20 为固定合成样本的 AI 覆盖率而非客观准确率，原人工评审要求从未由真人执行。
+> - P1 9 项（FR-KGP-08、FR-VER-02/03、FR-USR-05 ～ FR-USR-10）维持 DEFERRED；阶段十未启动、未授权；R16 安全整改 `D25_R16_BLOCKED_PENDING_FIX`，130 项安全测试全部 `NOT_EXECUTED`。
+> - 其余五份比赛材料暂缓；项目计划书 V1.0 已有正式文件（位于尚未纳入 Git 的 `docs/competition/project-plan/`）。
+
 ---
 
 ## 1. 任务编号规则

@@ -149,7 +149,7 @@ docs/
 │   ├── 10-development-standards.md        # 开发规范 ★含密钥规范
 │   ├── 11-testing-evaluation.md           # 测试与实验
 │   ├── 12-technical-risks.md              # 技术风险 ★含安全风险
-│   └── 13-docker-deployment-design.md     # Docker 部署设计（未验证）
+│   └── 13-docker-deployment-draft.md      # Docker 部署设计草稿（未验证）
 ├── contracts/
 │   ├── openapi.yaml                       # OpenAPI 3.1 契约
 │   ├── mock/                              # Mock 数据
