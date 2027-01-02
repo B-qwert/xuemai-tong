@@ -284,7 +284,9 @@ class TestStartupChecks:
 
         report = run_startup_checks()
         assert report.schema.ok is True
-        assert len(report.schema.existing_tables) == 18
+        from app.models import EXPECTED_TABLES
+
+        assert len(report.schema.existing_tables) == len(EXPECTED_TABLES)
 
     def test_cleans_temp_files(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """★ 启动时清理残留上传临时文件。"""

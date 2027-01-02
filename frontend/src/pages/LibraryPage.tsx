@@ -6,6 +6,7 @@ import {
   BookOpen,
   FileText,
   GraduationCap,
+  PackageOpen,
   Pencil,
   Plus,
   RefreshCw,
@@ -17,10 +18,12 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { getApiMode, toApiError, type ApiError } from '@/api/client';
-import { reindexDocument } from '@/api/documents';
+import { getDocument, reindexDocument } from '@/api/documents';
 import { fetchSettings } from '@/api/system';
 import { CourseFormModal } from '@/components/library/CourseFormModal';
 import { SemesterFormModal } from '@/components/library/SemesterFormModal';
+import { ImportStudyPackageModal } from '@/components/library/ImportStudyPackageModal';
+import { StudySiteActions } from '@/components/library/StudySiteActions';
 import { UploadModal } from '@/components/library/UploadModal';
 import { ModeBadge } from '@/components/common/ModeBadge';
 import { DocumentStatusBadge } from '@/components/common/StatusBadge';
@@ -38,6 +41,7 @@ import type {
   Semester,
   SemesterCreate,
   SemesterUpdate,
+  StudySiteImportResponse,
   Task,
 } from '@/types/library';
 import { DOC_TYPE_LABEL, DOC_STATUS_LABEL, isProcessingStatus } from '@/utils/labels';
@@ -99,6 +103,7 @@ export function LibraryPage(): React.ReactElement {
     editing: null,
   });
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [maxUploadMb, setMaxUploadMb] = useState(DEFAULT_MAX_UPLOAD_MB);
   const [docKeyword, setDocKeyword] = useState(documentFilters.keyword);
   const [watchedTasks, setWatchedTasks] = useState<string[]>([]);
@@ -261,6 +266,26 @@ export function LibraryPage(): React.ReactElement {
       message.error(`任务状态查询失败：${error.message}（${error.code}）`);
       void refreshAll();
     };
+
+  const handleStudyPackageImported = async (
+    result: StudySiteImportResponse,
+    target: { semesterId: string; courseId: string },
+  ): Promise<void> => {
+    let { semesterId, courseId } = target;
+    if (result.duplicate) {
+      // 幂等命中时页面属于原有资料记录：切到那条记录所在的学期/课程，而不是所选的新课程。
+      try {
+        const existing = await getDocument(result.site.document_id);
+        semesterId = existing.semester_id ?? semesterId;
+        courseId = existing.course_id;
+      } catch {
+        // 详情读取失败不阻断刷新；仍保留导入成功结果并刷新当前资料库。
+      }
+    }
+    if (semesterId !== selectedSemesterId) await selectSemester(semesterId);
+    if (courseId !== selectedCourseId) await selectCourse(courseId);
+    await refreshAll();
+  };
 
   const hasActiveFilters = Boolean(
     documentFilters.docType || documentFilters.status || documentFilters.keyword.trim(),
@@ -556,16 +581,27 @@ export function LibraryPage(): React.ReactElement {
                   : '选择课程后查看其资料'}
               </div>
             </div>
-            <Tooltip title={selectedCourse ? '上传资料' : '请先选择课程'}>
-              <Button
-                type="primary"
-                icon={<Upload size={15} aria-hidden="true" />}
-                disabled={!selectedCourseId}
-                onClick={() => setUploadOpen(true)}
-              >
-                上传资料
-              </Button>
-            </Tooltip>
+            <div className={styles.docHeadActions}>
+              <Tooltip title={selectedCourse ? '导入别人分享的学习包（不调用模型）' : '请先选择课程'}>
+                <Button
+                  icon={<PackageOpen size={15} aria-hidden="true" />}
+                  disabled={!selectedCourseId}
+                  onClick={() => setImportOpen(true)}
+                >
+                  导入学习包 ZIP
+                </Button>
+              </Tooltip>
+              <Tooltip title={selectedCourse ? '上传资料' : '请先选择课程'}>
+                <Button
+                  type="primary"
+                  icon={<Upload size={15} aria-hidden="true" />}
+                  disabled={!selectedCourseId}
+                  onClick={() => setUploadOpen(true)}
+                >
+                  上传资料
+                </Button>
+              </Tooltip>
+            </div>
           </div>
 
           <div className={styles.filters} aria-label="资料筛选">
@@ -690,6 +726,8 @@ export function LibraryPage(): React.ReactElement {
                 {documents.map((doc) => {
                   const version = doc.current_version;
                   const status = version?.status ?? 'pending';
+                  const site = doc.study_site ?? null;
+                  const isImportedSiteDoc = Boolean(site) && !version;
                   return (
                     <article key={doc.id} className={styles.docCard}>
                       <div className={styles.docCardMain}>
@@ -699,15 +737,33 @@ export function LibraryPage(): React.ReactElement {
                         <div className={styles.docInfo}>
                           <div className={styles.docTitleRow}>
                             <h3 className={styles.docTitle}>{doc.title}</h3>
-                            <DocumentStatusBadge
-                              status={status}
-                              taskStatus={version?.current_task_status}
-                            />
+                            {isImportedSiteDoc ? (
+                              <Tag className={styles.studyTag}>学习网页</Tag>
+                            ) : (
+                              <DocumentStatusBadge
+                                status={status}
+                                taskStatus={version?.current_task_status}
+                              />
+                            )}
                           </div>
                           <div className={styles.docMeta}>
-                            <Tag className={styles.typeTag}>{DOC_TYPE_LABEL[doc.doc_type]}</Tag>
-                            <span>更新于 {formatDateTime(doc.updated_at)}</span>
+                            <Tag className={styles.typeTag}>
+                              {isImportedSiteDoc ? '导入学习网页' : DOC_TYPE_LABEL[doc.doc_type]}
+                            </Tag>
+                            <span>
+                              {isImportedSiteDoc
+                                ? '仅学习页面 · 不参与原文检索'
+                                : `更新于 ${formatDateTime(doc.updated_at)}`}
+                            </span>
                           </div>
+                          {site && (
+                            <div className={styles.docFoot}>
+                              <span className={styles.docUpdated}>
+                                学习网页 · {site.section_count} 章 / {site.question_count} 题
+                                {site.origin === 'imported' ? ' · 导入包' : ' · 已缓存'}
+                              </span>
+                            </div>
+                          )}
                           {status === 'failed' && (
                             <div className={styles.docFoot}>
                               <span className={styles.failureText}>
@@ -732,6 +788,7 @@ export function LibraryPage(): React.ReactElement {
                             重试索引
                           </Button>
                         )}
+                        <StudySiteActions document={doc} onChanged={refreshAll} />
                       </div>
                     </article>
                   );
@@ -776,6 +833,14 @@ export function LibraryPage(): React.ReactElement {
           setUploadOpen(false);
           navigate(`/library/documents/${documentId}`);
         }}
+      />
+      <ImportStudyPackageModal
+        open={importOpen}
+        semesters={semesters}
+        defaultSemesterId={selectedSemesterId}
+        defaultCourseId={selectedCourseId}
+        onCancel={() => setImportOpen(false)}
+        onImported={handleStudyPackageImported}
       />
     </div>
   );

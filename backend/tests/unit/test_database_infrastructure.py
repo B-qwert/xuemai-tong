@@ -36,10 +36,12 @@ pytestmark = pytest.mark.unit
 class TestTableCreation:
     """建表与模型注册。"""
 
-    def test_all_eighteen_tables_created(self, db_engine: object) -> None:
-        """★ 必须创建 18 张表（03 §2.1）。"""
+    def test_all_expected_tables_created(self, db_engine: object) -> None:
+        """★ 必须创建全部业务表（18 张阶段六设计表 + study_sites，03 §3.19）。"""
         actual = set(inspect(db_engine).get_table_names())  # type: ignore[arg-type]
-        assert len(actual) == 18, f"期望 18 张表，实际 {len(actual)}: {sorted(actual)}"
+        assert len(actual) == len(EXPECTED_TABLES), (
+            f"期望 {len(EXPECTED_TABLES)} 张表，实际 {len(actual)}: {sorted(actual)}"
+        )
         assert actual == set(EXPECTED_TABLES)
 
     def test_expected_table_names_match_design(self) -> None:
@@ -63,6 +65,7 @@ class TestTableCreation:
             "processing_tasks",
             "document_diffs",
             "system_settings",
+            "study_sites",
         }
         assert set(EXPECTED_TABLES) == expected
 
@@ -348,7 +351,7 @@ class TestSchemaDrift:
         try:
             report = detect_schema_drift(engine)
             assert report.ok is False
-            assert len(report.missing_tables) == 18
+            assert len(report.missing_tables) == len(EXPECTED_TABLES)
         finally:
             engine.dispose()
 
@@ -366,9 +369,9 @@ class TestRowCounts:
     """统计辅助函数。"""
 
     def test_row_counts_for_all_tables(self, db_engine: object) -> None:
-        """能统计全部 18 张表（users 有 1 行）。"""
+        """能统计全部业务表（users 有 1 行）。"""
         counts = table_row_counts(db_engine)  # type: ignore[arg-type]
-        assert len(counts) == 18
+        assert len(counts) == len(EXPECTED_TABLES)
         assert counts["users"] == 1
         assert counts["semesters"] == 0
 

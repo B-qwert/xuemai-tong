@@ -8,7 +8,7 @@
    因此本模块作为**唯一注册点**：`app.core.schema_init` 只导入
    `app.models`，由本文件负责导入全部模型，保证 `metadata` 完整。
 
-★ 18 张表（与 03 §2.1 一致）：
+★ 19 张表（18 张阶段六设计表 + 2027-01 新增的 `study_sites`，见 03 §3.19）：
 
 | # | 表名 | 模型类 | 文件 |
 | --- | --- | --- | --- |
@@ -30,6 +30,7 @@
 | 15 | `processing_tasks` | `ProcessingTask` | `task.py` |
 | 16 | `document_diffs` | `DocumentDiff` | `diff.py` |
 | 17 | `system_settings` | `SystemSetting` | `settings.py` |
+| 18 | `study_sites` | `StudySite` | `study_site.py` |
 """
 
 from __future__ import annotations
@@ -46,6 +47,7 @@ from app.models.document import Document, DocumentVersion
 from app.models.relation import KnowledgeRelation
 from app.models.semester import Semester
 from app.models.settings import SystemSetting
+from app.models.study_site import StudySite
 from app.models.task import ProcessingTask
 from app.models.user import User
 
@@ -70,6 +72,7 @@ EXPECTED_TABLES: frozenset[str] = frozenset(
         "processing_tasks",
         "document_diffs",
         "system_settings",
+        "study_sites",
     }
 )
 
@@ -94,6 +97,7 @@ USER_SCOPED_TABLES: frozenset[str] = frozenset(
         "citations",
         "agent_runs",
         "processing_tasks",
+        "study_sites",
     }
 )
 
@@ -117,6 +121,7 @@ __all__ = [
     "KnowledgeRelation",
     "ProcessingTask",
     "Semester",
+    "StudySite",
     "SystemSetting",
     "User",
 ]

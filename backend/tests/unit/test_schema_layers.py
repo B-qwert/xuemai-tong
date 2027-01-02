@@ -197,7 +197,7 @@ class TestLayerAllTables:
         layer = evaluate_schema(db_engine).layer(LAYER_ALL_TABLES)  # type: ignore[arg-type]
         assert layer is not None
         assert layer.ok is True
-        assert layer.checked_tables == 18
+        assert layer.checked_tables == len(EXPECTED_TABLES)
 
     def test_checks_every_table(self, db_engine: object) -> None:
         """L3 的检查范围是全部 18 张设计表。"""

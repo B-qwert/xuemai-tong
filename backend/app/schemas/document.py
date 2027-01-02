@@ -18,6 +18,7 @@ from pydantic import Field, field_validator
 
 from app.core.constants import DocType, DocumentStatus
 from app.schemas.common import ApiModel, Page
+from app.schemas.study_site import StudySiteSummary
 
 
 class DocumentVersionSummary(ApiModel):
@@ -73,6 +74,10 @@ class DocumentListItem(ApiModel):
     description: str | None = None
     version_count: int = 0
     current_version: DocumentVersionSummary | None = None
+    study_site: StudySiteSummary | None = Field(
+        default=None,
+        description="当前资料关联的学习网页摘要；未生成/导入时为 null。导入占位资料没有 current_version。",
+    )
     deleted_at: str | None = None
     created_at: str
     updated_at: str

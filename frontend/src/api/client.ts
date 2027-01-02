@@ -21,6 +21,8 @@ export interface RequestOptions {
   data?: unknown;
   signal?: AbortSignal;
   timeout?: number;
+  /** 下载学习包 ZIP 等二进制响应时使用 'blob'；默认 JSON。 */
+  responseType?: 'blob';
   onUploadProgress?: (event: { loaded: number; total?: number }) => void;
 }
 
@@ -207,6 +209,7 @@ export async function apiRequest<T>(
       headers,
       signal: options.signal,
       timeout: options.timeout ?? REQUEST_TIMEOUT,
+      responseType: options.responseType ?? 'json',
       onUploadProgress: (event: AxiosProgressEvent) => {
         options.onUploadProgress?.({ loaded: event.loaded, total: event.total });
       },

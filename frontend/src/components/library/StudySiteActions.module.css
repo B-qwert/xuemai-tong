@@ -1,0 +1,39 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.alignEnd .actions {
+  justify-content: flex-end;
+}
+
+.hint,
+.error {
+  max-width: 340px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.alignEnd .hint,
+.alignEnd .error {
+  text-align: right;
+}
+
+.hint {
+  color: var(--xm-muted);
+}
+
+.error {
+  color: #a3291d;
+}

@@ -2125,6 +2125,36 @@ version 的完整标识（不再用 8 字符截断占位）；同一轮仅修前
 是 AgentRun 记录数（含失败/重试/离线替身，**不是付费数**），`today.actual_paid_calls=null`
 且状态 `unavailable`（尚无可靠按用户付费账本，不伪造 0）。所有统计仍按用户过滤。
 
+## 10.7 资料学习网页（2027-01 新增，`study-sites` 标签）
+
+机器可读定义以 [openapi.yaml](../contracts/openapi.yaml) 为准。下表概述新增接口：
+
+| 方法 | 路径 | operationId | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/v1/documents/{document_id}/study-site` | `getDocumentStudySite` | 读取该资料当前学习网页摘要，不调用模型 |
+| POST | `/api/v1/documents/{document_id}/study-site` | `generateStudySite` | 为当前 ready 资料生成学习网页；默认命中缓存 0 次模型调用，仅 `{"force": true}` 显式重生成 |
+| POST | `/api/v1/study-sites/import` | `importStudySitePackage` | multipart 上传 `file`（.zip）与 `course_id`；校验后幂等导入，**永远 0 次模型调用** |
+| GET | `/api/v1/study-sites/{site_id}` | `getStudySite` | 读取学习网页摘要 |
+| POST | `/api/v1/study-sites/{site_id}/regenerate` | `regenerateStudySite` | 显式重生成；导入占位资料无原始文档时返回 409 |
+| GET | `/api/v1/study-sites/{site_id}/page` | `getStudySitePage` | 返回固定模板渲染的自包含 HTML（无外网资源） |
+| GET | `/api/v1/study-sites/{site_id}/export` | `exportStudySite` | 返回学习包 ZIP（manifest.json、site.json、index.html、assets/） |
+
+约定：
+
+1. `DocumentListItem` / `DocumentDetail` 增加可选 `study_site` 摘要；导入的“学习网页”占位资料 `doc_type=other`、
+   `current_version=null`、`version_count=0`，没有版本与 chunks，**不是可检索的原文资料**。
+2. 生成/重生成响应 `StudySiteResponse{site, cache_hit, llm_calls, message}` 中的 `llm_calls` 只统计本次请求实际发起的
+   模型调用（含失败与重试的预算预留）；`site.llm_calls` 是该页面最初生成时的调用数。
+3. 真实模型调用复用 `XUEMAI_ALLOW_PAID_VERIFICATION=1` + `DEEPSEEK_API_KEY` 门禁、现有
+   `SqliteBatchBudget`（`XUEMAI_PAID_BUDGET_DB` / `XUEMAI_PAID_BATCH_ID` / `XUEMAI_MAX_PAID_CALLS`）与
+   每次请求的 `TaskBudget`；无 Key/未授权返回 503 `LLM_UNAVAILABLE`，预算耗尽返回 429 `STUDY_SITE_BUDGET_EXCEEDED`。
+4. ZIP 导入错误使用 422 `STUDY_PACKAGE_INVALID`（损坏/非 ZIP/缺 manifest/哈希或 schema 不符）、
+   `STUDY_PACKAGE_UNSUPPORTED`（未知版本或 video 包）、`STUDY_PACKAGE_UNSAFE`（路径穿越/符号链接/加密/不允许条目）、
+   413 `STUDY_PACKAGE_TOO_LARGE`；均返回统一错误信封与中文 `message`。
+5. 同一用户已有相同 `source_sha256 + pipeline_version` 的学习网页时，导入幂等返回 200 且 `duplicate=true`，
+   不重复创建资料记录；缓存缺失时由包内 `site.json` + `assets/` 经固定模板重建页面。
+6. 本期只支持文档（PDF/DOCX/MD/TXT）与可可靠抽取的图片，不做视频、扫描件 OCR 与复杂公式 OCR。
+
 ## 11. 相关文档
 
 - [03 数据库设计](./03-database-design.md)（字段来源）

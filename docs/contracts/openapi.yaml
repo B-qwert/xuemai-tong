@@ -73,6 +73,8 @@ tags:
   description: 版本比较
 - name: agent
   description: 智能体执行轨迹
+- name: study-sites
+  description: 资料生成的学习网页（自足式本地学习页面、缓存与学习包）
 paths:
   /api/v1/health:
     get:
@@ -667,6 +669,279 @@ paths:
                 $ref: '#/components/schemas/TaskPage'
         '404':
           $ref: '#/components/responses/DocumentNotFound'
+  /api/v1/documents/{document_id}/study-site:
+    parameters:
+    - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags:
+      - study-sites
+      operationId: getDocumentStudySite
+      summary: 获取资料当前的学习网页摘要
+      description: 只读取当前用户、未删除资料已持久化的学习网页摘要，不调用模型。
+      responses:
+        '200':
+          description: 学习网页摘要
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudySiteSummary'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+    post:
+      tags:
+      - study-sites
+      operationId: generateStudySite
+      summary: 生成或复用学习网页
+      description: >-
+        读取资料当前 ready 版本的原始文件，按章节分批调用 DeepSeek 生成结构化讲解与题目解答，
+        再由固定模板渲染为自包含学习网页并持久化。缓存键为原文件 SHA-256 与流水线版本；
+        命中缓存时 0 次模型调用。只有显式传 force=true 才绕过缓存重新生成。
+        真实调用同时受 XUEMAI_ALLOW_PAID_VERIFICATION 授权门禁、TaskBudget 与持久化 SQLite 批次预算约束。
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudySiteGenerateRequest'
+      responses:
+        '200':
+          description: 已生成或已复用缓存（含实际模型调用次数）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudySiteResponse'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '409':
+          description: 当前资料尚无 ready 版本，或导入资料没有可重生成的原始文档
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: 学习包超过大小上限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 源资料无可提取文字（如扫描件），或模型输出未通过结构/覆盖校验
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 模型预算已耗尽
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 上游模型请求或生成结果校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 真实模型调用未获授权或未配置 DeepSeek Key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/study-sites/import:
+    post:
+      tags:
+      - study-sites
+      operationId: importStudySitePackage
+      summary: 导入学习包 ZIP
+      description: >-
+        校验学习包 ZIP 的 manifest、schema、版本、哈希、路径安全与大小上限，在当前用户的所选课程下
+        创建一条明确的“导入学习网页”资料记录并保存学习页面。完整学习包导入永远不调用模型（0 次）。
+        同一用户已存在相同 源文件 SHA-256 + 流水线版本 时幂等返回已有学习网页。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              - course_id
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 由“导出学习包 ZIP”生成的学习包（.zip，≤ 50 MB）
+                course_id:
+                  type: string
+                  description: 导入后学习网页资料记录归入的课程 ID（必须属于当前用户）
+      responses:
+        '201':
+          description: 新学习网页资料记录已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudySiteImportResponse'
+        '200':
+          description: 幂等命中已有学习网页（不重复创建，0 次模型调用）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudySiteImportResponse'
+        '404':
+          description: 所选课程不存在或不属于当前用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: 学习包或单个条目超过大小上限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 学习包损坏、不是 ZIP、缺少 manifest/site.json、路径不安全、哈希不符、版本未知或内容校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/study-sites/{site_id}:
+    parameters:
+    - name: site_id
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      tags:
+      - study-sites
+      operationId: getStudySite
+      summary: 获取学习网页摘要
+      responses:
+        '200':
+          description: 学习网页摘要
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudySiteSummary'
+        '404':
+          description: 学习网页不存在或不属于当前用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/study-sites/{site_id}/regenerate:
+    parameters:
+    - name: site_id
+      in: path
+      required: true
+      schema:
+        type: string
+    post:
+      tags:
+      - study-sites
+      operationId: regenerateStudySite
+      summary: 显式重新生成已有学习网页
+      description: >-
+        仅在用户明确要求时绕过缓存调用模型。要求该学习网页关联的资料仍有 ready 的原始文档版本；
+        导入包创建的占位资料没有原始文件，将返回 409。生成失败时保留上一版学习网页。
+      responses:
+        '200':
+          description: 重新生成完成
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudySiteResponse'
+        '404':
+          description: 学习网页不存在或不属于当前用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 该学习网页来自导入包，没有可重生成的原始文档
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 源资料无可提取文字或生成校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 模型预算已耗尽
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 上游模型请求或生成结果校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 真实模型调用未获授权或未配置 DeepSeek Key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/study-sites/{site_id}/page:
+    parameters:
+    - name: site_id
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      tags:
+      - study-sites
+      operationId: getStudySitePage
+      summary: 打开自包含学习网页
+      description: 由服务端固定模板从 site.json 渲染的自包含离线 HTML（内嵌 CSS/JS/字体与图片），不调用模型、不加载外网资源。
+      responses:
+        '200':
+          description: 自包含 HTML 页面
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: 学习网页不存在或不属于当前用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/study-sites/{site_id}/export:
+    parameters:
+    - name: site_id
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      tags:
+      - study-sites
+      operationId: exportStudySite
+      summary: 导出学习包 ZIP
+      description: 导出包含 manifest.json、site.json、index.html 与 assets/ 的学习包 ZIP。不调用模型，不包含密钥、对话或无关隐私。
+      responses:
+        '200':
+          description: 学习包 ZIP
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: 学习网页不存在或不属于当前用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/documents/{document_id}/citations:
     parameters:
     - $ref: '#/components/parameters/DocumentId'
@@ -2444,6 +2719,11 @@ components:
           oneOf:
           - $ref: '#/components/schemas/DocumentVersionSummary'
           - type: 'null'
+        study_site:
+          oneOf:
+          - $ref: '#/components/schemas/StudySiteSummary'
+          - type: 'null'
+          description: 当前资料关联的学习网页摘要；没有生成或导入时为 null/省略。导入学习网页的占位资料没有 current_version。
         deleted_at:
           type:
           - string
@@ -4328,6 +4608,155 @@ components:
               items:
                 type: string
           description: 唯一终态且最后一事件；succeeded/failed/degraded如实反映持久化消息/运行状态；取消/失败不可声称completed。
+    StudySiteGenerateRequest:
+      type: object
+      properties:
+        force:
+          type: boolean
+          default: false
+          description: 是否显式跳过缓存重新生成；默认 false，始终优先复用缓存且不调用模型。
+    StudySiteSummary:
+      type: object
+      required:
+      - id
+      - document_id
+      - title
+      - origin
+      - source_type
+      - pipeline_version
+      - source_sha256
+      - generated_at
+      - section_count
+      - knowledge_count
+      - question_count
+      - asset_count
+      - llm_calls
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: string
+        document_id:
+          type: string
+        title:
+          type: string
+        origin:
+          type: string
+          enum: [generated, imported]
+        source_type:
+          type: string
+          enum: [document, video]
+          description: 预留 source_type；本期只支持 document。
+        pipeline_version:
+          type: string
+        source_sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        generated_at:
+          type: string
+          format: date-time
+        section_count:
+          type: integer
+          minimum: 0
+        knowledge_count:
+          type: integer
+          minimum: 0
+        question_count:
+          type: integer
+          minimum: 0
+        asset_count:
+          type: integer
+          minimum: 0
+        llm_calls:
+          type: integer
+          minimum: 0
+          description: 最初生成该页面消耗的模型调用次数；导入/复用缓存的本次调用次数见响应外层 llm_calls。
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    StudySiteResponse:
+      type: object
+      required: [site, cache_hit, llm_calls, message]
+      properties:
+        site:
+          $ref: '#/components/schemas/StudySiteSummary'
+        cache_hit:
+          type: boolean
+          description: 本次是否直接复用已有缓存（true 时本次 llm_calls 必为 0）
+        llm_calls:
+          type: integer
+          minimum: 0
+          description: 本次请求实际发起的模型调用次数（含失败与重试的预算预留次数）
+        message:
+          type: string
+    StudySiteImportResponse:
+      type: object
+      required: [site, duplicate, cache_hit, llm_calls, message]
+      properties:
+        site:
+          $ref: '#/components/schemas/StudySiteSummary'
+        duplicate:
+          type: boolean
+          description: 同一用户已有相同源文件哈希 + 流水线版本的页面时为 true，不重复创建
+        cache_hit:
+          type: boolean
+        llm_calls:
+          type: integer
+          minimum: 0
+          description: 完整学习包导入固定为 0
+        message:
+          type: string
+    StudyPackageManifest:
+      type: object
+      description: 学习包 ZIP 内 manifest.json 的结构（格式版本 1，仅接受本期流水线版本）。
+      required:
+      - schema_version
+      - package_type
+      - pipeline_version
+      - source_sha256
+      - source_type
+      - generated_at
+      - title
+      - files
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        package_type:
+          type: string
+          enum: [xuemai-study-package]
+        pipeline_version:
+          type: string
+        source_sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        source_type:
+          type: string
+          enum: [document, video]
+        generated_at:
+          type: string
+          format: date-time
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        files:
+          type: array
+          items:
+            type: object
+            required: [path, sha256, bytes]
+            properties:
+              path:
+                type: string
+              sha256:
+                type: string
+                pattern: '^[0-9a-f]{64}$'
+              bytes:
+                type: integer
+                minimum: 0
   examples:
     HealthOk:
       summary: 全部组件正常

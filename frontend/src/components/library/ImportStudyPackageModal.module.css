@@ -1,0 +1,85 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lead {
+  margin: 0 0 4px;
+  color: var(--xm-ink-soft, #3d4a5f);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--xm-ink, #1c2638);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.uploadIcon {
+  margin: 0 0 2px;
+  color: #37618c;
+}
+
+.uploadTitle {
+  margin: 0;
+  color: var(--xm-ink, #1c2638);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.uploadHint {
+  margin: 4px 0 0;
+  color: var(--xm-muted, #6b778b);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.fileMeta {
+  margin: 0;
+  color: var(--xm-muted, #6b778b);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.fieldError {
+  margin: 0;
+  color: #a3291d;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.targetGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.field {
+  min-width: 0;
+}
+
+.select {
+  width: 100%;
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--xm-muted, #6b778b);
+  font-size: 12px;
+}
+
+.alert {
+  margin-top: 2px;
+}
+
+@media (max-width: 560px) {
+  .targetGrid {
+    grid-template-columns: 1fr;
+  }
+}

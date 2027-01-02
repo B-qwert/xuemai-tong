@@ -43,6 +43,7 @@ import {
 import { fetchSettings } from '@/api/system';
 import { UploadModal } from '@/components/library/UploadModal';
 import { DocumentEditModal } from '@/components/library/DocumentEditModal';
+import { StudySiteActions } from '@/components/library/StudySiteActions';
 import { DocumentStatusBadge, TaskStatusBadge } from '@/components/common/StatusBadge';
 import { TaskProgress } from '@/components/common/TaskProgress';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews';
@@ -431,7 +432,9 @@ export function DocumentDetailPage(): React.ReactElement {
         <EmptyState
           title={chunkType === 'parent' ? '暂无完整段落' : '暂无内容片段'}
           description={
-            currentStatus === 'ready'
+            doc.study_site && !current
+              ? '这是导入的学习网页资料记录，只承载学习网页，没有可检索的原文片段。'
+              : currentStatus === 'ready'
               ? '这份资料的当前版本没有可展示的内容片段。'
               : '资料还在整理中，完成后再来查看。'
           }
@@ -697,15 +700,19 @@ export function DocumentDetailPage(): React.ReactElement {
       {tasks.length === 0 ? (
         <EmptyState
           title="暂无整理记录"
-          description={`这份资料还没有开始整理，当前状态为“${
-            currentStatus === 'ready'
+          description={
+            doc.study_site && !current
+              ? '这是导入的学习网页资料记录，没有原始文档，也没有整理任务；可以直接打开学习网页。'
+              : `这份资料还没有开始整理，当前状态为“${
+                  currentStatus === 'ready'
               ? '已就绪'
               : currentStatus === 'failed'
                 ? '处理失败'
                 : currentStatus
                   ? '正在处理'
                   : '等待处理'
-          }”。`}
+                }”。`
+          }
           compact
         />
       ) : (
@@ -778,6 +785,11 @@ export function DocumentDetailPage(): React.ReactElement {
           </p>
         </div>
         <div className={shared.headerActions}>
+          <StudySiteActions
+            document={doc}
+            size="middle"
+            onChanged={() => setReloadTick((value) => value + 1)}
+          />
           <Button icon={<Pencil size={15} aria-hidden="true" />} onClick={() => setEditOpen(true)}>
             编辑信息
           </Button>
@@ -846,6 +858,15 @@ export function DocumentDetailPage(): React.ReactElement {
               关闭提示
             </Button>
           }
+        />
+      )}
+
+      {doc.study_site && !current && (
+        <Alert
+          type="info"
+          showIcon
+          message="这是一条导入的学习网页资料记录"
+          description="它只承载学习网页，没有可检索的原文内容；可以打开学习网页学习，或导出学习包分享。它不会被当成原文资料参与检索、问答与图谱。"
         />
       )}
 

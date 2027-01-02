@@ -106,6 +106,23 @@ class Settings(BaseSettings):
     STARTUP_RECOVERY_ENABLED: bool = True
     AUTO_RETRY_ON_STARTUP: bool = False
 
+    # ---------------- 资料学习网页（2027-01）----------------
+    #: 流水线/提示词/模板版本：同时进入缓存键与学习包 manifest；变化时整页重生成。
+    STUDY_SITE_PIPELINE_VERSION: str = "study-site-v1"
+    #: 每批送入模型的原文字符上限（按章节/知识块分批）。
+    STUDY_SITE_MAX_INPUT_CHARS: int = 6000
+    #: 单次模型输出 token 上限。
+    STUDY_SITE_MAX_OUTPUT_TOKENS: int = 4096
+    #: 单次整页生成允许的最大模型调用数（每批 1 次 + 有限的一次瞬时重试）。
+    STUDY_SITE_MAX_LLM_CALLS: int = 8
+    #: 单次整页生成的协作式时间上限（秒）。
+    STUDY_SITE_MAX_SECONDS: float = 300.0
+    #: 学习包 ZIP 大小上限（MB）。
+    STUDY_SITE_MAX_ZIP_MB: int = 50
+    #: 单张图片资源上限与全部资源上限（字节）。
+    STUDY_SITE_MAX_ASSET_BYTES: int = 4 * 1024 * 1024
+    STUDY_SITE_MAX_TOTAL_ASSET_BYTES: int = 16 * 1024 * 1024
+
     # ---------------- 后台任务执行（★ 阶段六新增）----------------
     #: 是否启用内置后台任务执行器。
     #:  - True（默认）：上传/重建提交后由进程内单线程 worker 消费任务

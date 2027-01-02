@@ -57,6 +57,12 @@ IMPLEMENTED: dict[str, set[str]] = {
     "/api/v1/graph/concepts/{concept_id}": {"get"},
     "/api/v1/graph/concepts/{concept_id}/timeline": {"get"},
     "/api/v1/graph/relations/{relation_id}": {"get"},
+    "/api/v1/documents/{document_id}/study-site": {"get", "post"},
+    "/api/v1/study-sites/import": {"post"},
+    "/api/v1/study-sites/{site_id}": {"get"},
+    "/api/v1/study-sites/{site_id}/regenerate": {"post"},
+    "/api/v1/study-sites/{site_id}/page": {"get"},
+    "/api/v1/study-sites/{site_id}/export": {"get"},
 }
 
 #: 契约中定义的路径参数名（用于核对实现是否用了同名参数）
@@ -78,6 +84,11 @@ PATH_PARAMS = {
     "/api/v1/graph/concepts/{concept_id}": ["concept_id"],
     "/api/v1/graph/concepts/{concept_id}/timeline": ["concept_id"],
     "/api/v1/graph/relations/{relation_id}": ["relation_id"],
+    "/api/v1/documents/{document_id}/study-site": ["document_id"],
+    "/api/v1/study-sites/{site_id}": ["site_id"],
+    "/api/v1/study-sites/{site_id}/regenerate": ["site_id"],
+    "/api/v1/study-sites/{site_id}/page": ["site_id"],
+    "/api/v1/study-sites/{site_id}/export": ["site_id"],
 }
 
 
@@ -120,11 +131,11 @@ class TestOperationCoverage:
             for operations in app_spec["paths"].values()
         )
         assert actual == total, f"operation 数不符: 实现 {actual}，预期 {total}"
-        assert total == 42, f"预期 42 个 operation，实际声明 {total}"
+        assert total == 49, f"预期 49 个 operation，实际声明 {total}"
 
     def test_path_count_is_sixteen(self, app_spec: dict[str, Any]) -> None:
         """阶段七首轮已实现 30 条路径（与 operation 数区分）。"""
-        assert len(app_spec["paths"]) == 30
+        assert len(app_spec["paths"]) == 36
 
     def test_each_path_has_expected_methods(self, app_spec: dict[str, Any]) -> None:
         """★ 每条路径的方法集合与预期完全一致（不多不少）。"""

@@ -55,6 +55,12 @@ IMPLEMENTED_PATHS = {
     "/api/v1/graph/concepts/{concept_id}",
     "/api/v1/graph/concepts/{concept_id}/timeline",
     "/api/v1/graph/relations/{relation_id}",
+    "/api/v1/documents/{document_id}/study-site",
+    "/api/v1/study-sites/import",
+    "/api/v1/study-sites/{site_id}",
+    "/api/v1/study-sites/{site_id}/regenerate",
+    "/api/v1/study-sites/{site_id}/page",
+    "/api/v1/study-sites/{site_id}/export",
 }
 
 

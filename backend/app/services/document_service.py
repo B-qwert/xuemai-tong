@@ -196,6 +196,7 @@ def _document_list_item(
     semester_name: str | None = None,
     current_version: DocumentVersion | None = None,
     current_version_task_status: str | None = None,
+    study_site: object | None = None,
 ) -> DocumentListItem:
     """把 ORM 文档转换为列表项。"""
     return DocumentListItem(
@@ -213,6 +214,7 @@ def _document_list_item(
             if current_version is not None
             else None
         ),
+        study_site=study_site,  # type: ignore[arg-type]
         deleted_at=document.deleted_at,
         created_at=document.created_at,
         updated_at=document.updated_at,
@@ -359,6 +361,11 @@ def list_documents(
     current = _current_versions(session, [row.current_version_id or "" for row in rows])
     # ★ 阶段六发布前：列表页也要能区分"正在分块"与"分块完成待建索引"
     task_map = _task_status_by_version(session, [v.id for v in current.values()], user_id=user_id)
+    from app.services.study_site.service import study_sites_for_documents
+
+    site_map = study_sites_for_documents(
+        session, user_id=user_id, document_ids=[row.id for row in rows]
+    )
 
     items = []
     for row in rows:
@@ -374,6 +381,7 @@ def list_documents(
                 current_version_task_status=(
                     task_map.get(current_version.id) if current_version is not None else None
                 ),
+                study_site=site_map.get(row.id),
             )
         )
     return Page.build(items, total=int(total), page=page, page_size=page_size)
@@ -430,6 +438,9 @@ def get_document(session: Session, *, user_id: str, document_id: str) -> Documen
     # ★ 阶段六发布前：批量取"每个版本自己的"任务状态，供前端区分
     #   "正在分块"与"分块已完成、待建立索引"。
     _task_status_map = _task_status_by_version(session, [v.id for v in versions], user_id=user_id)
+    from app.services.study_site.service import study_sites_for_documents
+
+    site_map = study_sites_for_documents(session, user_id=user_id, document_ids=[document.id])
     base = _document_list_item(
         document,
         course_name=course_name,
@@ -443,6 +454,7 @@ def get_document(session: Session, *, user_id: str, document_id: str) -> Documen
         current_version_task_status=(
             _task_status_map.get(current.id) if current is not None else None
         ),
+        study_site=site_map.get(document.id),
     )
     return DocumentDetail(
         **base.model_dump(),

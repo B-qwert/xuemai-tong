@@ -1486,6 +1486,15 @@ export class MockDatabase {
     const params = req.params ?? {};
     const payload = isRecord(req.data) ? req.data : {};
 
+    if (path.includes('/study-site') || path.startsWith('/study-sites/')) {
+      // 学习网页必须由真实后端生成/校验并真实调用模型；Mock 模式不伪造学习页面或学习包。
+      fail(
+        501,
+        'STUDY_SITE_MOCK_UNAVAILABLE',
+        'Mock 模拟模式不会真实生成、导出或导入学习网页，请切换到真实 API 模式体验。',
+      );
+    }
+
     if (method === 'GET' && path === '/health') return this.listHealth();
     if (method === 'GET' && path === '/system/stats') return this.getStats();
     if (method === 'GET' && path === '/system/settings') return this.getSettings();

@@ -109,6 +109,8 @@ export interface DocumentListItem {
   description?: string | null;
   version_count: number;
   current_version?: DocumentVersionSummary | null;
+  /** 当前资料关联的自足式学习网页摘要；导入的“学习网页”占位资料没有 current_version。 */
+  study_site?: StudySiteSummary | null;
   deleted_at?: ISODateTime | null;
   created_at: ISODateTime;
   updated_at: ISODateTime;
@@ -119,6 +121,43 @@ export interface DocumentDetail extends DocumentListItem {
   versions?: DocumentVersionSummary[];
   concept_count?: number;
   citation_count?: number;
+}
+
+/** 资料学习网页（study-sites）契约类型，对应 docs/contracts/openapi.yaml。 */
+export type StudySiteOrigin = 'generated' | 'imported';
+/** 预留 source_type；本期只支持 document。 */
+export type StudySiteSourceType = 'document' | 'video';
+
+export interface StudySiteSummary {
+  id: string;
+  document_id: string;
+  title: string;
+  origin: StudySiteOrigin;
+  source_type: StudySiteSourceType;
+  pipeline_version: string;
+  source_sha256: string;
+  generated_at: ISODateTime;
+  section_count: number;
+  knowledge_count: number;
+  question_count: number;
+  asset_count: number;
+  /** 最初生成该页面消耗的模型调用次数；本次请求的调用次数见响应外层 llm_calls。 */
+  llm_calls: number;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+
+export interface StudySiteGenerationResponse {
+  site: StudySiteSummary;
+  /** 本次是否直接复用已有缓存（true 时本次 llm_calls 必为 0）。 */
+  cache_hit: boolean;
+  llm_calls: number;
+  message: string;
+}
+
+export interface StudySiteImportResponse extends StudySiteGenerationResponse {
+  /** 同一用户已有相同 源文件哈希 + 流水线版本 的页面时为 true，不重复创建。 */
+  duplicate: boolean;
 }
 
 export interface Chunk {

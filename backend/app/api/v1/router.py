@@ -24,6 +24,7 @@ from app.api.v1 import (
     search,
     semesters,
     sessions,
+    study_sites,
     system,
     tasks,
 )
@@ -41,5 +42,6 @@ api_router.include_router(chat.router)
 api_router.include_router(sessions.router)
 api_router.include_router(sessions.citation_router)
 api_router.include_router(graph.router)
+api_router.include_router(study_sites.router)
 
 __all__ = ["api_router"]

@@ -50,8 +50,9 @@
 | 15 | `processing_tasks` | 处理任务 | 入库任务状态机 |
 | 16 | `document_diffs` | 版本差异 | 版本对比结果缓存（P1） |
 | 17 | `system_settings` | 系统设置 | 键值配置（非密钥） |
+| 18 | `study_sites` | 学习网页缓存 | 资料生成的自足式学习网页、结构化内容与导入包来源（2027-01，见 §3.19） |
 
-**共 18 张表**（原 17 张 + 新增 `users`）。
+**共 19 张表**（阶段六 18 张 + 2027-01 新增 `study_sites`）。
 
 > **合并说明**：候选实体中的"文档处理任务"独立为 `processing_tasks`（与文档解耦，支持重试与审计）；"概念关系"拆为 `knowledge_relations`（概念↔概念）与 `concept_occurrences`（概念↔chunk，作为关系证据来源），避免关系表膨胀。
 >
@@ -877,6 +878,41 @@ erDiagram
 - **禁止**在 `password_hash` 中存明文；**禁止**把该字段暴露给任何 API
 
 > 完整多用户设计与迁移路径见 §16。
+
+---
+
+### 3.19 `study_sites` — 学习网页与生成缓存
+
+> 2027-01 新增（资料 → 自足式学习网页）。同一用户、同一原文件 SHA-256 与流水线版本只保留一份生成结果；
+> 缓存键 `cache_key = sha256(source_sha256 + "|" + pipeline_version)`。导入完整学习包只写入本表与一条
+> “导入学习网页”占位 `documents` 记录（`version_count=0`、`current_version_id=NULL`），**不创建**
+> `document_versions`/`chunks`，因此不会进入检索、问答与图谱。
+
+| 字段 | 类型 | 空 | 默认 | 键/约束 | 用途 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | N | — | PK | UUID v4 |
+| `user_id` | TEXT | N | — | FK users.id RESTRICT | 归属用户（所有查询必须过滤） |
+| `document_id` | TEXT | N | — | FK documents.id CASCADE, UNIQUE | 关联的资料记录；导入包对应占位资料 |
+| `source_sha256` | TEXT | N | — | UNIQUE(user_id, source_sha256, pipeline_version) | 原文件内容 SHA-256 |
+| `pipeline_version` | TEXT | N | — | 同上 | 生成流程/提示词/模板版本，如 `study-site-v1` |
+| `cache_key` | TEXT | N | — | INDEX | 源哈希 + 流水线版本的缓存键 |
+| `title` | TEXT | N | — | — | 学习网页标题（≤200） |
+| `origin` | TEXT | N | `generated` | CHECK generated/imported | 来源：本机生成或学习包导入 |
+| `source_type` | TEXT | N | `document` | CHECK document/video | 预留视频；本期只支持 document |
+| `site_json` | TEXT | N | — | — | 结构化 `site.json`（讲解块、题目、解答、锚点；不含密钥） |
+| `assets_json` | TEXT | N | `[]` | — | 已验证的本地图片资源（路径/媒体类型/SHA-256/base64） |
+| `created_at` | TEXT | N | CURRENT_TIMESTAMP | — | 创建时间 |
+| `updated_at` | TEXT | N | CURRENT_TIMESTAMP | — | 更新时间（原文件或版本变化时整页重生成并更新） |
+
+**索引**：`ux_study_sites_source_version` UNIQUE(`user_id`, `source_sha256`, `pipeline_version`)；
+`ux_study_sites_document` UNIQUE(`document_id`)；`ix_study_sites_user`；`ix_study_sites_cache`。
+
+**一致性**：
+- 生成失败（上游错误、预算不足、结构/覆盖校验失败）不写入或更新本表，不产生半成品页面。
+- 导入时先完整校验 manifest/schema/哈希/路径/大小，再在同一事务中创建占位资料与学习网页；
+  已存在相同 `user_id + source_sha256 + pipeline_version` 时幂等返回，不重复创建。
+- 删除资料按其生命周期处理：软删除后学习网页随资料隐藏，硬删除时本表行级联删除。
+- 原文件或流水线版本变化后再次生成会重新调用模型并更新本行；同一缓存键默认 0 次模型调用。
 
 ---
 

@@ -213,6 +213,14 @@
   color: #345572;
 }
 
+.docHeadActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .docSub {
   margin-top: 5px;
   color: var(--xm-muted);
@@ -333,6 +341,16 @@
 
 .typeTag {
   margin-inline-end: 2px;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.studyTag {
+  flex: none;
+  margin-inline-end: 0;
+  color: #1e4d84;
+  background: #edf4fb;
+  border-color: #cfe0f4;
   font-size: 11px;
   line-height: 1.55;
 }

@@ -631,8 +631,8 @@ class TestModelRegistry:
     """模型注册完整性。"""
 
     def test_eighteen_tables(self) -> None:
-        """★ 恰好 18 张表。"""
-        assert len(Base.metadata.tables) == 18
+        """★ 恰好包含全部预期表（18 张设计表 + study_sites）。"""
+        assert len(Base.metadata.tables) == len(EXPECTED_TABLES)
         assert set(Base.metadata.tables) == set(EXPECTED_TABLES)
 
     def test_all_models_use_raise_lazy(self) -> None:
@@ -660,7 +660,7 @@ class TestIdempotentInit:
 
         create_all_tables(db_engine)  # type: ignore[arg-type]
         create_all_tables(db_engine)  # type: ignore[arg-type]
-        assert len(inspect(db_engine).get_table_names()) == 18  # type: ignore[arg-type]
+        assert len(inspect(db_engine).get_table_names()) == len(EXPECTED_TABLES)  # type: ignore[arg-type]
 
     def test_default_user_single_row(self, db_engine: object) -> None:
         """★ 重复初始化只保留一行默认用户。"""
